@@ -502,6 +502,30 @@ export function exportKarigarPDF(params, showToast) {
       amount: '',
     });
   }
+  if (sheet.madarpatSummary) {
+    rows.push({
+      header: true,
+      label: `ટ) માદરપાટ — ${sheet.madarpatSummary}`,
+      details: '',
+      amount: '',
+    });
+  }
+  if (sheet.recronSummary) {
+    rows.push({
+      header: true,
+      label: `ઠ) રેકરોન — ${sheet.recronSummary}`,
+      details: '',
+      amount: '',
+    });
+  }
+  if (sheet.staplerSummary) {
+    rows.push({
+      header: true,
+      label: `ડ) સ્ટેપલર પિન — ${sheet.staplerSummary}`,
+      details: '',
+      amount: '',
+    });
+  }
 
   renderInvoiceToPDF({
     title: sheet.shopName,

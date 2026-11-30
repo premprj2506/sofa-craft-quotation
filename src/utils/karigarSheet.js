@@ -25,6 +25,9 @@ export function buildKarigarSheetData({
   foam1,
   stanzo,
   fevicol,
+  madarpat,
+  recron,
+  stapler,
   tekoModeLabel = '',
   settings = {},
 }) {
@@ -190,6 +193,18 @@ export function buildKarigarSheetData({
     !isCover && fevicol && fevicol.liters > 0
       ? `${fevicol.liters} લિટર (${fevicol.totalFeet}' મુજબ)`
       : '';
+  const madarpatSummary =
+    !isCover && madarpat && madarpat.meters > 0
+      ? `${madarpat.meters} મીટર (${madarpat.pano}" પનો · ${madarpat.lines} લાઈન)`
+      : '';
+  const recronSummary =
+    !isCover && recron && recron.meters > 0
+      ? `${recron.meters} મીટર (બેઠક ${recron.bethakFeet}')`
+      : '';
+  const staplerSummary =
+    !isCover && stapler && stapler.boxes > 0
+      ? `${stapler.boxes} નંગ (${stapler.totalFeet}' મુજબ)`
+      : '';
 
   return {
     shopName,
@@ -205,6 +220,9 @@ export function buildKarigarSheetData({
     foam1Summary,
     stanzoSummary,
     fevicolSummary,
+    madarpatSummary,
+    recronSummary,
+    staplerSummary,
     totalMetersLabel: isCover ? 'કુલ કવર કાપડ' : 'કુલ જરૂરી કાપડ',
     totalMetersText: `${totalMeters.toFixed(2)} મીટર`,
   };

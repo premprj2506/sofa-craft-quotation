@@ -625,6 +625,12 @@ export default function App() {
       typeof extraMaterial === 'object' ? extraMaterial?.stanzoMeters || 0 : 0;
     const fevicolQty =
       typeof extraMaterial === 'object' ? extraMaterial?.fevicolQty || 0 : 0;
+    const madarpateQty =
+      typeof extraMaterial === 'object' ? extraMaterial?.madarpateQty || 0 : 0;
+    const recronQty =
+      typeof extraMaterial === 'object' ? extraMaterial?.recronQty || 0 : 0;
+    const staplerQty =
+      typeof extraMaterial === 'object' ? extraMaterial?.staplerQty || 0 : 0;
 
     if (targetService === 'reupholstery') {
       const defaults = getServiceDefaultsFromSettings('reupholstery', settings);
@@ -636,6 +642,9 @@ export default function App() {
         sponge1_qty: sponge1Qty > 0 ? sponge1Qty : defaults.sponge1_qty,
         stanzo_qty: stanzoMeters > 0 ? stanzoMeters : defaults.stanzo_qty,
         fevicol_qty: fevicolQty > 0 ? fevicolQty : defaults.fevicol_qty,
+        madarpate_qty: madarpateQty > 0 ? madarpateQty : defaults.madarpate_qty,
+        recron_qty: recronQty > 0 ? recronQty : defaults.recron_qty,
+        stapler_qty: staplerQty > 0 ? staplerQty : defaults.stapler_qty,
       });
     } else if (targetService === 'cover') {
       setCoverType(targetCoverType);
@@ -655,6 +664,9 @@ export default function App() {
     if (sponge1Qty > 0) extraParts.push(`1" (${sponge1Qty} સીટ)`);
     if (stanzoMeters > 0) extraParts.push(`સ્ટેન્ઝો (${stanzoMeters.toFixed(2)} m)`);
     if (fevicolQty > 0) extraParts.push(`ફેવિકોલ (${fevicolQty} લિ.)`);
+    if (madarpateQty > 0) extraParts.push(`માદરપાટ (${madarpateQty} m)`);
+    if (recronQty > 0) extraParts.push(`રેકરોન (${recronQty} m)`);
+    if (staplerQty > 0) extraParts.push(`સ્ટેપલર પિન (${staplerQty} નંગ)`);
     const toastExtra =
       targetService === 'reupholstery' && extraParts.length > 0
         ? ` + ${extraParts.join(' + ')}`

@@ -20,7 +20,7 @@ export default function SofaLayoutDiagram({
 
   return (
     <CollapsibleCard
-      title="સોફાની ગોઠવણીનો નકશો (Diagram)"
+      title="સોફાનો નકશો (લેઆઉટ)"
       summary={`${sections.length} ભાગ · ${handleCount} હેન્ડલ`}
       defaultOpenMobile={false}
       className="diagram-card"

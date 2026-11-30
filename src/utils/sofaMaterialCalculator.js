@@ -43,6 +43,16 @@ export const STANZO_ALLOWANCE_INCHES = 10;
 // Fevicol Constants (1 liter per 5 total sofa feet step)
 export const FEVICOL_STEP_FEET = 5;
 
+// Madarpat Constants (60" -> 2 lines, 90" -> 3 lines; 10" per handle; 0.5m upper step)
+export const MADARPAT_PANO_DEFAULT = '60';
+export const MADARPAT_HANDLE_INCHES_DEFAULT = 10;
+
+// Recron Constants (bethak only, 2 lines per pano, 0.25m upper step)
+export const RECRON_LINES = 2;
+
+// Stapler Pin Box Constants (1 box per 5 total sofa feet step)
+export const STAPLER_STEP_FEET = 5;
+
 export function round2(val) {
   return Math.round(num(val) * 100) / 100;
 }
@@ -1043,17 +1053,122 @@ export function calculateStanzo(sections, options = {}) {
 }
 
 /**
+ * Shared step-based ceiling helper (e.g., 1 unit per N total sofa feet step).
+ */
+function calculateStepUnits(totalSofaFeet, stepFeet) {
+  const totalFeet = Math.max(0, num(totalSofaFeet));
+  const qty = totalFeet > 0 ? Math.ceil(totalFeet / stepFeet - 1e-9) : 0;
+  return { totalFeet, stepFeet, qty };
+}
+
+/**
  * Calculates Fevicol quantity in liters based on total sofa feet (1 liter per 5 feet step).
  */
 export function calculateFevicol(totalSofaFeet) {
-  const totalFeet = Math.max(0, num(totalSofaFeet));
-  const liters =
-    totalFeet > 0 ? Math.ceil(totalFeet / FEVICOL_STEP_FEET - 1e-9) : 0;
+  const { totalFeet, stepFeet, qty } = calculateStepUnits(
+    totalSofaFeet,
+    FEVICOL_STEP_FEET
+  );
+  return { totalFeet, stepFeet, liters: qty };
+}
+
+/**
+ * Calculates Stapler Pin Box count based on total sofa feet (1 box per 5 feet step).
+ */
+export function calculateStaplerPins(totalSofaFeet) {
+  const { totalFeet, stepFeet, qty } = calculateStepUnits(
+    totalSofaFeet,
+    STAPLER_STEP_FEET
+  );
+  return { totalFeet, stepFeet, boxes: qty };
+}
+
+/**
+ * Calculates Madarpat fabric in meters:
+ * - Running feet: straight seatFt, L-corner (mainFt + cornerFt), lounger seatFt -> inches (* 12)
+ * - Handles: handleCount * madarpatHandleInches (default 10")
+ * - 60" pano -> 2 lines; 90" pano -> 3 lines
+ * - Meters rounded up to nearest 0.5m step
+ */
+export function calculateMadarpat(sections, handleCount, options = {}) {
+  const pano = options.madarpatPano === '90' ? '90' : MADARPAT_PANO_DEFAULT;
+  const lines = pano === '90' ? 3 : 2;
+  const handleInches = Math.max(
+    0,
+    num(
+      options.madarpatHandleInches !== undefined &&
+        options.madarpatHandleInches !== ''
+        ? options.madarpatHandleInches
+        : MADARPAT_HANDLE_INCHES_DEFAULT
+    )
+  );
+
+  const seatRunningFeet = round2(
+    (sections || []).reduce((sum, sec) => {
+      if (sec.type === 'l_corner') {
+        return sum + Math.max(0, num(sec.mainFt)) + Math.max(0, num(sec.cornerFt));
+      }
+      return sum + Math.max(0, num(sec.seatFt));
+    }, 0)
+  );
+
+  const seatRunningInches = round2(seatRunningFeet * 12);
+  const handles = Math.max(0, num(handleCount));
+  const handleTotalInches = round2(handles * handleInches);
+  const totalInches = round2(seatRunningInches + handleTotalInches);
+  const lineInches = round2(totalInches / lines);
+  const exactMeters = round2(lineInches / INCHES_PER_METER);
+  const meters =
+    totalInches > 0
+      ? Math.ceil((lineInches / INCHES_PER_METER) * 2 - 1e-9) / 2
+      : 0;
 
   return {
-    totalFeet,
-    stepFeet: FEVICOL_STEP_FEET,
-    liters,
+    pano,
+    lines,
+    seatRunningFeet,
+    seatRunningInches,
+    handleCount: handles,
+    handleInches,
+    handleTotalInches,
+    totalInches,
+    lineInches,
+    exactMeters,
+    meters,
+  };
+}
+
+/**
+ * Calculates Recron quantity in meters:
+ * - Bethak only (straight seatFt, L-corner mainFt only, lounger seatFt) -> inches (* 12)
+ * - 2 lines per pano (total bethak inches / 2 / 39)
+ * - Rounded up to nearest 0.25m step
+ */
+export function calculateRecron(sections) {
+  const bethakFeet = round2(
+    (sections || []).reduce((sum, sec) => {
+      if (sec.type === 'l_corner') {
+        return sum + Math.max(0, num(sec.mainFt));
+      }
+      return sum + Math.max(0, num(sec.seatFt));
+    }, 0)
+  );
+
+  const bethakInches = round2(bethakFeet * 12);
+  const lineInches = round2(bethakInches / RECRON_LINES);
+  const exactMeters = round2(lineInches / INCHES_PER_METER);
+  const meters =
+    bethakInches > 0
+      ? Math.ceil((lineInches / INCHES_PER_METER) * 4 - 1e-9) / 4
+      : 0;
+
+  return {
+    lines: RECRON_LINES,
+    bethakFeet,
+    bethakInches,
+    lineInches,
+    exactMeters,
+    meters,
   };
 }
 
@@ -1069,6 +1184,9 @@ export function calculateAllMaterials(sections, handleCount, options = {}) {
   const stanzo = calculateStanzo(sections, options);
   const totalSofaFeet = calculateTotalSofaFeet(sections, handleCount);
   const fevicol = calculateFevicol(totalSofaFeet);
+  const madarpat = calculateMadarpat(sections, handleCount, options);
+  const recron = calculateRecron(sections);
+  const stapler = calculateStaplerPins(totalSofaFeet);
 
   return {
     totalSofaFeet,
@@ -1079,5 +1197,8 @@ export function calculateAllMaterials(sections, handleCount, options = {}) {
     foam1,
     stanzo,
     fevicol,
+    madarpat,
+    recron,
+    stapler,
   };
 }

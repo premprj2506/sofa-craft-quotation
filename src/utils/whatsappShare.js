@@ -175,6 +175,15 @@ export function buildKarigarWhatsAppMessage(params) {
   if (sheet.fevicolSummary) {
     lines.push(`▸ *ઝ) ફેવિકોલ* — *${sheet.fevicolSummary}*`);
   }
+  if (sheet.madarpatSummary) {
+    lines.push(`▸ *ટ) માદરપાટ* — *${sheet.madarpatSummary}*`);
+  }
+  if (sheet.recronSummary) {
+    lines.push(`▸ *ઠ) રેકરોન* — *${sheet.recronSummary}*`);
+  }
+  if (sheet.staplerSummary) {
+    lines.push(`▸ *ડ) સ્ટેપલર પિન* — *${sheet.staplerSummary}*`);
+  }
 
   lines.push('', `✅ *${sheet.totalMetersLabel}: ${sheet.totalMetersText}*`);
   return lines.join('\n');
