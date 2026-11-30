@@ -6,7 +6,7 @@ import { formatMattressWarrantyLabel } from './settings.js';
  * Renders a structured quotation onto high-DPI HTML5 Canvas pages so that
  * Gujarati Unicode characters, English text, and ₹ symbols render crisply in jsPDF.
  */
-function renderInvoiceToPDF({
+async function renderInvoiceToPDF({
   title,
   subtitle,
   shopPhone,
@@ -22,8 +22,16 @@ function renderInvoiceToPDF({
   fileName,
   showToast,
 }) {
-  const jsPDF = window.jspdf ? window.jspdf.jsPDF : null;
-  if (!jsPDF) {
+  let JsPDF = typeof window !== 'undefined' && window.jspdf ? window.jspdf.jsPDF : null;
+  if (!JsPDF) {
+    try {
+      const mod = await import('jspdf');
+      JsPDF = mod.jsPDF || mod.default?.jsPDF || mod.default || null;
+    } catch {
+      JsPDF = null;
+    }
+  }
+  if (!JsPDF) {
     if (showToast) {
       showToast('PDF લાઇબ્રેરી ઉપલબ્ધ નથી — પ્રિન્ટ પ્રિવ્યૂ ખૂલી રહ્યું છે.');
     }
@@ -32,6 +40,13 @@ function renderInvoiceToPDF({
   }
 
   try {
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      try {
+        await document.fonts.ready;
+      } catch {
+        // Ignore font readiness rejection and continue drawing
+      }
+    }
     // A4 at 150 DPI equivalent: 1240 x 1754 px
     const W = 1240;
     const H = 1754;
@@ -246,7 +261,7 @@ function renderInvoiceToPDF({
 
     pages.push(canvas);
 
-    const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+    const doc = new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
     pages.forEach((pgCanvas, idx) => {
       if (idx > 0) doc.addPage();
       const imgData = pgCanvas.toDataURL('image/png');

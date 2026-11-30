@@ -82,6 +82,16 @@ export default function QuotationsList({
     );
   });
 
+  const receivables = filtered.reduce(
+    (acc, q) => {
+      acc.total += num(q._amount);
+      acc.advance += num(q._advance);
+      acc.balance += num(q._balance);
+      return acc;
+    },
+    { total: 0, advance: 0, balance: 0 }
+  );
+
   const handleDeleteCurtain = (e, id) => {
     e.stopPropagation();
     if (window.confirm('આ પડદા કોટેશન ડિલીટ કરવું છે?')) {
@@ -228,6 +238,24 @@ export default function QuotationsList({
           );
         })}
       </div>
+
+      {/* Receivables Summary Bar */}
+      {filtered.length > 0 && (
+        <div className="receivables-bar no-print">
+          <div className="recv-card">
+            <span className="recv-label">કુલ બિલ ({filtered.length})</span>
+            <strong className="recv-val">₹ {fmt(receivables.total)}</strong>
+          </div>
+          <div className="recv-card advance">
+            <span className="recv-label">મળેલ એડવાન્સ</span>
+            <strong className="recv-val">₹ {fmt(receivables.advance)}</strong>
+          </div>
+          <div className={`recv-card ${receivables.balance > 0 ? 'balance' : 'settled'}`}>
+            <span className="recv-label">કુલ બાકી લેણું</span>
+            <strong className="recv-val">₹ {fmt(receivables.balance)}</strong>
+          </div>
+        </div>
+      )}
 
       <div className="quote-list">
         {filtered.length > 0 ? (

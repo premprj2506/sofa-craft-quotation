@@ -7,6 +7,17 @@ import { CURTAIN_CONFIG } from '../constants/curtainConfig.js';
 
 const SETTINGS_KEY = 'sofa_app_settings_v1';
 
+export const DEFAULT_MATERIAL_DEFAULTS = {
+  madarpatPano: '60',
+  seatDepthInches: 24,
+  tekoHeightInches: 15,
+  foam1TekoWidthInches: 22,
+  madarpatHandleInches: 10,
+  loungerCornerLenInches: 18,
+  loungerCornerWidthInches: 30,
+  coverHandleInches: 28,
+};
+
 function buildDefaultCurtainRates() {
   const out = {};
   Object.keys(CURTAIN_CONFIG).forEach((typeKey) => {
@@ -100,6 +111,7 @@ export const DEFAULT_SETTINGS = {
     mattressCompanies: cloneDefaultCompanies(),
     curtains: buildDefaultCurtainRates(),
   },
+  materialDefaults: { ...DEFAULT_MATERIAL_DEFAULTS },
 };
 
 export function normalizeSettings(parsed) {
@@ -151,6 +163,11 @@ export function normalizeSettings(parsed) {
       mattressCompanies: companies,
       curtains: mergeCurtainRates(parsed.rates?.curtains),
     },
+    materialDefaults: {
+      ...DEFAULT_MATERIAL_DEFAULTS,
+      ...(parsed.materialDefaults || {}),
+      madarpatPano: parsed.materialDefaults?.madarpatPano === '90' ? '90' : '60',
+    },
   };
 }
 
@@ -169,8 +186,10 @@ export function loadSettings() {
 export function saveSettings(settings) {
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    return true;
   } catch (e) {
     console.error('Failed to save settings:', e);
+    return false;
   }
 }
 

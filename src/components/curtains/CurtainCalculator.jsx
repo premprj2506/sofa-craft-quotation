@@ -329,21 +329,29 @@ export default function CurtainCalculator({
 
   const handleSaveQuotation = () => {
     const existingList = loadCurtainQuotations();
-    let updated;
-    if (isEditing && initialQuote?.id) {
-      const updatedRecord = buildRecord(initialQuote.id);
-      updated = existingList.map((q) =>
-        String(q.id) === String(initialQuote.id) ? updatedRecord : q
-      );
-      if (showToast) showToast('પડદા કોટેશન અપડેટ થયું!');
-    } else {
-      const newRecord = buildRecord(generateId());
-      updated = [newRecord, ...existingList];
-      if (showToast) showToast('પડદા કોટેશન સેવ થયું!');
+    const isEditFlow = Boolean(isEditing && initialQuote?.id);
+    const updated = isEditFlow
+      ? existingList.map((q) =>
+          String(q.id) === String(initialQuote.id)
+            ? buildRecord(initialQuote.id)
+            : q
+        )
+      : [buildRecord(generateId()), ...existingList];
+
+    const savedOk = saveCurtainQuotations(updated);
+    if (!savedOk) {
+      if (showToast) {
+        showToast(
+          'સ્ટોરેજ ભરાઈ ગયું છે! પડદા કોટેશન સેવ ન થયું — તરત JSON બેકઅપ ડાઉનલોડ કરો.'
+        );
+      }
+      return;
     }
 
     setSavedQuotes(updated);
-    saveCurtainQuotations(updated);
+    if (showToast) {
+      showToast(isEditFlow ? 'પડદા કોટેશન અપડેટ થયું!' : 'પડદા કોટેશન સેવ થયું!');
+    }
     if (onQuotesChange) onQuotesChange(updated);
     if (isEditing && onDoneEditing) onDoneEditing();
   };
@@ -351,9 +359,13 @@ export default function CurtainCalculator({
   const handleDeleteQuotation = (id) => {
     const updated = savedQuotes.filter((q) => q.id !== id);
     setSavedQuotes(updated);
-    saveCurtainQuotations(updated);
+    const savedOk = saveCurtainQuotations(updated);
+    if (!savedOk && showToast) {
+      showToast('સ્ટોરેજ અપડેટમાં ભૂલ આવી — કૃપા કરી JSON બેકઅપ લો.');
+    } else if (showToast) {
+      showToast('કોટેશન ડિલીટ થયું.');
+    }
     if (onQuotesChange) onQuotesChange(updated);
-    if (showToast) showToast('કોટેશન ડિલીટ થયું.');
   };
 
   const handlePrint = () => {

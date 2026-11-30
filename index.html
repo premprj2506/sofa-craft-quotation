@@ -20,12 +20,6 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,300&family=DM+Serif+Display:ital@0;1&family=Noto+Sans+Gujarati:wght@400;500;600;700&family=Noto+Serif+Gujarati:wght@600;700&display=swap"
       rel="stylesheet"
     />
-    <!-- jsPDF for direct PDF export -->
-    <script
-      src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"
-      crossorigin="anonymous"
-      referrerpolicy="no-referrer"
-    ></script>
     <style>
       #nl-badge-frame,
       iframe#nl-badge-frame,
@@ -47,29 +41,11 @@
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
     <script>
-      (function () {
-        function removeNetlifyBadge() {
-          var nodes = document.querySelectorAll(
-            '#nl-badge-frame, iframe[title="Powered by Netlify"], iframe[id*="nl-badge"]'
-          );
-          for (var i = 0; i < nodes.length; i++) {
-            nodes[i].remove();
-          }
-        }
-        removeNetlifyBadge();
-        if (typeof MutationObserver !== 'undefined') {
-          var observer = new MutationObserver(removeNetlifyBadge);
-          observer.observe(document.documentElement, {
-            childList: true,
-            subtree: true,
-          });
-        }
-        if ('serviceWorker' in navigator) {
-          window.addEventListener('load', function () {
-            navigator.serviceWorker.register('/sw.js').catch(function () {});
-          });
-        }
-      })();
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('/sw.js').catch(function () {});
+        });
+      }
     </script>
   </body>
 </html>

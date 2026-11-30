@@ -1,0 +1,21 @@
+/* Curtain Calculator & Detail Accent Helpers */
+
+.form-group label.dim-label-arrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.dim-arrow-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--curtain-bg);
+  color: var(--curtain-maroon);
+  border: 1px solid rgba(136, 41, 64, 0.2);
+  flex-shrink: 0;
+}
+

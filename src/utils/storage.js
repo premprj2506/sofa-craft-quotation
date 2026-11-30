@@ -2,6 +2,7 @@ import { generateId } from './id.js';
 
 const SOFA_STORAGE_KEY = 'sofa_quotations_v3';
 const CURTAIN_STORAGE_KEY = 'curtainQuotations';
+const DRAFT_STORAGE_KEY = 'sofa_quote_draft_v1';
 const MAX_BACKUP_BYTES = 10 * 1024 * 1024; // 10 MB safety limit
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -75,6 +76,40 @@ export function saveCurtainQuotations(list) {
   } catch (e) {
     console.error('Failed to save curtain quotations:', e);
     return false;
+  }
+}
+
+export function loadQuoteDraft() {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return null;
+    }
+    return sanitizeParsedJson(parsed);
+  } catch {
+    return null;
+  }
+}
+
+export function saveQuoteDraft(draft) {
+  try {
+    if (typeof localStorage === 'undefined') return false;
+    localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearQuoteDraft() {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.removeItem(DRAFT_STORAGE_KEY);
+  } catch {
+    // Ignore storage removal errors
   }
 }
 

@@ -47,40 +47,53 @@ export default function MaterialCalculator({
   onBackToHome,
   onTransferToQuote,
   settings,
+  onUpdateMaterialDefaults,
   showToast,
 }) {
+  const savedMd = settings?.materialDefaults || {};
+
   const [purpose, setPurpose] = useState('full_sofa');
   const [mode, setMode] = useState('total');
   const [totalFeet, setTotalFeet] = useState(16);
   const [shape, setShape] = useState('straight');
 
-  // Full Sofa options
+  // Full Sofa options (initialized from saved settings)
   const [tekoMode, setTekoMode] = useState('normal');
   const [seatDepthInches, setSeatDepthInches] = useState(
-    DEFAULT_SEAT_DEPTH_INCHES
+    savedMd.seatDepthInches ?? DEFAULT_SEAT_DEPTH_INCHES
   );
   const [loungerCornerLenInches, setLoungerCornerLenInches] = useState(
-    DEFAULT_LOUNGER_CORNER_LEN_INCHES
+    savedMd.loungerCornerLenInches ?? DEFAULT_LOUNGER_CORNER_LEN_INCHES
   );
   const [loungerCornerWidthInches, setLoungerCornerWidthInches] = useState(
-    DEFAULT_LOUNGER_CORNER_WIDTH_INCHES
+    savedMd.loungerCornerWidthInches ?? DEFAULT_LOUNGER_CORNER_WIDTH_INCHES
   );
   const [tekoHeightInches, setTekoHeightInches] = useState(
-    DEFAULT_TEKO_HEIGHT_INCHES
+    savedMd.tekoHeightInches ?? DEFAULT_TEKO_HEIGHT_INCHES
   );
   const [foam1TekoWidthInches, setFoam1TekoWidthInches] = useState(
-    FOAM1_TEKO_WIDTH_DEFAULT
+    savedMd.foam1TekoWidthInches ?? FOAM1_TEKO_WIDTH_DEFAULT
   );
-  const [madarpatPano, setMadarpatPano] = useState(MADARPAT_PANO_DEFAULT);
+  const [madarpatPano, setMadarpatPano] = useState(
+    savedMd.madarpatPano === '90' ? '90' : MADARPAT_PANO_DEFAULT
+  );
   const [madarpatHandleInches, setMadarpatHandleInches] = useState(
-    MADARPAT_HANDLE_INCHES_DEFAULT
+    savedMd.madarpatHandleInches ?? MADARPAT_HANDLE_INCHES_DEFAULT
   );
   const [showCustomSizes, setShowCustomSizes] = useState(false);
 
   // Sofa Cover options
   const [coverSubType, setCoverSubType] = useState('simple');
   const [coverSeatCase, setCoverSeatCase] = useState('regular24');
-  const [handleInches, setHandleInches] = useState(COVER_DEFAULT_HANDLE_INCHES);
+  const [handleInches, setHandleInches] = useState(
+    savedMd.coverHandleInches ?? COVER_DEFAULT_HANDLE_INCHES
+  );
+
+  const persistMaterialPatch = (patch) => {
+    if (onUpdateMaterialDefaults) {
+      onUpdateMaterialDefaults(patch);
+    }
+  };
 
   const initialPreset = generatePresetSections(16, 'straight');
   const [sections, setSections] = useState(initialPreset.sections);
@@ -114,6 +127,14 @@ export default function MaterialCalculator({
     setLoungerCornerLenInches(DEFAULT_LOUNGER_CORNER_LEN_INCHES);
     setLoungerCornerWidthInches(DEFAULT_LOUNGER_CORNER_WIDTH_INCHES);
     setMadarpatHandleInches(MADARPAT_HANDLE_INCHES_DEFAULT);
+    persistMaterialPatch({
+      seatDepthInches: DEFAULT_SEAT_DEPTH_INCHES,
+      tekoHeightInches: DEFAULT_TEKO_HEIGHT_INCHES,
+      foam1TekoWidthInches: FOAM1_TEKO_WIDTH_DEFAULT,
+      loungerCornerLenInches: DEFAULT_LOUNGER_CORNER_LEN_INCHES,
+      loungerCornerWidthInches: DEFAULT_LOUNGER_CORNER_WIDTH_INCHES,
+      madarpatHandleInches: MADARPAT_HANDLE_INCHES_DEFAULT,
+    });
   };
 
   const handleReset = () => {
@@ -124,9 +145,6 @@ export default function MaterialCalculator({
     setSections(preset.sections);
     setHandleCount(preset.handleCount);
     setTekoMode('normal');
-    setMadarpatPano(MADARPAT_PANO_DEFAULT);
-    resetCustomSizes();
-    setHandleInches(COVER_DEFAULT_HANDLE_INCHES);
   };
 
   const handleSectionUpdate = (id, key, val) => {
@@ -584,14 +602,20 @@ export default function MaterialCalculator({
                     <button
                       type="button"
                       className={`tab ${madarpatPano === '60' ? 'active' : ''}`}
-                      onClick={() => setMadarpatPano('60')}
+                      onClick={() => {
+                        setMadarpatPano('60');
+                        persistMaterialPatch({ madarpatPano: '60' });
+                      }}
                     >
                       60" પનો (2 લાઈન)
                     </button>
                     <button
                       type="button"
                       className={`tab ${madarpatPano === '90' ? 'active' : ''}`}
-                      onClick={() => setMadarpatPano('90')}
+                      onClick={() => {
+                        setMadarpatPano('90');
+                        persistMaterialPatch({ madarpatPano: '90' });
+                      }}
                     >
                       90" પનો (3 લાઈન)
                     </button>
@@ -638,11 +662,13 @@ export default function MaterialCalculator({
                             min="0"
                             step="1"
                             value={seatDepthInches}
-                            onChange={(e) =>
-                              setSeatDepthInches(
-                                e.target.value === '' ? '' : Number(e.target.value)
-                              )
-                            }
+                            onChange={(e) => {
+                              const next = e.target.value === '' ? '' : Number(e.target.value);
+                              setSeatDepthInches(next);
+                              if (next !== '' && !isNaN(next)) {
+                                persistMaterialPatch({ seatDepthInches: next });
+                              }
+                            }}
                           />
                         </div>
                         <div className="form-group">
@@ -654,11 +680,13 @@ export default function MaterialCalculator({
                             min="0"
                             step="1"
                             value={tekoHeightInches}
-                            onChange={(e) =>
-                              setTekoHeightInches(
-                                e.target.value === '' ? '' : Number(e.target.value)
-                              )
-                            }
+                            onChange={(e) => {
+                              const next = e.target.value === '' ? '' : Number(e.target.value);
+                              setTekoHeightInches(next);
+                              if (next !== '' && !isNaN(next)) {
+                                persistMaterialPatch({ tekoHeightInches: next });
+                              }
+                            }}
                           />
                         </div>
                       </div>
@@ -673,11 +701,13 @@ export default function MaterialCalculator({
                             min="0"
                             step="1"
                             value={madarpatHandleInches}
-                            onChange={(e) =>
-                              setMadarpatHandleInches(
-                                e.target.value === '' ? '' : Number(e.target.value)
-                              )
-                            }
+                            onChange={(e) => {
+                              const next = e.target.value === '' ? '' : Number(e.target.value);
+                              setMadarpatHandleInches(next);
+                              if (next !== '' && !isNaN(next)) {
+                                persistMaterialPatch({ madarpatHandleInches: next });
+                              }
+                            }}
                           />
                         </div>
                         {tekoMode !== 'lining12mm' ? (
@@ -690,11 +720,13 @@ export default function MaterialCalculator({
                               min="0"
                               step="1"
                               value={foam1TekoWidthInches}
-                              onChange={(e) =>
-                                setFoam1TekoWidthInches(
-                                  e.target.value === '' ? '' : Number(e.target.value)
-                                )
-                              }
+                              onChange={(e) => {
+                                const next = e.target.value === '' ? '' : Number(e.target.value);
+                                setFoam1TekoWidthInches(next);
+                                if (next !== '' && !isNaN(next)) {
+                                  persistMaterialPatch({ foam1TekoWidthInches: next });
+                                }
+                              }}
                             />
                           </div>
                         ) : (
@@ -723,11 +755,13 @@ export default function MaterialCalculator({
                               min="0"
                               step="1"
                               value={loungerCornerLenInches}
-                              onChange={(e) =>
-                                setLoungerCornerLenInches(
-                                  e.target.value === '' ? '' : Number(e.target.value)
-                                )
-                              }
+                              onChange={(e) => {
+                                const next = e.target.value === '' ? '' : Number(e.target.value);
+                                setLoungerCornerLenInches(next);
+                                if (next !== '' && !isNaN(next)) {
+                                  persistMaterialPatch({ loungerCornerLenInches: next });
+                                }
+                              }}
                             />
                           </div>
                           <div className="form-group">
@@ -739,11 +773,13 @@ export default function MaterialCalculator({
                               min="0"
                               step="1"
                               value={loungerCornerWidthInches}
-                              onChange={(e) =>
-                                setLoungerCornerWidthInches(
-                                  e.target.value === '' ? '' : Number(e.target.value)
-                                )
-                              }
+                              onChange={(e) => {
+                                const next = e.target.value === '' ? '' : Number(e.target.value);
+                                setLoungerCornerWidthInches(next);
+                                if (next !== '' && !isNaN(next)) {
+                                  persistMaterialPatch({ loungerCornerWidthInches: next });
+                                }
+                              }}
                             />
                           </div>
                         </div>
@@ -811,11 +847,13 @@ export default function MaterialCalculator({
                       min="0"
                       step="1"
                       value={handleInches}
-                      onChange={(e) =>
-                        setHandleInches(
-                          e.target.value === '' ? '' : Number(e.target.value)
-                        )
-                      }
+                      onChange={(e) => {
+                        const next = e.target.value === '' ? '' : Number(e.target.value);
+                        setHandleInches(next);
+                        if (next !== '' && !isNaN(next)) {
+                          persistMaterialPatch({ coverHandleInches: next });
+                        }
+                      }}
                     />
                   </div>
                   <div className="calc-handle-hint">

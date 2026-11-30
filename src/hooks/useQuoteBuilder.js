@@ -1,0 +1,634 @@
+import { useEffect, useState } from 'react';
+import { SERVICES } from '../constants/services';
+import {
+  calcSubtotal,
+  calcTotals,
+  calcBreakdown,
+} from '../utils/calculations';
+import { generateId } from '../utils/id';
+import { saveQuoteDraft, clearQuoteDraft } from '../utils/storage';
+import {
+  getServiceDefaultsFromSettings,
+  getMattressCompanies,
+  getMattressCompany,
+  getMattressWarrantyObj,
+} from '../utils/settings';
+
+export function useQuoteBuilder({
+  initialDraft,
+  todayStr,
+  settings,
+  showToast,
+  goToPage,
+  onStartCurtains,
+  persistSofaQuote,
+}) {
+  const d = initialDraft || {};
+
+  const [selectedService, setSelectedService] = useState(
+    d.selectedService || null
+  );
+  const [customerName, setCustomerName] = useState(d.customerName || '');
+  const [customerPhone, setCustomerPhone] = useState(d.customerPhone || '');
+  const [quotationDate, setQuotationDate] = useState(
+    d.quotationDate || todayStr
+  );
+  const [formData, setFormData] = useState(d.formData || {});
+  const [coverType, setCoverType] = useState(d.coverType || 'simple');
+  const [bedType, setBedType] = useState(d.bedType || 'bed');
+  const [cartItems, setCartItems] = useState(
+    Array.isArray(d.cartItems) ? d.cartItems : []
+  );
+  const [editingQuoteId, setEditingQuoteId] = useState(d.editingQuoteId || null);
+
+  const [mattressStep, setMattressStep] = useState(d.mattressStep || 1);
+  const [mattressCompany, setMattressCompany] = useState(
+    d.mattressCompany || null
+  );
+  const [mattressThickness, setMattressThickness] = useState(
+    d.mattressThickness || null
+  );
+  const [mattressWarranty, setMattressWarranty] = useState(
+    d.mattressWarranty || null
+  );
+
+  const [commission, setCommission] = useState(d.commission || 0);
+  const [gst, setGst] = useState(d.gst || 0);
+  const [discount, setDiscount] = useState(d.discount || 0);
+  const [advance, setAdvance] = useState(d.advance || 0);
+  const [status, setStatus] = useState(d.status || 'pending');
+
+  // Auto-persist active quotation draft across accidental refreshes
+  useEffect(() => {
+    const hasActiveDraft =
+      Boolean(selectedService) ||
+      cartItems.length > 0 ||
+      Boolean(customerName.trim()) ||
+      Boolean(customerPhone.trim());
+
+    if (!hasActiveDraft) {
+      clearQuoteDraft();
+      return;
+    }
+
+    saveQuoteDraft({
+      selectedService,
+      formData,
+      coverType,
+      bedType,
+      customerName,
+      customerPhone,
+      quotationDate,
+      mattressCompany,
+      mattressThickness,
+      mattressWarranty,
+      mattressStep,
+      commission,
+      gst,
+      discount,
+      advance,
+      status,
+      cartItems,
+      editingQuoteId,
+    });
+  }, [
+    selectedService,
+    formData,
+    coverType,
+    bedType,
+    customerName,
+    customerPhone,
+    quotationDate,
+    mattressCompany,
+    mattressThickness,
+    mattressWarranty,
+    mattressStep,
+    commission,
+    gst,
+    discount,
+    advance,
+    status,
+    cartItems,
+    editingQuoteId,
+  ]);
+
+  const resetQuoteBuilder = () => {
+    setSelectedService(null);
+    setFormData({});
+    setCustomerName('');
+    setCustomerPhone('');
+    setQuotationDate(new Date().toISOString().split('T')[0]);
+    setCommission(0);
+    setGst(0);
+    setDiscount(0);
+    setAdvance(0);
+    setStatus('pending');
+    setMattressCompany(null);
+    setMattressThickness(null);
+    setMattressWarranty(null);
+    setMattressStep(1);
+    setCartItems([]);
+    setEditingQuoteId(null);
+    clearQuoteDraft();
+  };
+
+  const handleSelectService = (id, keepCart = false) => {
+    if (id === 'curtains') {
+      onStartCurtains();
+      return;
+    }
+
+    if (id === 'material') {
+      goToPage('material');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    if (!keepCart) {
+      setCartItems([]);
+      setEditingQuoteId(null);
+    }
+
+    setSelectedService(id);
+    setMattressStep(1);
+    setMattressCompany(
+      id === 'mattress' ? getMattressCompanies(settings)[0]?.id || null : null
+    );
+    setMattressThickness(null);
+    setMattressWarranty(null);
+
+    if (id === 'cover') {
+      setCoverType('simple');
+      setFormData(getServiceDefaultsFromSettings('cover', settings, 'simple'));
+    } else if (id === 'bed') {
+      setBedType('bed');
+      setFormData({ pricingMode: 'none' });
+    } else {
+      setFormData(getServiceDefaultsFromSettings(id, settings));
+    }
+
+    goToPage('form');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleChangeField = (key, value) => {
+    if (key === 'pricingMode' || key === 'height' || key === 'width') {
+      if (selectedService === 'bed') {
+        setFormData((prev) => ({ ...prev, [key]: value }));
+        return;
+      }
+    }
+    const parsed = value === '' ? '' : Number(value);
+    setFormData((prev) => ({
+      ...prev,
+      [key]: isNaN(parsed) ? value : parsed,
+    }));
+  };
+
+  const handleChangeAdjustment = (key, value) => {
+    if (key === 'status') {
+      setStatus(value || 'pending');
+      return;
+    }
+    const val = value === '' ? '' : Number(value);
+    if (key === 'commission') setCommission(isNaN(val) ? 0 : val);
+    if (key === 'gst') setGst(isNaN(val) ? 0 : val);
+    if (key === 'discount') setDiscount(isNaN(val) ? 0 : val);
+    if (key === 'advance') setAdvance(isNaN(val) ? 0 : val);
+  };
+
+  const handleCoverTypeChange = (type) => {
+    setCoverType(type);
+    setFormData(getServiceDefaultsFromSettings('cover', settings, type));
+  };
+
+  const handleCustomerChange = (field, val) => {
+    if (field === 'customerName') setCustomerName(val);
+    if (field === 'customerPhone') setCustomerPhone(val);
+    if (field === 'quotationDate') setQuotationDate(val);
+  };
+
+  const activeServiceObj = SERVICES.find((s) => s.id === selectedService);
+  const activeSubtotal = calcSubtotal({ selectedService, formData, coverType });
+  const cartSubtotal = cartItems.reduce(
+    (sum, item) => sum + (item.subtotal || 0),
+    0
+  );
+  const combinedSubtotal = cartSubtotal + activeSubtotal;
+
+  const liveTotals = calcTotals({
+    subtotal: combinedSubtotal,
+    commission,
+    gst,
+    discount,
+  });
+
+  const resolveMattressMeta = () => {
+    if (selectedService !== 'mattress') {
+      return {
+        mattressCompany: null,
+        mattressCompanyName: '',
+        mattressWarrantyLabel: '',
+      };
+    }
+    const comp = getMattressCompany(mattressCompany, settings);
+    const war = getMattressWarrantyObj(comp.id, mattressWarranty, settings);
+    return {
+      mattressCompany: comp.id,
+      mattressCompanyName: comp.name,
+      mattressWarrantyLabel: war?.label || mattressWarranty || '',
+    };
+  };
+
+  const handleAddAnotherService = () => {
+    const itemBreakdown = calcBreakdown({
+      selectedService,
+      formData,
+      coverType,
+      bedType,
+    });
+    const mattMeta = resolveMattressMeta();
+    const itemLabel =
+      selectedService === 'mattress' && mattMeta.mattressCompanyName
+        ? `ગાદલા (${mattMeta.mattressCompanyName} · ${mattMeta.mattressWarrantyLabel})`
+        : activeServiceObj?.label || selectedService;
+    const newItem = {
+      id: generateId(),
+      serviceType: selectedService,
+      serviceLabel: itemLabel,
+      formData: { ...formData },
+      coverType,
+      bedType,
+      mattressCompany: mattMeta.mattressCompany,
+      mattressCompanyName: mattMeta.mattressCompanyName,
+      mattressThickness,
+      mattressWarranty,
+      mattressWarrantyLabel: mattMeta.mattressWarrantyLabel,
+      breakdown: itemBreakdown,
+      subtotal: activeSubtotal,
+    };
+    setCartItems((prev) => [...prev, newItem]);
+    setSelectedService(null);
+    setFormData({});
+    setMattressCompany(null);
+    setMattressThickness(null);
+    setMattressWarranty(null);
+    setMattressStep(1);
+    showToast(`${itemLabel} કોટેશનમાં ઉમેરાયું! હવે બીજી સેવા પસંદ કરો.`);
+    goToPage('home');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleRemoveCartItem = (itemId) => {
+    setCartItems((prev) => prev.filter((item) => item.id !== itemId));
+  };
+
+  const getCombinedBreakdown = () => {
+    const activeBreakdown = selectedService
+      ? calcBreakdown({ selectedService, formData, coverType, bedType })
+      : [];
+
+    if (cartItems.length === 0) return activeBreakdown;
+
+    const allItems = selectedService
+      ? [
+          ...cartItems,
+          {
+            id: 'active',
+            serviceLabel: activeServiceObj?.label || selectedService,
+            breakdown: activeBreakdown,
+          },
+        ]
+      : cartItems;
+
+    const merged = [];
+    allItems.forEach((entry, idx) => {
+      merged.push({
+        header: true,
+        label: `${idx + 1}. ${entry.serviceLabel}`,
+        value: '',
+        amount: null,
+      });
+      (entry.breakdown || []).forEach((row) => merged.push(row));
+    });
+    return merged;
+  };
+
+  const getCombinedServiceMeta = () => {
+    if (cartItems.length === 0) {
+      return {
+        serviceType: selectedService,
+        serviceLabel: activeServiceObj?.label || selectedService,
+      };
+    }
+    const allEntries = [
+      ...cartItems,
+      ...(selectedService ? [{ serviceType: selectedService }] : []),
+    ];
+    const hasCurtains = allEntries.some((item) => item.serviceType === 'curtains');
+    const hasSofa = allEntries.some((item) => item.serviceType !== 'curtains');
+    const count = allEntries.length;
+    const prefix =
+      hasCurtains && hasSofa ? 'સોફા + પડદા સંયુક્ત બિલ' : 'મિશ્ર કોટેશન';
+    return {
+      serviceType: 'multi',
+      serviceLabel: `${prefix} (${count} સેવાઓ)`,
+    };
+  };
+
+  const handleSaveQuotation = () => {
+    const { serviceType, serviceLabel } = getCombinedServiceMeta();
+    const combinedBreakdown = getCombinedBreakdown();
+    const mattMeta = resolveMattressMeta();
+
+    const quoteId = editingQuoteId || generateId();
+    const quotePayload = {
+      id: quoteId,
+      customerName: customerName || 'Unknown',
+      customerPhone: customerPhone || '',
+      date: quotationDate,
+      serviceType,
+      serviceLabel,
+      formData: { ...formData },
+      coverType,
+      bedType,
+      mattressCompany: mattMeta.mattressCompany,
+      mattressCompanyName: mattMeta.mattressCompanyName,
+      mattressThickness,
+      mattressWarranty,
+      mattressWarrantyLabel: mattMeta.mattressWarrantyLabel,
+      cartItems:
+        cartItems.length > 0
+          ? [
+              ...cartItems,
+              ...(selectedService
+                ? [
+                    {
+                      id: generateId(),
+                      serviceType: selectedService,
+                      serviceLabel:
+                        selectedService === 'mattress' && mattMeta.mattressCompanyName
+                          ? `ગાદલા (${mattMeta.mattressCompanyName} · ${mattMeta.mattressWarrantyLabel})`
+                          : activeServiceObj?.label || selectedService,
+                      formData: { ...formData },
+                      coverType,
+                      bedType,
+                      mattressCompany: mattMeta.mattressCompany,
+                      mattressCompanyName: mattMeta.mattressCompanyName,
+                      mattressThickness,
+                      mattressWarranty,
+                      mattressWarrantyLabel: mattMeta.mattressWarrantyLabel,
+                      breakdown: calcBreakdown({
+                        selectedService,
+                        formData,
+                        coverType,
+                        bedType,
+                      }),
+                      subtotal: activeSubtotal,
+                    },
+                  ]
+                : []),
+            ]
+          : undefined,
+      commission,
+      gst,
+      discount,
+      advance: Math.max(0, Number(advance) || 0),
+      status: status || 'pending',
+      breakdown: combinedBreakdown,
+      totals: liveTotals,
+    };
+
+    if (!persistSofaQuote(quotePayload, editingQuoteId)) return;
+    resetQuoteBuilder();
+    goToPage('quotes', { replace: true });
+  };
+
+  const loadSofaQuoteIntoEditor = (quote, isEditMode) => {
+    setCustomerName(quote.customerName === 'Unknown' ? '' : quote.customerName || '');
+    setCustomerPhone(quote.customerPhone || '');
+    setQuotationDate(
+      isEditMode ? quote.date : new Date().toISOString().split('T')[0]
+    );
+    setCommission(quote.commission || 0);
+    setGst(quote.gst || 0);
+    setDiscount(quote.discount || 0);
+    setAdvance(quote.advance || 0);
+    setStatus(quote.status || 'pending');
+    setEditingQuoteId(isEditMode ? quote.id : null);
+
+    let nextPage = 'form';
+    if (
+      quote.serviceType === 'multi' &&
+      Array.isArray(quote.cartItems) &&
+      quote.cartItems.length > 0
+    ) {
+      const lastSofaIdx = quote.cartItems.reduce(
+        (acc, item, idx) => (item.serviceType !== 'curtains' ? idx : acc),
+        -1
+      );
+      if (lastSofaIdx >= 0) {
+        const lastSofa = quote.cartItems[lastSofaIdx];
+        setCartItems(quote.cartItems.filter((_, idx) => idx !== lastSofaIdx));
+        setSelectedService(lastSofa.serviceType);
+        setFormData({ ...(lastSofa.formData || {}) });
+        setCoverType(lastSofa.coverType || 'simple');
+        setBedType(lastSofa.bedType || 'bed');
+        setMattressCompany(
+          lastSofa.mattressCompany || getMattressCompanies(settings)[0]?.id || null
+        );
+        setMattressThickness(lastSofa.mattressThickness || null);
+        setMattressWarranty(lastSofa.mattressWarranty || null);
+        setMattressStep(lastSofa.serviceType === 'mattress' ? 3 : 1);
+      } else {
+        setCartItems([...quote.cartItems]);
+        setSelectedService(null);
+        setFormData({});
+        nextPage = 'summary';
+      }
+    } else {
+      const targetSvc = SERVICES.some((s) => s.id === quote.serviceType)
+        ? quote.serviceType
+        : null;
+      setCartItems([]);
+      setSelectedService(targetSvc);
+      setFormData({ ...(quote.formData || {}) });
+      setCoverType(quote.coverType || 'simple');
+      setBedType(quote.bedType || 'bed');
+      setMattressCompany(
+        quote.mattressCompany || getMattressCompanies(settings)[0]?.id || null
+      );
+      setMattressThickness(quote.mattressThickness || null);
+      setMattressWarranty(quote.mattressWarranty || null);
+      setMattressStep(targetSvc === 'mattress' ? 3 : 1);
+      if (!targetSvc) nextPage = 'home';
+    }
+
+    showToast(
+      isEditMode
+        ? 'કોટેશન સુધારવા માટે લોડ થયું'
+        : 'કોટેશનની નકલ લોડ થઈ'
+    );
+    goToPage(nextPage);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleAddCurtainToMainQuote = (curtainCartItem, curtainCustomer) => {
+    if (!customerName && curtainCustomer?.name) {
+      setCustomerName(curtainCustomer.name);
+    }
+    if (!customerPhone && curtainCustomer?.phone) {
+      setCustomerPhone(curtainCustomer.phone);
+    }
+    if (curtainCustomer?.date) {
+      setQuotationDate(curtainCustomer.date);
+    }
+    if ((!advance || Number(advance) === 0) && curtainCustomer?.advance) {
+      setAdvance(Number(curtainCustomer.advance) || 0);
+    }
+    if (status === 'pending' && curtainCustomer?.status) {
+      setStatus(curtainCustomer.status);
+    }
+    const hasOtherServices = cartItems.length > 0 || Boolean(selectedService);
+    setCartItems((prev) => [...prev, curtainCartItem]);
+    if (hasOtherServices) {
+      showToast(`${curtainCartItem.serviceLabel} સંયુક્ત બિલમાં ઉમેરાયું!`);
+      goToPage('summary');
+    } else {
+      showToast(
+        'પડદા કોટેશનમાં ઉમેરાયા! હવે સોફા સેવા પસંદ કરો અથવા Preview જુઓ.'
+      );
+      goToPage('home');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleTransferMaterialToQuote = (
+    targetService,
+    kapadMeters,
+    targetCoverType = 'simple',
+    extraMaterial = 0,
+    cartMode = 'replace'
+  ) => {
+    if (cartMode !== 'append') {
+      setCartItems([]);
+      setEditingQuoteId(null);
+    }
+    setSelectedService(targetService);
+    const sponge4Sqft =
+      typeof extraMaterial === 'number'
+        ? extraMaterial
+        : extraMaterial?.sponge4Sqft || 0;
+    const sponge2Qty =
+      typeof extraMaterial === 'object' ? extraMaterial?.sponge2Qty || 0 : 0;
+    const sponge1Qty =
+      typeof extraMaterial === 'object' ? extraMaterial?.sponge1Qty || 0 : 0;
+    const stanzoMeters =
+      typeof extraMaterial === 'object' ? extraMaterial?.stanzoMeters || 0 : 0;
+    const fevicolQty =
+      typeof extraMaterial === 'object' ? extraMaterial?.fevicolQty || 0 : 0;
+    const madarpateQty =
+      typeof extraMaterial === 'object' ? extraMaterial?.madarpateQty || 0 : 0;
+    const recronQty =
+      typeof extraMaterial === 'object' ? extraMaterial?.recronQty || 0 : 0;
+    const staplerQty =
+      typeof extraMaterial === 'object' ? extraMaterial?.staplerQty || 0 : 0;
+
+    if (targetService === 'reupholstery') {
+      const defaults = getServiceDefaultsFromSettings('reupholstery', settings);
+      setFormData({
+        ...defaults,
+        kapad_qty: kapadMeters,
+        sponge4_qty: sponge4Sqft > 0 ? sponge4Sqft : defaults.sponge4_qty,
+        sponge2_qty: sponge2Qty > 0 ? sponge2Qty : defaults.sponge2_qty,
+        sponge1_qty: sponge1Qty > 0 ? sponge1Qty : defaults.sponge1_qty,
+        stanzo_qty: stanzoMeters > 0 ? stanzoMeters : defaults.stanzo_qty,
+        fevicol_qty: fevicolQty > 0 ? fevicolQty : defaults.fevicol_qty,
+        madarpate_qty: madarpateQty > 0 ? madarpateQty : defaults.madarpate_qty,
+        recron_qty: recronQty > 0 ? recronQty : defaults.recron_qty,
+        stapler_qty: staplerQty > 0 ? staplerQty : defaults.stapler_qty,
+      });
+    } else if (targetService === 'cover') {
+      setCoverType(targetCoverType);
+      const defaults = getServiceDefaultsFromSettings(
+        'cover',
+        settings,
+        targetCoverType
+      );
+      setFormData({
+        ...defaults,
+        kapad_meter: kapadMeters,
+      });
+    }
+    const extraParts = [];
+    if (sponge4Sqft > 0) extraParts.push(`4" (${sponge4Sqft} ft)`);
+    if (sponge2Qty > 0) extraParts.push(`2" (${sponge2Qty} નંગ)`);
+    if (sponge1Qty > 0) extraParts.push(`1" (${sponge1Qty} સીટ)`);
+    if (stanzoMeters > 0) extraParts.push(`સ્ટેન્ઝો (${stanzoMeters.toFixed(2)} m)`);
+    if (fevicolQty > 0) extraParts.push(`ફેવિકોલ (${fevicolQty} લિ.)`);
+    if (madarpateQty > 0) extraParts.push(`માદરપાટ (${madarpateQty} m)`);
+    if (recronQty > 0) extraParts.push(`રેકરોન (${recronQty} m)`);
+    if (staplerQty > 0) extraParts.push(`સ્ટેપલર પિન (${staplerQty} નંગ)`);
+    const toastExtra =
+      targetService === 'reupholstery' && extraParts.length > 0
+        ? ` + ${extraParts.join(' + ')}`
+        : '';
+    showToast(`કાપડ (${kapadMeters.toFixed(2)} મીટર)${toastExtra} કોટેશનમાં ઉમેરાયું!`);
+    goToPage('form');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const cancelCart = () => {
+    setCartItems([]);
+    clearQuoteDraft();
+  };
+
+  const showStickySidebar =
+    selectedService !== 'mattress' || mattressStep === 3;
+  const combinedMeta = getCombinedServiceMeta();
+
+  return {
+    selectedService,
+    customerName,
+    customerPhone,
+    quotationDate,
+    formData,
+    coverType,
+    bedType,
+    cartItems,
+    editingQuoteId,
+    mattressStep,
+    setMattressStep,
+    mattressCompany,
+    setMattressCompany,
+    mattressThickness,
+    setMattressThickness,
+    mattressWarranty,
+    setMattressWarranty,
+    commission,
+    gst,
+    discount,
+    advance,
+    status,
+    activeServiceObj,
+    activeSubtotal,
+    liveTotals,
+    combinedMeta,
+    showStickySidebar,
+    resetQuoteBuilder,
+    handleSelectService,
+    handleChangeField,
+    handleChangeAdjustment,
+    handleCoverTypeChange,
+    handleCustomerChange,
+    resolveMattressMeta,
+    handleAddAnotherService,
+    handleRemoveCartItem,
+    getCombinedBreakdown,
+    handleSaveQuotation,
+    loadSofaQuoteIntoEditor,
+    handleAddCurtainToMainQuote,
+    handleTransferMaterialToQuote,
+    cancelCart,
+  };
+}

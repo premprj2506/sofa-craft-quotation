@@ -1,5 +1,9 @@
 import { useMemo, useState } from 'react';
-import { DEFAULT_SETTINGS, getMattressCompanies } from '../../utils/settings';
+import {
+  DEFAULT_MATERIAL_DEFAULTS,
+  DEFAULT_SETTINGS,
+  getMattressCompanies,
+} from '../../utils/settings';
 import { REUPHOLSTERY_ITEMS } from '../../constants/services';
 import { CURTAIN_CONFIG } from '../../constants/curtainConfig';
 import { generateId } from '../../utils/id';
@@ -17,6 +21,10 @@ function prepareDraft(src) {
   cloned.rates = cloned.rates || structuredClone(DEFAULT_SETTINGS.rates);
   cloned.rates.mattressCompanies = getMattressCompanies(cloned);
   cloned.rates.curtains = cloned.rates.curtains || structuredClone(DEFAULT_SETTINGS.rates.curtains);
+  cloned.materialDefaults = {
+    ...DEFAULT_MATERIAL_DEFAULTS,
+    ...(cloned.materialDefaults || {}),
+  };
   return cloned;
 }
 
@@ -52,6 +60,18 @@ function sanitizeForSave(draft) {
     });
   });
 
+  const md = draft.materialDefaults || {};
+  const cleanMd = {
+    madarpatPano: md.madarpatPano === '90' ? '90' : '60',
+    seatDepthInches: Math.max(0, Number(md.seatDepthInches ?? DEFAULT_MATERIAL_DEFAULTS.seatDepthInches) || 0),
+    tekoHeightInches: Math.max(0, Number(md.tekoHeightInches ?? DEFAULT_MATERIAL_DEFAULTS.tekoHeightInches) || 0),
+    foam1TekoWidthInches: Math.max(0, Number(md.foam1TekoWidthInches ?? DEFAULT_MATERIAL_DEFAULTS.foam1TekoWidthInches) || 0),
+    madarpatHandleInches: Math.max(0, Number(md.madarpatHandleInches ?? DEFAULT_MATERIAL_DEFAULTS.madarpatHandleInches) || 0),
+    loungerCornerLenInches: Math.max(0, Number(md.loungerCornerLenInches ?? DEFAULT_MATERIAL_DEFAULTS.loungerCornerLenInches) || 0),
+    loungerCornerWidthInches: Math.max(0, Number(md.loungerCornerWidthInches ?? DEFAULT_MATERIAL_DEFAULTS.loungerCornerWidthInches) || 0),
+    coverHandleInches: Math.max(0, Number(md.coverHandleInches ?? DEFAULT_MATERIAL_DEFAULTS.coverHandleInches) || 0),
+  };
+
   return {
     ...draft,
     shopName: String(draft.shopName || '').trim() || 'Sofa Craft',
@@ -67,6 +87,7 @@ function sanitizeForSave(draft) {
       mattressCompanies: cleanedCompanies,
       curtains: cleanedCurtains,
     },
+    materialDefaults: cleanMd,
   };
 }
 
@@ -88,6 +109,16 @@ export default function SettingsPage({ settings, onSave, onBack }) {
 
   const updateShop = (key, val) => {
     setDraft((prev) => ({ ...prev, [key]: val }));
+  };
+
+  const updateMaterialDefault = (key, val) => {
+    setDraft((prev) => ({
+      ...prev,
+      materialDefaults: {
+        ...(prev.materialDefaults || DEFAULT_MATERIAL_DEFAULTS),
+        [key]: key === 'madarpatPano' ? val : parseNumInput(val),
+      },
+    }));
   };
 
   const updateRate = (key, val) => {
@@ -461,6 +492,116 @@ export default function SettingsPage({ settings, onSave, onBack }) {
                   />
                 </div>
               ))}
+            </div>
+          </div>
+
+          <div className="form-card">
+            <div className="form-section-title">
+              સોફા મટિરિયલ કેલ્ક્યુલેટર ડિફોલ્ટ માપ
+            </div>
+            <div style={{ marginBottom: '12px' }}>
+              <label className="sub-label">માદરપાટનો ડિફોલ્ટ પનો</label>
+              <div className="tab-group" style={{ marginBottom: 0 }}>
+                <button
+                  type="button"
+                  className={`tab ${
+                    (draft.materialDefaults?.madarpatPano || '60') === '60'
+                      ? 'active'
+                      : ''
+                  }`}
+                  onClick={() => updateMaterialDefault('madarpatPano', '60')}
+                >
+                  60" પનો (2 લાઈન)
+                </button>
+                <button
+                  type="button"
+                  className={`tab ${
+                    draft.materialDefaults?.madarpatPano === '90' ? 'active' : ''
+                  }`}
+                  onClick={() => updateMaterialDefault('madarpatPano', '90')}
+                >
+                  90" પનો (3 લાઈન)
+                </button>
+              </div>
+            </div>
+            <div className="form-row" style={{ marginBottom: 0 }}>
+              <div className="form-group">
+                <label>4" બેઠક પહોળાઈ (ઇંચ)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={draft.materialDefaults?.seatDepthInches ?? 24}
+                  onChange={(e) =>
+                    updateMaterialDefault('seatDepthInches', e.target.value)
+                  }
+                />
+              </div>
+              <div className="form-group">
+                <label>2" ટેકો ઊંચાઈ (ઇંચ)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={draft.materialDefaults?.tekoHeightInches ?? 15}
+                  onChange={(e) =>
+                    updateMaterialDefault('tekoHeightInches', e.target.value)
+                  }
+                />
+              </div>
+              <div className="form-group">
+                <label>1" ટેકો પટ્ટો પહોળાઈ (ઇંચ)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={draft.materialDefaults?.foam1TekoWidthInches ?? 22}
+                  onChange={(e) =>
+                    updateMaterialDefault('foam1TekoWidthInches', e.target.value)
+                  }
+                />
+              </div>
+              <div className="form-group">
+                <label>માદરપાટ હેન્ડલ (ઇંચ)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={draft.materialDefaults?.madarpatHandleInches ?? 10}
+                  onChange={(e) =>
+                    updateMaterialDefault('madarpatHandleInches', e.target.value)
+                  }
+                />
+              </div>
+              <div className="form-group">
+                <label>લોન્જર ખૂણા લંબાઈ (ઇંચ)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={draft.materialDefaults?.loungerCornerLenInches ?? 18}
+                  onChange={(e) =>
+                    updateMaterialDefault('loungerCornerLenInches', e.target.value)
+                  }
+                />
+              </div>
+              <div className="form-group">
+                <label>લોન્જર ખૂણા પહોળાઈ (ઇંચ)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={draft.materialDefaults?.loungerCornerWidthInches ?? 30}
+                  onChange={(e) =>
+                    updateMaterialDefault('loungerCornerWidthInches', e.target.value)
+                  }
+                />
+              </div>
+              <div className="form-group">
+                <label>કવર હેન્ડલ લંબાઈ (ઇંચ)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={draft.materialDefaults?.coverHandleInches ?? 28}
+                  onChange={(e) =>
+                    updateMaterialDefault('coverHandleInches', e.target.value)
+                  }
+                />
+              </div>
             </div>
           </div>
         </>

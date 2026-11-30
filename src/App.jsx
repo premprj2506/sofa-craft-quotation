@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import Header from './components/common/Header';
 import MobileNav from './components/common/MobileNav';
 import Toast from './components/common/Toast';
 import CustomerForm from './components/common/CustomerForm';
 import MobileStickyBar from './components/common/MobileStickyBar';
-import SettingsPage from './components/common/SettingsPage';
 import {
   ServiceIcon,
   ArrowLeftIcon,
@@ -19,85 +18,38 @@ import CoverForm from './components/sofa/CoverForm';
 import MattressWizard from './components/sofa/MattressWizard';
 import AdjustmentsForm from './components/sofa/AdjustmentsForm';
 import LiveTotalsCard from './components/sofa/LiveTotalsCard';
-import QuotationPreview from './components/quotations/QuotationPreview';
-import QuotationsList from './components/quotations/QuotationsList';
-import QuotationDetail from './components/quotations/QuotationDetail';
-import CurtainCalculator from './components/curtains/CurtainCalculator';
-import CurtainDetail from './components/curtains/CurtainDetail';
-import MaterialCalculator from './components/sofa/MaterialCalculator';
 
-import { SERVICES } from './constants/services';
+import { useQuotations } from './hooks/useQuotations';
+import { useQuoteBuilder } from './hooks/useQuoteBuilder';
 import {
-  calcSubtotal,
-  calcTotals,
-  calcBreakdown,
-} from './utils/calculations';
+  formatAppHash,
+  parseAppHash,
+  resolveInitialBootState,
+} from './utils/appRouting';
 import { fmt } from './utils/formatters';
-import { generateId } from './utils/id';
-import { extractSavedCustomers } from './utils/customers';
-import {
-  loadSofaQuotations,
-  saveSofaQuotations,
-  loadCurtainQuotations,
-  saveCurtainQuotations,
-} from './utils/storage';
-import {
-  loadSettings,
-  saveSettings,
-  normalizeSettings,
-  getServiceDefaultsFromSettings,
-  getMattressCompanies,
-  getMattressCompany,
-  getMattressWarrantyObj,
-} from './utils/settings';
+
+const SettingsPage = lazy(() => import('./components/common/SettingsPage'));
+const QuotationPreview = lazy(() => import('./components/quotations/QuotationPreview'));
+const QuotationsList = lazy(() => import('./components/quotations/QuotationsList'));
+const QuotationDetail = lazy(() => import('./components/quotations/QuotationDetail'));
+const CurtainCalculator = lazy(() => import('./components/curtains/CurtainCalculator'));
+const CurtainDetail = lazy(() => import('./components/curtains/CurtainDetail'));
+const MaterialCalculator = lazy(() => import('./components/sofa/MaterialCalculator'));
+
+function PageLoader() {
+  return (
+    <div className="lazy-loader" role="status" aria-live="polite">
+      <div className="lazy-spinner" aria-hidden="true" />
+      <span>લોડ થઈ રહ્યું છે...</span>
+    </div>
+  );
+}
 
 export default function App() {
-  const [page, setPage] = useState('home'); // 'home' | 'form' | 'summary' | 'quotes' | 'view' | 'viewCurtain' | 'curtains' | 'material' | 'settings'
-  const [selectedService, setSelectedService] = useState(null);
-
-  // Settings state
-  const [settings, setSettings] = useState(() => loadSettings());
-
-  // Customer state
-  const [customerName, setCustomerName] = useState('');
-  const [customerPhone, setCustomerPhone] = useState('');
-  const [quotationDate, setQuotationDate] = useState(() =>
-    new Date().toISOString().split('T')[0]
-  );
-
-  // Active item form data
-  const [formData, setFormData] = useState({});
-  const [coverType, setCoverType] = useState('simple');
-  const [bedType, setBedType] = useState('bed');
-
-  // Multi-service combined quotation cart
-  const [cartItems, setCartItems] = useState([]);
-  const [editingQuoteId, setEditingQuoteId] = useState(null);
-
-  // Mattress wizard state
-  const [mattressStep, setMattressStep] = useState(1);
-  const [mattressCompany, setMattressCompany] = useState(null);
-  const [mattressThickness, setMattressThickness] = useState(null);
-  const [mattressWarranty, setMattressWarranty] = useState(null);
-
-  // Global adjustments
-  const [commission, setCommission] = useState(0);
-  const [gst, setGst] = useState(0);
-  const [discount, setDiscount] = useState(0);
-  const [advance, setAdvance] = useState(0);
-  const [status, setStatus] = useState('pending');
-
-  // Quotations and active view/edit state
-  const [quotations, setQuotations] = useState(() => loadSofaQuotations());
-  const [curtainQuotations, setCurtainQuotations] = useState(() =>
-    loadCurtainQuotations()
-  );
-  const [viewQuote, setViewQuote] = useState(null);
-  const [viewCurtainQuote, setViewCurtainQuote] = useState(null);
-  const [editingCurtainState, setEditingCurtainState] = useState(null); // { quote, isEditing }
-
-  // Toast notification state
+  const [boot] = useState(() => resolveInitialBootState());
+  const [page, setPage] = useState(boot.page);
   const [toastMessage, setToastMessage] = useState('');
+  const [pendingTransfer, setPendingTransfer] = useState(null);
   const toastTimerRef = useRef(null);
 
   useEffect(() => {
@@ -105,12 +57,6 @@ export default function App() {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, []);
-
-  const totalQuotesCount = quotations.length + curtainQuotations.length;
-  const savedCustomers = useMemo(
-    () => extractSavedCustomers(quotations, curtainQuotations),
-    [quotations, curtainQuotations]
-  );
 
   const showToast = (msg) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -120,605 +66,190 @@ export default function App() {
     }, 2800);
   };
 
-  const resetQuoteBuilder = () => {
-    setSelectedService(null);
-    setFormData({});
-    setCustomerName('');
-    setCustomerPhone('');
-    setQuotationDate(new Date().toISOString().split('T')[0]);
-    setCommission(0);
-    setGst(0);
-    setDiscount(0);
-    setAdvance(0);
-    setStatus('pending');
-    setMattressCompany(null);
-    setMattressThickness(null);
-    setMattressWarranty(null);
-    setMattressStep(1);
-    setCartItems([]);
-    setEditingQuoteId(null);
-  };
-
-  const handleNavigate = (targetPage) => {
-    if (targetPage === 'home') {
-      setPage('home');
-      resetQuoteBuilder();
-    } else if (targetPage === 'curtains') {
-      setEditingCurtainState(null);
-      setPage('curtains');
-    } else {
-      setPage(targetPage);
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleSelectService = (id, keepCart = false) => {
-    if (id === 'curtains') {
-      setEditingCurtainState(null);
-      setPage('curtains');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-
-    if (id === 'material') {
-      setPage('material');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-
-    if (!keepCart) {
-      setCartItems([]);
-      setEditingQuoteId(null);
-    }
-
-    setSelectedService(id);
-    setMattressStep(1);
-    setMattressCompany(
-      id === 'mattress' ? getMattressCompanies(settings)[0]?.id || null : null
-    );
-    setMattressThickness(null);
-    setMattressWarranty(null);
-
-    if (id === 'cover') {
-      setCoverType('simple');
-      setFormData(getServiceDefaultsFromSettings('cover', settings, 'simple'));
-    } else if (id === 'bed') {
-      setBedType('bed');
-      setFormData({ pricingMode: 'none' });
-    } else {
-      setFormData(getServiceDefaultsFromSettings(id, settings));
-    }
-
-    setPage('form');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleChangeField = (key, value) => {
-    if (key === 'pricingMode' || key === 'height' || key === 'width') {
-      if (selectedService === 'bed') {
-        setFormData((prev) => ({ ...prev, [key]: value }));
-        return;
+  const goToPage = (targetPage, { replace = false, itemId = null } = {}) => {
+    setPage(targetPage);
+    if (typeof window !== 'undefined') {
+      const nextHash = formatAppHash(targetPage, itemId);
+      if (window.location.hash !== nextHash) {
+        const method = replace ? 'replaceState' : 'pushState';
+        window.history[method]({ page: targetPage, itemId }, '', nextHash);
       }
     }
-    const parsed = value === '' ? '' : Number(value);
-    setFormData((prev) => ({
-      ...prev,
-      [key]: isNaN(parsed) ? value : parsed,
-    }));
   };
 
-  const handleChangeAdjustment = (key, value) => {
-    if (key === 'status') {
-      setStatus(value || 'pending');
-      return;
-    }
-    const val = value === '' ? '' : Number(value);
-    if (key === 'commission') setCommission(isNaN(val) ? 0 : val);
-    if (key === 'gst') setGst(isNaN(val) ? 0 : val);
-    if (key === 'discount') setDiscount(isNaN(val) ? 0 : val);
-    if (key === 'advance') setAdvance(isNaN(val) ? 0 : val);
-  };
-
-  const handleCoverTypeChange = (type) => {
-    setCoverType(type);
-    setFormData(getServiceDefaultsFromSettings('cover', settings, type));
-  };
-
-  const handleCustomerChange = (field, val) => {
-    if (field === 'customerName') setCustomerName(val);
-    if (field === 'customerPhone') setCustomerPhone(val);
-    if (field === 'quotationDate') setQuotationDate(val);
-  };
-
-  const activeServiceObj = SERVICES.find((s) => s.id === selectedService);
-
-  const activeSubtotal = calcSubtotal({ selectedService, formData, coverType });
-  const cartSubtotal = cartItems.reduce((sum, item) => sum + (item.subtotal || 0), 0);
-  const combinedSubtotal = cartSubtotal + activeSubtotal;
-
-  const liveTotals = calcTotals({
-    subtotal: combinedSubtotal,
-    commission,
-    gst,
-    discount,
+  const quotes = useQuotations({
+    initialQuotations: boot.quotations,
+    initialCurtains: boot.curtainQuotations,
+    initialViewQuote: boot.viewQuote,
+    initialViewCurtain: boot.viewCurtainQuote,
+    showToast,
+    goToPage,
+    page,
   });
 
-  const resolveMattressMeta = () => {
-    if (selectedService !== 'mattress') {
-      return {
-        mattressCompany: null,
-        mattressCompanyName: '',
-        mattressWarrantyLabel: '',
-      };
-    }
-    const comp = getMattressCompany(mattressCompany, settings);
-    const war = getMattressWarrantyObj(comp.id, mattressWarranty, settings);
-    return {
-      mattressCompany: comp.id,
-      mattressCompanyName: comp.name,
-      mattressWarrantyLabel: war?.label || mattressWarranty || '',
+  const builder = useQuoteBuilder({
+    initialDraft: boot.draft,
+    todayStr: boot.todayStr,
+    settings: quotes.settings,
+    showToast,
+    goToPage,
+    onStartCurtains: () => {
+      quotes.setEditingCurtainState(null);
+      goToPage('curtains');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    persistSofaQuote: quotes.persistSofaQuote,
+  });
+
+  const navStateRef = useRef({
+    quotations: quotes.quotations,
+    curtainQuotations: quotes.curtainQuotations,
+    selectedService: builder.selectedService,
+    cartItems: builder.cartItems,
+  });
+
+  useEffect(() => {
+    navStateRef.current = {
+      quotations: quotes.quotations,
+      curtainQuotations: quotes.curtainQuotations,
+      selectedService: builder.selectedService,
+      cartItems: builder.cartItems,
     };
-  };
+  }, [
+    quotes.quotations,
+    quotes.curtainQuotations,
+    builder.selectedService,
+    builder.cartItems,
+  ]);
 
-  // Add current active service to cartItems & go to home to pick another service
-  const handleAddAnotherService = () => {
-    const itemBreakdown = calcBreakdown({
-      selectedService,
-      formData,
-      coverType,
-      bedType,
-    });
-    const mattMeta = resolveMattressMeta();
-    const itemLabel =
-      selectedService === 'mattress' && mattMeta.mattressCompanyName
-        ? `ગાદલા (${mattMeta.mattressCompanyName} · ${mattMeta.mattressWarrantyLabel})`
-        : activeServiceObj?.label || selectedService;
-    const newItem = {
-      id: generateId(),
-      serviceType: selectedService,
-      serviceLabel: itemLabel,
-      formData: { ...formData },
-      coverType,
-      bedType,
-      mattressCompany: mattMeta.mattressCompany,
-      mattressCompanyName: mattMeta.mattressCompanyName,
-      mattressThickness,
-      mattressWarranty,
-      mattressWarrantyLabel: mattMeta.mattressWarrantyLabel,
-      breakdown: itemBreakdown,
-      subtotal: activeSubtotal,
-    };
-    setCartItems((prev) => [...prev, newItem]);
-    setSelectedService(null);
-    setFormData({});
-    setMattressCompany(null);
-    setMattressThickness(null);
-    setMattressWarranty(null);
-    setMattressStep(1);
-    showToast(`${itemLabel} કોટેશનમાં ઉમેરાયું! હવે બીજી સેવા પસંદ કરો.`);
-    setPage('home');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
 
-  const handleRemoveCartItem = (itemId) => {
-    setCartItems((prev) => prev.filter((item) => item.id !== itemId));
-  };
-
-  // Build combined breakdown for single or multi-service quote
-  const getCombinedBreakdown = () => {
-    const activeBreakdown = selectedService
-      ? calcBreakdown({ selectedService, formData, coverType, bedType })
-      : [];
-
-    if (cartItems.length === 0) {
-      return activeBreakdown;
-    }
-
-    const allItems = selectedService
-      ? [
-          ...cartItems,
-          {
-            id: 'active',
-            serviceLabel: activeServiceObj?.label || selectedService,
-            breakdown: activeBreakdown,
-          },
-        ]
-      : cartItems;
-
-    const merged = [];
-    allItems.forEach((entry, idx) => {
-      merged.push({
-        header: true,
-        label: `${idx + 1}. ${entry.serviceLabel}`,
-        value: '',
-        amount: null,
-      });
-      (entry.breakdown || []).forEach((row) => merged.push(row));
-    });
-    return merged;
-  };
-
-  const getCombinedServiceMeta = () => {
-    if (cartItems.length === 0) {
-      return {
-        serviceType: selectedService,
-        serviceLabel: activeServiceObj?.label || selectedService,
-      };
-    }
-    const allEntries = [
-      ...cartItems,
-      ...(selectedService ? [{ serviceType: selectedService }] : []),
-    ];
-    const hasCurtains = allEntries.some((item) => item.serviceType === 'curtains');
-    const hasSofa = allEntries.some((item) => item.serviceType !== 'curtains');
-    const count = allEntries.length;
-    const prefix =
-      hasCurtains && hasSofa ? 'સોફા + પડદા સંયુક્ત બિલ' : 'મિશ્ર કોટેશન';
-    return {
-      serviceType: 'multi',
-      serviceLabel: `${prefix} (${count} સેવાઓ)`,
-    };
-  };
-
-  const handleSaveQuotation = () => {
-    const { serviceType, serviceLabel } = getCombinedServiceMeta();
-    const combinedBreakdown = getCombinedBreakdown();
-    const mattMeta = resolveMattressMeta();
-
-    const quoteId = editingQuoteId || generateId();
-    const quotePayload = {
-      id: quoteId,
-      customerName: customerName || 'Unknown',
-      customerPhone: customerPhone || '',
-      date: quotationDate,
-      serviceType,
-      serviceLabel,
-      formData: { ...formData },
-      coverType,
-      bedType,
-      mattressCompany: mattMeta.mattressCompany,
-      mattressCompanyName: mattMeta.mattressCompanyName,
-      mattressThickness,
-      mattressWarranty,
-      mattressWarrantyLabel: mattMeta.mattressWarrantyLabel,
-      cartItems:
-        cartItems.length > 0
-          ? [
-              ...cartItems,
-              ...(selectedService
-                ? [
-                    {
-                      id: generateId(),
-                      serviceType: selectedService,
-                      serviceLabel:
-                        selectedService === 'mattress' && mattMeta.mattressCompanyName
-                          ? `ગાદલા (${mattMeta.mattressCompanyName} · ${mattMeta.mattressWarrantyLabel})`
-                          : activeServiceObj?.label || selectedService,
-                      formData: { ...formData },
-                      coverType,
-                      bedType,
-                      mattressCompany: mattMeta.mattressCompany,
-                      mattressCompanyName: mattMeta.mattressCompanyName,
-                      mattressThickness,
-                      mattressWarranty,
-                      mattressWarrantyLabel: mattMeta.mattressWarrantyLabel,
-                      breakdown: calcBreakdown({
-                        selectedService,
-                        formData,
-                        coverType,
-                        bedType,
-                      }),
-                      subtotal: activeSubtotal,
-                    },
-                  ]
-                : []),
-            ]
-          : undefined,
-      commission,
-      gst,
-      discount,
-      advance: Math.max(0, Number(advance) || 0),
-      status: status || 'pending',
-      breakdown: combinedBreakdown,
-      totals: liveTotals,
-    };
-
-    const updated = editingQuoteId
-      ? quotations.map((q) => (q.id === editingQuoteId ? quotePayload : q))
-      : [quotePayload, ...quotations];
-
-    setQuotations(updated);
-    saveSofaQuotations(updated);
-    showToast(editingQuoteId ? 'કોટેશન અપડેટ થયું!' : 'કોટેશન સેવ થયું!');
-    resetQuoteBuilder();
-    setPage('quotes');
-  };
-
-  const loadSofaQuoteIntoEditor = (quote, isEditMode) => {
-    setCustomerName(quote.customerName === 'Unknown' ? '' : quote.customerName || '');
-    setCustomerPhone(quote.customerPhone || '');
-    setQuotationDate(
-      isEditMode ? quote.date : new Date().toISOString().split('T')[0]
-    );
-    setCommission(quote.commission || 0);
-    setGst(quote.gst || 0);
-    setDiscount(quote.discount || 0);
-    setAdvance(quote.advance || 0);
-    setStatus(quote.status || 'pending');
-    setEditingQuoteId(isEditMode ? quote.id : null);
-
-    let nextPage = 'form';
-    if (quote.serviceType === 'multi' && Array.isArray(quote.cartItems) && quote.cartItems.length > 0) {
-      const lastSofaIdx = quote.cartItems.reduce(
-        (acc, item, idx) => (item.serviceType !== 'curtains' ? idx : acc),
-        -1
-      );
-      if (lastSofaIdx >= 0) {
-        const lastSofa = quote.cartItems[lastSofaIdx];
-        setCartItems(quote.cartItems.filter((_, idx) => idx !== lastSofaIdx));
-        setSelectedService(lastSofa.serviceType);
-        setFormData({ ...(lastSofa.formData || {}) });
-        setCoverType(lastSofa.coverType || 'simple');
-        setBedType(lastSofa.bedType || 'bed');
-        setMattressCompany(
-          lastSofa.mattressCompany || getMattressCompanies(settings)[0]?.id || null
-        );
-        setMattressThickness(lastSofa.mattressThickness || null);
-        setMattressWarranty(lastSofa.mattressWarranty || null);
-        setMattressStep(lastSofa.serviceType === 'mattress' ? 3 : 1);
-      } else {
-        setCartItems([...quote.cartItems]);
-        setSelectedService(null);
-        setFormData({});
-        nextPage = 'summary';
-      }
-    } else {
-      const targetSvc = SERVICES.some((s) => s.id === quote.serviceType)
-        ? quote.serviceType
+    const initialItemId =
+      boot.page === 'view'
+        ? boot.viewQuote?.id
+        : boot.page === 'viewCurtain'
+        ? boot.viewCurtainQuote?.id
         : null;
-      setCartItems([]);
-      setSelectedService(targetSvc);
-      setFormData({ ...(quote.formData || {}) });
-      setCoverType(quote.coverType || 'simple');
-      setBedType(quote.bedType || 'bed');
-      setMattressCompany(
-        quote.mattressCompany || getMattressCompanies(settings)[0]?.id || null
+    const expectedHash = formatAppHash(boot.page, initialItemId);
+    if (window.location.hash !== expectedHash) {
+      window.history.replaceState(
+        { page: boot.page, itemId: initialItemId || null },
+        '',
+        expectedHash
       );
-      setMattressThickness(quote.mattressThickness || null);
-      setMattressWarranty(quote.mattressWarranty || null);
-      setMattressStep(targetSvc === 'mattress' ? 3 : 1);
-      if (!targetSvc) nextPage = 'home';
     }
 
-    showToast(
-      isEditMode
-        ? 'કોટેશન સુધારવા માટે લોડ થયું'
-        : 'કોટેશનની નકલ લોડ થઈ'
-    );
-    setPage(nextPage);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+    const handlePopState = () => {
+      const { page: targetPage, itemId } = parseAppHash(window.location.hash);
+      const snap = navStateRef.current;
 
-  const handleDeleteQuotation = (id) => {
-    const updated = quotations.filter((q) => q.id !== id);
-    setQuotations(updated);
-    saveSofaQuotations(updated);
-    showToast('કોટેશન ડિલીટ થયું.');
-    setPage('quotes');
-  };
+      if (targetPage === 'view') {
+        const matched = itemId
+          ? snap.quotations.find((q) => String(q.id) === itemId)
+          : null;
+        if (matched) {
+          quotes.setViewQuote(matched);
+          setPage('view');
+        } else {
+          setPage('quotes');
+          window.history.replaceState({ page: 'quotes', itemId: null }, '', '#quotes');
+        }
+        return;
+      }
 
-  const handleDeleteCurtainQuote = (id) => {
-    const updated = curtainQuotations.filter((q) => q.id !== id);
-    setCurtainQuotations(updated);
-    saveCurtainQuotations(updated);
-    showToast('પડદા કોટેશન ડિલીટ થયું.');
-    if (page === 'viewCurtain') setPage('quotes');
-  };
+      if (targetPage === 'viewCurtain') {
+        const matched = itemId
+          ? snap.curtainQuotations.find((q) => String(q.id) === itemId)
+          : null;
+        if (matched) {
+          quotes.setViewCurtainQuote(matched);
+          setPage('viewCurtain');
+        } else {
+          setPage('quotes');
+          window.history.replaceState({ page: 'quotes', itemId: null }, '', '#quotes');
+        }
+        return;
+      }
 
-  const handleViewQuote = (quote) => {
-    setViewQuote(quote);
-    setPage('view');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+      if (targetPage === 'form' && !snap.selectedService) {
+        setPage('home');
+        window.history.replaceState({ page: 'home', itemId: null }, '', '#home');
+        return;
+      }
 
-  const handleViewCurtainQuote = (quote) => {
-    setViewCurtainQuote(quote);
-    setPage('viewCurtain');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+      if (
+        targetPage === 'summary' &&
+        !snap.selectedService &&
+        snap.cartItems.length === 0
+      ) {
+        setPage('home');
+        window.history.replaceState({ page: 'home', itemId: null }, '', '#home');
+        return;
+      }
 
-  const handleUpdateSofaQuoteMeta = (id, patch) => {
-    let nextView = null;
-    const updated = quotations.map((q) => {
-      if (q.id !== id) return q;
-      nextView = { ...q, ...patch };
-      return nextView;
-    });
-    setQuotations(updated);
-    saveSofaQuotations(updated);
-    if (nextView && viewQuote?.id === id) {
-      setViewQuote(nextView);
-    }
-    showToast('કોટેશન અપડેટ થયું!');
-  };
+      setPage(targetPage);
+    };
 
-  const handleUpdateCurtainQuoteMeta = (id, patch) => {
-    let nextView = null;
-    const updated = curtainQuotations.map((q) => {
-      if (q.id !== id) return q;
-      nextView = { ...q, ...patch };
-      return nextView;
-    });
-    setCurtainQuotations(updated);
-    saveCurtainQuotations(updated);
-    if (nextView && viewCurtainQuote?.id === id) {
-      setViewCurtainQuote(nextView);
-    }
-    showToast('પડદા કોટેશન અપડેટ થયું!');
-  };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boot]);
 
-  const handleAddCurtainToMainQuote = (curtainCartItem, curtainCustomer) => {
-    if (!customerName && curtainCustomer?.name) {
-      setCustomerName(curtainCustomer.name);
-    }
-    if (!customerPhone && curtainCustomer?.phone) {
-      setCustomerPhone(curtainCustomer.phone);
-    }
-    if (curtainCustomer?.date) {
-      setQuotationDate(curtainCustomer.date);
-    }
-    if ((!advance || Number(advance) === 0) && curtainCustomer?.advance) {
-      setAdvance(Number(curtainCustomer.advance) || 0);
-    }
-    if (status === 'pending' && curtainCustomer?.status) {
-      setStatus(curtainCustomer.status);
-    }
-    const hasOtherServices = cartItems.length > 0 || Boolean(selectedService);
-    setCartItems((prev) => [...prev, curtainCartItem]);
-    if (hasOtherServices) {
-      showToast(`${curtainCartItem.serviceLabel} સંયુક્ત બિલમાં ઉમેરાયું!`);
-      setPage('summary');
-    } else {
-      showToast(
-        'પડદા કોટેશનમાં ઉમેરાયા! હવે સોફા સેવા પસંદ કરો અથવા Preview જુઓ.'
-      );
-      setPage('home');
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleEditCurtainQuote = (quote, isEditMode) => {
-    setEditingCurtainState({
-      quote: isEditMode
-        ? quote
-        : {
-            ...quote,
-            customer: {
-              ...quote.customer,
-              date: new Date().toISOString().split('T')[0],
-            },
-          },
-      isEditing: isEditMode,
-    });
-    setPage('curtains');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleTransferMaterialToQuote = (
+  const requestMaterialTransfer = (
     targetService,
     kapadMeters,
     targetCoverType = 'simple',
     extraMaterial = 0
   ) => {
-    setCartItems([]);
-    setEditingQuoteId(null);
-    setSelectedService(targetService);
-    const sponge4Sqft =
-      typeof extraMaterial === 'number'
-        ? extraMaterial
-        : extraMaterial?.sponge4Sqft || 0;
-    const sponge2Qty =
-      typeof extraMaterial === 'object' ? extraMaterial?.sponge2Qty || 0 : 0;
-    const sponge1Qty =
-      typeof extraMaterial === 'object' ? extraMaterial?.sponge1Qty || 0 : 0;
-    const stanzoMeters =
-      typeof extraMaterial === 'object' ? extraMaterial?.stanzoMeters || 0 : 0;
-    const fevicolQty =
-      typeof extraMaterial === 'object' ? extraMaterial?.fevicolQty || 0 : 0;
-    const madarpateQty =
-      typeof extraMaterial === 'object' ? extraMaterial?.madarpateQty || 0 : 0;
-    const recronQty =
-      typeof extraMaterial === 'object' ? extraMaterial?.recronQty || 0 : 0;
-    const staplerQty =
-      typeof extraMaterial === 'object' ? extraMaterial?.staplerQty || 0 : 0;
-
-    if (targetService === 'reupholstery') {
-      const defaults = getServiceDefaultsFromSettings('reupholstery', settings);
-      setFormData({
-        ...defaults,
-        kapad_qty: kapadMeters,
-        sponge4_qty: sponge4Sqft > 0 ? sponge4Sqft : defaults.sponge4_qty,
-        sponge2_qty: sponge2Qty > 0 ? sponge2Qty : defaults.sponge2_qty,
-        sponge1_qty: sponge1Qty > 0 ? sponge1Qty : defaults.sponge1_qty,
-        stanzo_qty: stanzoMeters > 0 ? stanzoMeters : defaults.stanzo_qty,
-        fevicol_qty: fevicolQty > 0 ? fevicolQty : defaults.fevicol_qty,
-        madarpate_qty: madarpateQty > 0 ? madarpateQty : defaults.madarpate_qty,
-        recron_qty: recronQty > 0 ? recronQty : defaults.recron_qty,
-        stapler_qty: staplerQty > 0 ? staplerQty : defaults.stapler_qty,
+    if (builder.cartItems.length > 0) {
+      setPendingTransfer({
+        targetService,
+        kapadMeters,
+        targetCoverType,
+        extraMaterial,
       });
-    } else if (targetService === 'cover') {
-      setCoverType(targetCoverType);
-      const defaults = getServiceDefaultsFromSettings(
-        'cover',
-        settings,
-        targetCoverType
-      );
-      setFormData({
-        ...defaults,
-        kapad_meter: kapadMeters,
-      });
+      return;
     }
-    const extraParts = [];
-    if (sponge4Sqft > 0) extraParts.push(`4" (${sponge4Sqft} ft)`);
-    if (sponge2Qty > 0) extraParts.push(`2" (${sponge2Qty} નંગ)`);
-    if (sponge1Qty > 0) extraParts.push(`1" (${sponge1Qty} સીટ)`);
-    if (stanzoMeters > 0) extraParts.push(`સ્ટેન્ઝો (${stanzoMeters.toFixed(2)} m)`);
-    if (fevicolQty > 0) extraParts.push(`ફેવિકોલ (${fevicolQty} લિ.)`);
-    if (madarpateQty > 0) extraParts.push(`માદરપાટ (${madarpateQty} m)`);
-    if (recronQty > 0) extraParts.push(`રેકરોન (${recronQty} m)`);
-    if (staplerQty > 0) extraParts.push(`સ્ટેપલર પિન (${staplerQty} નંગ)`);
-    const toastExtra =
-      targetService === 'reupholstery' && extraParts.length > 0
-        ? ` + ${extraParts.join(' + ')}`
-        : '';
-    showToast(`કાપડ (${kapadMeters.toFixed(2)} મીટર)${toastExtra} કોટેશનમાં ઉમેરાયું!`);
-    setPage('form');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleSaveSettings = (newSettings) => {
-    setSettings(newSettings);
-    saveSettings(newSettings);
-    showToast('સેટિંગ્સ સેવ થઈ ગઈ!');
-    setPage('home');
-  };
-
-  const handleImportBackup = (backup) => {
-    const mergeById = (existing, incoming) => {
-      const map = new Map();
-      existing.forEach((item) => map.set(String(item.id), item));
-      incoming.forEach((item) => map.set(String(item.id), item));
-      return Array.from(map.values()).sort(
-        (a, b) => Number(b.id || 0) - Number(a.id || 0)
-      );
-    };
-
-    const mergedSofa = mergeById(quotations, backup.sofaQuotations);
-    const mergedCurtain = mergeById(curtainQuotations, backup.curtainQuotations);
-
-    setQuotations(mergedSofa);
-    saveSofaQuotations(mergedSofa);
-
-    setCurtainQuotations(mergedCurtain);
-    saveCurtainQuotations(mergedCurtain);
-
-    if (backup.settings) {
-      const safeSettings = normalizeSettings(backup.settings);
-      setSettings(safeSettings);
-      saveSettings(safeSettings);
-    }
-
-    showToast(
-      `રિસ્ટોર પૂર્ણ: ${mergedSofa.length} સોફા + ${mergedCurtain.length} પડદા કોટેશન!`
+    builder.handleTransferMaterialToQuote(
+      targetService,
+      kapadMeters,
+      targetCoverType,
+      extraMaterial,
+      'replace'
     );
   };
 
-  const showStickySidebar =
-    selectedService !== 'mattress' || mattressStep === 3;
+  const resolvePendingTransfer = (cartMode) => {
+    if (!pendingTransfer) return;
+    const { targetService, kapadMeters, targetCoverType, extraMaterial } =
+      pendingTransfer;
+    setPendingTransfer(null);
+    if (cartMode === 'cancel') return;
+    builder.handleTransferMaterialToQuote(
+      targetService,
+      kapadMeters,
+      targetCoverType,
+      extraMaterial,
+      cartMode
+    );
+  };
 
-  const combinedMeta = getCombinedServiceMeta();
+  const handleNavigate = (targetPage) => {
+    if (targetPage === 'home') {
+      goToPage('home');
+      builder.resetQuoteBuilder();
+    } else if (targetPage === 'curtains') {
+      quotes.setEditingCurtainState(null);
+      goToPage('curtains');
+    } else {
+      goToPage(targetPage);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const hasStickyMobileBar =
-    (page === 'form' && showStickySidebar) ||
+    (page === 'form' && builder.showStickySidebar) ||
     page === 'curtains' ||
     page === 'material';
 
@@ -727,18 +258,19 @@ export default function App() {
       <Header
         activeTab={page}
         onNavigate={handleNavigate}
-        totalQuotesCount={totalQuotesCount}
-        shopName={settings.shopName || 'સોફા એસ્ટિમેટ'}
+        totalQuotesCount={quotes.totalQuotesCount}
+        shopName={quotes.settings.shopName || 'સોફા એસ્ટિમેટ'}
       />
 
       <main className={`main ${hasStickyMobileBar ? 'has-mobile-sticky-bar' : ''}`}>
-        {/* Home Screen */}
         {page === 'home' && (
           <>
-            {cartItems.length > 0 && (
+            {builder.cartItems.length > 0 && (
               <div className="cart-banner no-print">
                 <div>
-                  <strong>મિશ્ર કોટેશન ચાલુ છે ({cartItems.length} સેવા ઉમેરાયેલી છે)</strong>
+                  <strong>
+                    મિશ્ર કોટેશન ચાલુ છે ({builder.cartItems.length} સેવા ઉમેરાયેલી છે)
+                  </strong>
                   <div className="cart-banner-sub">
                     બીજી સેવા પસંદ કરો અથવા સીધું પ્રિવ્યૂ જુઓ.
                   </div>
@@ -748,15 +280,15 @@ export default function App() {
                     type="button"
                     className="btn btn-primary"
                     style={{ padding: '7px 14px', fontSize: '13px' }}
-                    onClick={() => setPage('summary')}
+                    onClick={() => goToPage('summary')}
                   >
-                    Preview ({cartItems.length}) →
+                    Preview ({builder.cartItems.length}) →
                   </button>
                   <button
                     type="button"
                     className="btn btn-outline"
                     style={{ padding: '7px 12px', fontSize: '13px' }}
-                    onClick={() => setCartItems([])}
+                    onClick={builder.cancelCart}
                   >
                     રદ કરો
                   </button>
@@ -765,57 +297,134 @@ export default function App() {
             )}
 
             <ServiceGrid
-              onSelectService={(id) => handleSelectService(id, cartItems.length > 0)}
+              onSelectService={(id) =>
+                builder.handleSelectService(id, builder.cartItems.length > 0)
+              }
               onNavigate={handleNavigate}
-              totalQuotesCount={totalQuotesCount}
+              totalQuotesCount={quotes.totalQuotesCount}
             />
           </>
         )}
 
-        {/* Curtains Calculator View */}
-        {page === 'curtains' && (
-          <CurtainCalculator
-            key={editingCurtainState?.quote?.id || 'new-curtain'}
-            showToast={showToast}
-            onBackToHome={() =>
-              editingCurtainState?.isEditing
-                ? handleNavigate('quotes')
-                : handleNavigate('home')
-            }
-            onQuotesChange={setCurtainQuotations}
-            onAddToMainQuote={handleAddCurtainToMainQuote}
-            savedCustomers={savedCustomers}
-            initialQuote={editingCurtainState?.quote || null}
-            isEditing={Boolean(editingCurtainState?.isEditing)}
-            settings={settings}
-            onDoneEditing={() => {
-              setEditingCurtainState(null);
-              setPage('quotes');
-            }}
-          />
-        )}
+        <Suspense fallback={<PageLoader />}>
+          {page === 'curtains' && (
+            <CurtainCalculator
+              key={quotes.editingCurtainState?.quote?.id || 'new-curtain'}
+              showToast={showToast}
+              onBackToHome={() =>
+                quotes.editingCurtainState?.isEditing
+                  ? handleNavigate('quotes')
+                  : handleNavigate('home')
+              }
+              onQuotesChange={quotes.setCurtainQuotations}
+              onAddToMainQuote={builder.handleAddCurtainToMainQuote}
+              savedCustomers={quotes.savedCustomers}
+              initialQuote={quotes.editingCurtainState?.quote || null}
+              isEditing={Boolean(quotes.editingCurtainState?.isEditing)}
+              settings={quotes.settings}
+              onDoneEditing={() => {
+                quotes.setEditingCurtainState(null);
+                goToPage('quotes', { replace: true });
+              }}
+            />
+          )}
 
-        {/* Sofa Material Calculator View */}
-        {page === 'material' && (
-          <MaterialCalculator
-            onBackToHome={() => handleNavigate('home')}
-            onTransferToQuote={handleTransferMaterialToQuote}
-            settings={settings}
-            showToast={showToast}
-          />
-        )}
+          {page === 'material' && (
+            <MaterialCalculator
+              onBackToHome={() => handleNavigate('home')}
+              onTransferToQuote={requestMaterialTransfer}
+              settings={quotes.settings}
+              onUpdateMaterialDefaults={quotes.handleUpdateMaterialDefaults}
+              showToast={showToast}
+            />
+          )}
 
-        {/* Settings View */}
-        {page === 'settings' && (
-          <SettingsPage
-            settings={settings}
-            onSave={handleSaveSettings}
-            onBack={() => handleNavigate('home')}
-          />
-        )}
+          {page === 'settings' && (
+            <SettingsPage
+              settings={quotes.settings}
+              onSave={quotes.handleSaveSettings}
+              onBack={() => handleNavigate('home')}
+            />
+          )}
 
-        {/* Form View for Sofa Services */}
-        {page === 'form' && activeServiceObj && (
+          {page === 'summary' &&
+            (() => {
+              const mattMeta = builder.resolveMattressMeta();
+              return (
+                <QuotationPreview
+                  customerName={builder.customerName}
+                  customerPhone={builder.customerPhone}
+                  quotationDate={builder.quotationDate}
+                  service={builder.activeServiceObj}
+                  serviceLabel={builder.combinedMeta.serviceLabel}
+                  mattressCompany={mattMeta.mattressCompany}
+                  mattressCompanyName={mattMeta.mattressCompanyName}
+                  mattressThickness={builder.mattressThickness}
+                  mattressWarranty={builder.mattressWarranty}
+                  mattressWarrantyLabel={mattMeta.mattressWarrantyLabel}
+                  breakdown={builder.getCombinedBreakdown()}
+                  totals={builder.liveTotals}
+                  commission={builder.commission}
+                  gst={builder.gst}
+                  discount={builder.discount}
+                  advance={builder.advance}
+                  status={builder.status}
+                  isEditing={Boolean(builder.editingQuoteId)}
+                  settings={quotes.settings}
+                  onSave={builder.handleSaveQuotation}
+                  onEdit={() =>
+                    goToPage(builder.selectedService ? 'form' : 'home')
+                  }
+                  onPrint={() => window.print()}
+                  showToast={showToast}
+                />
+              );
+            })()}
+
+          {page === 'quotes' && (
+            <QuotationsList
+              quotations={quotes.quotations}
+              curtainQuotations={quotes.curtainQuotations}
+              settings={quotes.settings}
+              onViewQuote={quotes.handleViewQuote}
+              onViewCurtainQuote={quotes.handleViewCurtainQuote}
+              onDeleteCurtainQuote={quotes.handleDeleteCurtainQuote}
+              onImportBackup={quotes.handleImportBackup}
+              onNewQuote={() => handleNavigate('home')}
+              showToast={showToast}
+            />
+          )}
+
+          {page === 'view' && (
+            <QuotationDetail
+              key={quotes.viewQuote?.id || 'view'}
+              quote={quotes.viewQuote}
+              settings={quotes.settings}
+              onBack={() => goToPage('quotes')}
+              onEdit={(q) => builder.loadSofaQuoteIntoEditor(q, true)}
+              onDuplicate={(q) => builder.loadSofaQuoteIntoEditor(q, false)}
+              onDelete={quotes.handleDeleteQuotation}
+              onUpdateQuoteMeta={quotes.handleUpdateSofaQuoteMeta}
+              showToast={showToast}
+            />
+          )}
+
+          {page === 'viewCurtain' && (
+            <CurtainDetail
+              key={quotes.viewCurtainQuote?.id || 'view-curtain'}
+              quote={quotes.viewCurtainQuote}
+              settings={quotes.settings}
+              onBack={() => goToPage('quotes')}
+              onEdit={(q) => quotes.handleEditCurtainQuote(q, true)}
+              onDuplicate={(q) => quotes.handleEditCurtainQuote(q, false)}
+              onDelete={quotes.handleDeleteCurtainQuote}
+              onUpdateQuoteMeta={quotes.handleUpdateCurtainQuoteMeta}
+              showToast={showToast}
+            />
+          )}
+        </Suspense>
+
+        {page === 'form' && builder.activeServiceObj && (
           <div>
             <div className="form-header no-print">
               <button
@@ -828,124 +437,127 @@ export default function App() {
               </button>
               <div>
                 <h2 className="form-title">
-                  {editingQuoteId ? `સુધારો: ${activeServiceObj.label}` : activeServiceObj.label}
+                  {builder.editingQuoteId
+                    ? `સુધારો: ${builder.activeServiceObj.label}`
+                    : builder.activeServiceObj.label}
                 </h2>
               </div>
               <span
                 className={`form-badge ${
-                  selectedService === 'mattress' ? 'purple' : ''
+                  builder.selectedService === 'mattress' ? 'purple' : ''
                 }`}
               >
-                <ServiceIcon id={activeServiceObj.id} size={14} />
-                <span>{activeServiceObj.sub}</span>
+                <ServiceIcon id={builder.activeServiceObj.id} size={14} />
+                <span>{builder.activeServiceObj.sub}</span>
               </span>
             </div>
 
-            {!showStickySidebar ? (
+            {!builder.showStickySidebar ? (
               <MattressWizard
-                mattressStep={mattressStep}
-                setMattressStep={setMattressStep}
-                mattressCompany={mattressCompany}
-                setMattressCompany={setMattressCompany}
-                mattressThickness={mattressThickness}
-                setMattressThickness={setMattressThickness}
-                mattressWarranty={mattressWarranty}
-                setMattressWarranty={setMattressWarranty}
-                formData={formData}
-                onChangeField={handleChangeField}
+                mattressStep={builder.mattressStep}
+                setMattressStep={builder.setMattressStep}
+                mattressCompany={builder.mattressCompany}
+                setMattressCompany={builder.setMattressCompany}
+                mattressThickness={builder.mattressThickness}
+                setMattressThickness={builder.setMattressThickness}
+                mattressWarranty={builder.mattressWarranty}
+                setMattressWarranty={builder.setMattressWarranty}
+                formData={builder.formData}
+                onChangeField={builder.handleChangeField}
                 onBackToServices={() => handleNavigate('home')}
-                settings={settings}
+                settings={quotes.settings}
               />
             ) : (
               <div className="workspace-grid">
                 <div className="workspace-main">
-                  {selectedService === 'mattress' && (
+                  {builder.selectedService === 'mattress' && (
                     <MattressWizard
-                      mattressStep={mattressStep}
-                      setMattressStep={setMattressStep}
-                      mattressCompany={mattressCompany}
-                      setMattressCompany={setMattressCompany}
-                      mattressThickness={mattressThickness}
-                      setMattressThickness={setMattressThickness}
-                      mattressWarranty={mattressWarranty}
-                      setMattressWarranty={setMattressWarranty}
-                      formData={formData}
-                      onChangeField={handleChangeField}
+                      mattressStep={builder.mattressStep}
+                      setMattressStep={builder.setMattressStep}
+                      mattressCompany={builder.mattressCompany}
+                      setMattressCompany={builder.setMattressCompany}
+                      mattressThickness={builder.mattressThickness}
+                      setMattressThickness={builder.setMattressThickness}
+                      mattressWarranty={builder.mattressWarranty}
+                      setMattressWarranty={builder.setMattressWarranty}
+                      formData={builder.formData}
+                      onChangeField={builder.handleChangeField}
                       onBackToServices={() => handleNavigate('home')}
-                      settings={settings}
+                      settings={quotes.settings}
                     />
                   )}
 
                   <CustomerForm
-                    customerName={customerName}
-                    customerPhone={customerPhone}
-                    quotationDate={quotationDate}
-                    savedCustomers={savedCustomers}
-                    onChange={handleCustomerChange}
+                    customerName={builder.customerName}
+                    customerPhone={builder.customerPhone}
+                    quotationDate={builder.quotationDate}
+                    savedCustomers={quotes.savedCustomers}
+                    onChange={builder.handleCustomerChange}
                   />
 
-                  {(selectedService === 'structure' ||
-                    selectedService === 'upholstery') && (
+                  {(builder.selectedService === 'structure' ||
+                    builder.selectedService === 'upholstery') && (
                     <StandardServiceForm
-                      selectedService={selectedService}
-                      formData={formData}
-                      onChangeField={handleChangeField}
+                      selectedService={builder.selectedService}
+                      formData={builder.formData}
+                      onChangeField={builder.handleChangeField}
                     />
                   )}
 
-                  {selectedService === 'reupholstery' && (
+                  {builder.selectedService === 'reupholstery' && (
                     <ReupholsteryForm
-                      formData={formData}
-                      onChangeField={handleChangeField}
+                      formData={builder.formData}
+                      onChangeField={builder.handleChangeField}
                     />
                   )}
 
-                  {selectedService === 'bed' && (
+                  {builder.selectedService === 'bed' && (
                     <BedForm
-                      bedType={bedType}
-                      setBedType={setBedType}
-                      formData={formData}
-                      onChangeField={handleChangeField}
+                      bedType={builder.bedType}
+                      setBedType={builder.setBedType}
+                      formData={builder.formData}
+                      onChangeField={builder.handleChangeField}
                     />
                   )}
 
-                  {selectedService === 'cover' && (
+                  {builder.selectedService === 'cover' && (
                     <CoverForm
-                      coverType={coverType}
-                      setCoverType={handleCoverTypeChange}
-                      formData={formData}
-                      onChangeField={handleChangeField}
+                      coverType={builder.coverType}
+                      setCoverType={builder.handleCoverTypeChange}
+                      formData={builder.formData}
+                      onChangeField={builder.handleChangeField}
                     />
                   )}
 
                   <AdjustmentsForm
-                    commission={commission}
-                    gst={gst}
-                    discount={discount}
-                    advance={advance}
-                    status={status}
-                    onChangeAdjustment={handleChangeAdjustment}
+                    commission={builder.commission}
+                    gst={builder.gst}
+                    discount={builder.discount}
+                    advance={builder.advance}
+                    status={builder.status}
+                    onChangeAdjustment={builder.handleChangeAdjustment}
                   />
                 </div>
 
-                {/* Sticky Live Totals & Multi-Service Cart */}
                 <aside id="sofa-summary-side" className="workspace-side">
                   <div className="sticky-panel">
-                    {cartItems.length > 0 && (
+                    {builder.cartItems.length > 0 && (
                       <div className="form-card cart-summary-card">
                         <div className="form-section-title">
-                          ઉમેરેલી સેવાઓ ({cartItems.length})
+                          ઉમેરેલી સેવાઓ ({builder.cartItems.length})
                         </div>
-                        {cartItems.map((item) => (
+                        {builder.cartItems.map((item) => (
                           <div key={item.id} className="cart-item-pill">
                             <div>
                               <div className="cart-item-title">{item.serviceLabel}</div>
-                              <div className="cart-item-amt">₹ {fmt(item.subtotal)}</div>
+                              <div className="cart-item-amt">
+                                ₹ {fmt(item.subtotal)}
+                              </div>
                             </div>
                             <button
                               type="button"
                               className="btn-icon-del"
-                              onClick={() => handleRemoveCartItem(item.id)}
+                              onClick={() => builder.handleRemoveCartItem(item.id)}
                               title="દૂર કરો"
                             >
                               ✕
@@ -953,24 +565,26 @@ export default function App() {
                           </div>
                         ))}
                         <div className="cart-active-row">
-                          <span>હાલની સેવા ({activeServiceObj.label}):</span>
-                          <strong>₹ {fmt(activeSubtotal)}</strong>
+                          <span>
+                            હાલની સેવા ({builder.activeServiceObj.label}):
+                          </span>
+                          <strong>₹ {fmt(builder.activeSubtotal)}</strong>
                         </div>
                       </div>
                     )}
 
                     <LiveTotalsCard
-                      totals={liveTotals}
-                      commission={commission}
-                      gst={gst}
-                      advance={advance}
+                      totals={builder.liveTotals}
+                      commission={builder.commission}
+                      gst={builder.gst}
+                      advance={builder.advance}
                     />
 
                     <div className="side-actions no-print">
                       <button
                         type="button"
                         className="btn btn-primary btn-full"
-                        onClick={() => setPage('summary')}
+                        onClick={() => goToPage('summary')}
                       >
                         <span>Preview Quotation</span>
                         <ArrowRightIcon size={17} />
@@ -978,7 +592,7 @@ export default function App() {
                       <button
                         type="button"
                         className="btn btn-outline btn-full"
-                        onClick={handleAddAnotherService}
+                        onClick={builder.handleAddAnotherService}
                       >
                         <CartPlusIcon size={17} />
                         <span>+ બીજી સેવા ઉમેરો</span>
@@ -995,109 +609,80 @@ export default function App() {
                 </aside>
               </div>
             )}
-            {showStickySidebar && (
+
+            {builder.showStickySidebar && (
               <MobileStickyBar
                 label="કુલ રકમ"
-                value={`₹ ${fmt(liveTotals.grand)}`}
+                value={`₹ ${fmt(builder.liveTotals.grand)}`}
                 subText={
-                  Number(advance) > 0
-                    ? `બાકી: ₹ ${fmt(Math.max(0, liveTotals.grand - Number(advance)))}`
-                    : cartItems.length > 0
-                    ? `${cartItems.length + 1} સેવાઓ`
+                  Number(builder.advance) > 0
+                    ? `બાકી: ₹ ${fmt(
+                        Math.max(
+                          0,
+                          builder.liveTotals.grand - Number(builder.advance)
+                        )
+                      )}`
+                    : builder.cartItems.length > 0
+                    ? `${builder.cartItems.length + 1} સેવાઓ`
                     : undefined
                 }
                 actionLabel="Preview →"
-                onAction={() => setPage('summary')}
+                onAction={() => goToPage('summary')}
                 targetSideId="sofa-summary-side"
                 variant="accent"
               />
             )}
           </div>
         )}
-
-        {/* Summary / Preview Screen */}
-        {page === 'summary' && (() => {
-          const mattMeta = resolveMattressMeta();
-          return (
-            <QuotationPreview
-              customerName={customerName}
-              customerPhone={customerPhone}
-              quotationDate={quotationDate}
-              service={activeServiceObj}
-              serviceLabel={combinedMeta.serviceLabel}
-              mattressCompany={mattMeta.mattressCompany}
-              mattressCompanyName={mattMeta.mattressCompanyName}
-              mattressThickness={mattressThickness}
-              mattressWarranty={mattressWarranty}
-              mattressWarrantyLabel={mattMeta.mattressWarrantyLabel}
-              breakdown={getCombinedBreakdown()}
-              totals={liveTotals}
-              commission={commission}
-              gst={gst}
-              discount={discount}
-              advance={advance}
-              status={status}
-              isEditing={Boolean(editingQuoteId)}
-              settings={settings}
-              onSave={handleSaveQuotation}
-              onEdit={() => setPage(selectedService ? 'form' : 'home')}
-              onPrint={() => window.print()}
-              showToast={showToast}
-            />
-          );
-        })()}
-
-        {/* Unified All Quotations Hub */}
-        {page === 'quotes' && (
-          <QuotationsList
-            quotations={quotations}
-            curtainQuotations={curtainQuotations}
-            settings={settings}
-            onViewQuote={handleViewQuote}
-            onViewCurtainQuote={handleViewCurtainQuote}
-            onDeleteCurtainQuote={handleDeleteCurtainQuote}
-            onImportBackup={handleImportBackup}
-            onNewQuote={() => handleNavigate('home')}
-            showToast={showToast}
-          />
-        )}
-
-        {/* View Sofa Quotation Detail Screen */}
-        {page === 'view' && (
-          <QuotationDetail
-            key={viewQuote?.id || 'view'}
-            quote={viewQuote}
-            settings={settings}
-            onBack={() => setPage('quotes')}
-            onEdit={(q) => loadSofaQuoteIntoEditor(q, true)}
-            onDuplicate={(q) => loadSofaQuoteIntoEditor(q, false)}
-            onDelete={handleDeleteQuotation}
-            onUpdateQuoteMeta={handleUpdateSofaQuoteMeta}
-            showToast={showToast}
-          />
-        )}
-
-        {/* View Curtain Quotation Detail Screen */}
-        {page === 'viewCurtain' && (
-          <CurtainDetail
-            key={viewCurtainQuote?.id || 'view-curtain'}
-            quote={viewCurtainQuote}
-            settings={settings}
-            onBack={() => setPage('quotes')}
-            onEdit={(q) => handleEditCurtainQuote(q, true)}
-            onDuplicate={(q) => handleEditCurtainQuote(q, false)}
-            onDelete={handleDeleteCurtainQuote}
-            onUpdateQuoteMeta={handleUpdateCurtainQuoteMeta}
-            showToast={showToast}
-          />
-        )}
       </main>
 
       <MobileNav
         activeTab={page}
         onNavigate={handleNavigate}
-        totalQuotesCount={totalQuotesCount}
+        totalQuotesCount={quotes.totalQuotesCount}
       />
+
+      {pendingTransfer && (
+        <div
+          className="cart-confirm-overlay no-print"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cart-transfer-title"
+        >
+          <div className="cart-confirm-modal">
+            <h3 id="cart-transfer-title">
+              હાલની કાર્ટમાં {builder.cartItems.length} સેવા ઉમેરેલી છે
+            </h3>
+            <p>
+              તમે આ મટિરિયલ ગણતરી હાલના મિશ્ર કોટેશનમાં સાથે ઉમેરવા માંગો છો
+              કે જૂની કાર્ટ ભૂંસીને નવું કોટેશન બનાવવું છે?
+            </p>
+            <div className="cart-confirm-actions">
+              <button
+                type="button"
+                className="btn btn-primary btn-full"
+                onClick={() => resolvePendingTransfer('append')}
+              >
+                કાર્ટમાં સાથે ઉમેરો (જૂની સેવા જાળવો)
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline btn-full"
+                onClick={() => resolvePendingTransfer('replace')}
+              >
+                જૂની કાર્ટ ભૂંસી નવું કોટેશન બનાવો
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-full"
+                onClick={() => resolvePendingTransfer('cancel')}
+              >
+                રદ કરો
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <Toast message={toastMessage} />
     </div>

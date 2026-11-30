@@ -1,4 +1,8 @@
-@import './styles/main.css';
+@import './styles/base.css';
+@import './styles/quotations.css';
+@import './styles/curtains.css';
+@import './styles/material-calculator.css';
+@import './styles/responsive.css';
 @import './styles/print.css';
 
 #root {
