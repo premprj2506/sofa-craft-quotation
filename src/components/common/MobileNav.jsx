@@ -25,7 +25,7 @@ export default function MobileNav({ activeTab, onNavigate, totalQuotesCount = 0 
 
       <button
         type="button"
-        className={`mob-nav-item ${activeTab === 'material' ? 'teal-active' : ''}`}
+        className={`mob-nav-item ${activeTab === 'material' ? 'active' : ''}`}
         onClick={() => onNavigate('material')}
       >
         <RulerIcon size={19} />
@@ -34,7 +34,7 @@ export default function MobileNav({ activeTab, onNavigate, totalQuotesCount = 0 
 
       <button
         type="button"
-        className={`mob-nav-item ${activeTab === 'curtains' ? 'curtain-active' : ''}`}
+        className={`mob-nav-item ${activeTab === 'curtains' ? 'active' : ''}`}
         onClick={() => onNavigate('curtains')}
       >
         <CurtainIcon size={19} />

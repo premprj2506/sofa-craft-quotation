@@ -13,9 +13,9 @@
   width: 20px;
   height: 20px;
   border-radius: 6px;
-  background: var(--curtain-bg);
-  color: var(--curtain-maroon);
-  border: 1px solid rgba(136, 41, 64, 0.2);
+  background: var(--accent-bg);
+  color: var(--accent);
+  border: 1px solid rgba(5, 150, 105, 0.22);
   flex-shrink: 0;
 }
 

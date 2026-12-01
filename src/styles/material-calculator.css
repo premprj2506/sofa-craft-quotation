@@ -718,8 +718,8 @@
 }
 
 .mat-hero-total {
-  background: linear-gradient(135deg, var(--teal-bg) 0%, #f4fbf8 100%);
-  border: 1.5px solid rgba(29, 122, 95, 0.28);
+  background: var(--accent-bg);
+  border: 1px solid rgba(5, 150, 105, 0.26);
   border-radius: var(--radius);
   padding: 12px 14px;
 }

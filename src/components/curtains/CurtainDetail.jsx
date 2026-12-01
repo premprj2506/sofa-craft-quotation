@@ -76,7 +76,7 @@ export default function CurtainDetail({
       <div className="print-container">
         <div className="form-card">
           <div className="quote-view-header">
-            <div className="logo-text" style={{ color: 'var(--curtain-maroon)' }}>
+            <div className="logo-text">
               {settings?.shopName || 'Sofa Craft'}
             </div>
             <div className="sub">પડદા એસ્ટિમેટ · #{quote.id}</div>
@@ -139,7 +139,7 @@ export default function CurtainDetail({
                 quote.windows.map((win, wIdx) => (
                   <Fragment key={win.id || wIdx}>
                     <tr className="breakdown-group-row">
-                      <td colSpan="3" style={{ color: 'var(--curtain-maroon)', background: '#fbf0f2' }}>
+                      <td colSpan="3">
                         {wIdx + 1}. {win.roomName || `બારી ${wIdx + 1}`} — {win.typeName} (
                         {win.measurements?.height || 0}" × {win.measurements?.width || 0}") ·{' '}
                         {fmtCurtain(win.subtotal)}

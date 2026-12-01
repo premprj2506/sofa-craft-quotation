@@ -483,12 +483,7 @@ export default function SettingsPage({ settings, onSave, onBack }) {
               {getSofaCompanies(draft).map((comp) => (
                 <div
                   key={comp.id}
-                  style={{
-                    border: '1px solid var(--border)',
-                    borderRadius: '10px',
-                    padding: '12px',
-                    background: 'var(--bg)',
-                  }}
+                  className="mattress-company-box"
                 >
                   <div
                     style={{
@@ -498,15 +493,18 @@ export default function SettingsPage({ settings, onSave, onBack }) {
                       marginBottom: '10px',
                     }}
                   >
-                    <input
-                      type="text"
-                      value={comp.name}
-                      onChange={(e) =>
-                        handleSofaCompanyChange(comp.id, 'name', e.target.value)
-                      }
-                      placeholder="દા.ત. Kurlon"
-                      style={{ flex: 1, fontWeight: 600 }}
-                    />
+                    <div className="form-group" style={{ flex: 1, margin: 0 }}>
+                      <input
+                        type="text"
+                        value={comp.name}
+                        onChange={(e) =>
+                          handleSofaCompanyChange(comp.id, 'name', e.target.value)
+                        }
+                        placeholder="દા.ત. Kurlon"
+                        aria-label="સોફા કંપનીનું નામ"
+                        style={{ fontWeight: 600 }}
+                      />
+                    </div>
                     {getSofaCompanies(draft).length > 1 && (
                       <button
                         type="button"

@@ -8,8 +8,8 @@
   .sticky-panel {
     position: static;
   }
-  .featured-grid {
-    grid-template-columns: 1fr;
+  .services-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .nav-btn {
     padding: 6px 11px;
@@ -43,11 +43,9 @@
     gap: 10px;
     width: 100%;
   }
-  .mobile-sticky-bar.maroon {
-    border-color: rgba(136, 41, 64, 0.28);
-  }
+  .mobile-sticky-bar.maroon,
   .mobile-sticky-bar.teal {
-    border-color: rgba(29, 122, 95, 0.28);
+    border-color: rgba(5, 150, 105, 0.28);
   }
   .msb-summary {
     border: none;
@@ -124,10 +122,10 @@
     font-weight: 700;
   }
   .mobile-sticky-bar.teal .msb-chip {
-    background: var(--success-bg);
+    background: var(--accent-bg);
   }
   .mobile-sticky-bar.teal .msb-chip-lbl {
-    color: var(--success);
+    color: var(--accent);
   }
   .msb-cta {
     padding: 8px 13px;
@@ -391,17 +389,15 @@
   .header {
     padding: 10px 14px;
   }
-  .hero-banner {
-    padding: 16px 14px;
+  .home-container {
+    gap: 14px;
   }
-  .dash-hero .hero-actions {
+  .home-welcome-bar {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  .home-welcome-bar .btn {
     width: 100%;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-  .dash-hero .hero-actions .btn-primary {
-    grid-column: 1 / -1;
   }
   .dash-kpi-grid {
     grid-template-columns: 1fr 1fr;
@@ -417,27 +413,37 @@
   .dash-kpi-val {
     font-size: 15.5px;
   }
-  .services-grid.compact-tiles {
-    grid-template-columns: 1fr 1fr;
+  .services-grid.streamlined {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
-  .services-grid.compact-tiles .service-card.tile {
+  .services-grid.streamlined .service-card.primary-tool {
+    padding: 12px 13px;
+    gap: 10px;
+  }
+  .primary-tool-left {
+    gap: 10px;
+  }
+  .primary-tool-right .service-sub-pill {
+    display: none;
+  }
+  .services-grid.streamlined .service-card.tile {
     padding: 12px;
     gap: 7px;
   }
-  .services-grid.compact-tiles .service-icon {
+  .services-grid.streamlined .service-icon {
     width: 36px;
     height: 36px;
-    border-radius: 10px;
+    border-radius: 9px;
   }
-  .services-grid.compact-tiles .service-sub-pill {
+  .services-grid.streamlined .service-sub-pill {
     display: none;
   }
-  .services-grid.compact-tiles h3 {
+  .services-grid.streamlined h3 {
     font-size: 14px;
     line-height: 1.3;
   }
-  .services-grid.compact-tiles p {
+  .services-grid.streamlined p {
     font-size: 11.5px;
     line-height: 1.35;
     display: -webkit-box;
@@ -445,7 +451,7 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
-  .services-grid.compact-tiles .service-footer {
+  .services-grid.streamlined .service-footer {
     padding-top: 7px;
   }
   .toast {

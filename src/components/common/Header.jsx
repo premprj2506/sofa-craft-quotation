@@ -47,7 +47,7 @@ export default function Header({
 
           <button
             type="button"
-            className={`nav-btn ${activeTab === 'material' ? 'teal-active' : ''}`}
+            className={`nav-btn ${activeTab === 'material' ? 'active' : ''}`}
             onClick={() => onNavigate('material')}
           >
             <RulerIcon size={16} />
@@ -56,7 +56,7 @@ export default function Header({
 
           <button
             type="button"
-            className={`nav-btn ${activeTab === 'curtains' ? 'curtain-active' : ''}`}
+            className={`nav-btn ${activeTab === 'curtains' ? 'active' : ''}`}
             onClick={() => onNavigate('curtains')}
           >
             <CurtainIcon size={16} />

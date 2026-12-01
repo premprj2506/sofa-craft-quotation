@@ -8,8 +8,6 @@ import { fmt, fmtCurtain } from '../../utils/formatters';
 import {
   ServiceIcon,
   ArrowRightIcon,
-  RulerIcon,
-  CurtainIcon,
   QuotesIcon,
 } from '../common/Icons';
 
@@ -23,8 +21,8 @@ export default function ServiceGrid({
   onViewQuote,
   onViewCurtainQuote,
 }) {
-  const sofaServices = SERVICES.filter((s) => !s.isCurtains && !s.isMaterial);
-  const specializedTools = SERVICES.filter((s) => s.isCurtains || s.isMaterial);
+  const materialTool = SERVICES.find((s) => s.isMaterial);
+  const quoteServices = SERVICES.filter((s) => !s.isMaterial);
 
   const allSummaries = normalizeQuotationSummaries(quotations, curtainQuotations);
   const receivables = computeReceivablesSummary(allSummaries);
@@ -40,42 +38,22 @@ export default function ServiceGrid({
 
   return (
     <div className="home-container">
-      {/* Compact Dashboard Header + Quick Actions */}
-      <section className="hero-banner dash-hero">
-        <div className="hero-content">
+      {/* Compact Welcome Header */}
+      <section className="home-welcome-bar">
+        <div>
           <span className="hero-eyebrow">{shopName} · Studio</span>
-          <h2 className="page-title">નવું ક્વોટેશન અને ડેશબોર્ડ</h2>
+          <h2 className="page-title">નવું કોટેશન અને ગણતરી</h2>
           <p className="hero-creator">Created by Prem Prajapati (નરેશભાઈ)</p>
         </div>
 
-        <div className="hero-actions">
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => onSelectService('material')}
-          >
-            <RulerIcon size={17} />
-            <span>મટિરિયલ ગણતરી</span>
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-outline dash-btn-curtain"
-            onClick={() => onSelectService('curtains')}
-          >
-            <CurtainIcon size={17} />
-            <span>+ પડદા</span>
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => onNavigate('quotes')}
-          >
-            <QuotesIcon size={17} />
-            <span>સેવ કરેલા ({totalQuotesCount})</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => onNavigate('quotes')}
+        >
+          <QuotesIcon size={16} />
+          <span>સેવ કરેલા કોટેશન ({totalQuotesCount})</span>
+        </button>
       </section>
 
       {/* Live Business Summary KPIs */}
@@ -109,58 +87,48 @@ export default function ServiceGrid({
         </section>
       )}
 
-      {/* Category 1: Smart Calculators & Curtains */}
+      {/* Unified Services & Calculator Grid */}
       <section className="home-section">
         <div className="section-heading">
-          <h3>સ્માર્ટ કેલ્ક્યુલેટર અને પડદા</h3>
-          <span>માપ પ્રમાણે ઝડપી ગણતરી</span>
+          <h3>સેવા અને કેલ્ક્યુલેટર પસંદ કરો</h3>
+          <span>ઝડપી મટિરિયલ ગણતરી અથવા ગ્રાહક માટે બિલ બનાવો</span>
         </div>
 
-        <div className="featured-grid">
-          {specializedTools.map((s) => (
+        <div className="services-grid streamlined">
+          {materialTool && (
             <div
-              key={s.id}
-              className={`service-card featured ${
-                s.isCurtains ? 'curtains' : ''
-              } ${s.isMaterial ? 'material' : ''}`}
-              onClick={() => onSelectService(s.id)}
+              key={materialTool.id}
+              className="service-card primary-tool"
+              onClick={() => onSelectService(materialTool.id)}
               role="button"
               tabIndex={0}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') onSelectService(s.id);
+                if (e.key === 'Enter' || e.key === ' ') onSelectService(materialTool.id);
               }}
             >
-              <div className="featured-top">
+              <div className="primary-tool-left">
                 <div className="service-icon">
-                  <ServiceIcon id={s.id} size={22} />
+                  <ServiceIcon id={materialTool.id} size={20} />
                 </div>
-                <span className="service-sub-pill">{s.sub}</span>
+                <div className="primary-tool-text">
+                  <h3>{materialTool.label}</h3>
+                  <p>{materialTool.desc}</p>
+                </div>
               </div>
-              <h3>{s.label}</h3>
-              <p>{s.desc}</p>
-              <div className="service-footer">
+              <div className="primary-tool-right">
+                <span className="service-sub-pill">{materialTool.sub}</span>
                 <span className="service-cta">ખોલો</span>
                 <span className="service-arrow">
-                  <ArrowRightIcon size={17} />
+                  <ArrowRightIcon size={16} />
                 </span>
               </div>
             </div>
-          ))}
-        </div>
-      </section>
+          )}
 
-      {/* Category 2: Compact Quick Service Tiles */}
-      <section className="home-section">
-        <div className="section-heading">
-          <h3>સોફા, બેડ અને ગાદલા કોટેશન</h3>
-          <span>ગ્રાહક માટે બિલ / PDF બનાવો</span>
-        </div>
-
-        <div className="services-grid compact-tiles">
-          {sofaServices.map((s) => (
+          {quoteServices.map((s) => (
             <div
               key={s.id}
-              className={`service-card tile ${s.isMattress ? 'mattress' : ''}`}
+              className="service-card tile"
               onClick={() => onSelectService(s.id)}
               role="button"
               tabIndex={0}
