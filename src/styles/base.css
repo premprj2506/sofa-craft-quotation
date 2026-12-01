@@ -45,7 +45,7 @@ body {
   background-image:
     radial-gradient(circle at 12% 0%, rgba(223, 158, 66, 0.10) 0%, transparent 42%),
     radial-gradient(circle at 88% 6%, rgba(29, 122, 95, 0.06) 0%, transparent 38%);
-  background-attachment: fixed;
+  background-repeat: no-repeat;
   color: var(--text);
   font-size: 15px;
   line-height: 1.5;
@@ -485,6 +485,7 @@ select:focus-visible {
   grid-template-columns: 1fr 1fr;
   gap: 14px;
   margin-bottom: 14px;
+  align-items: end;
 }
 
 .form-row.three {
@@ -499,6 +500,7 @@ select:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 
 .form-group label {

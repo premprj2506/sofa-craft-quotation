@@ -141,51 +141,40 @@ export function buildCurtainWhatsAppMessage(quote, settings) {
 export function buildKarigarWhatsAppMessage(params) {
   const sheet = buildKarigarSheetData(params);
   const lines = [
-    `*${sheet.shopName}* — કારીગર કટિંગ શીટ`,
-    `🛠️ કામ: ${sheet.workTitle}`,
-    `📏 માપ: ${sheet.sizeLine}`,
-    `📐 પ્રકાર: ${sheet.caseLabel}`,
+    `*${sheet.shopName} — કારીગર શીટ*`,
+    `કામ: ${sheet.workTitle} · ${sheet.sizeLine}`,
+    `ટેકો: ${sheet.caseLabel}`,
     '',
     '*સોફાના ભાગ:*',
     ...sheet.parts.map((p) => `• ${p}`),
     '',
-    '*કટિંગ માપ:*',
+    sheet.isCover
+      ? `*૧) કાપડ કટિંગ (કુલ ${sheet.totalMetersText}):*`
+      : `*૧) કાપડ કટિંગ (કુલ ${sheet.totalMetersText}):*`,
   ];
 
   sheet.cuttingGroups.forEach((grp) => {
-    lines.push(`▸ *${grp.title}* — *${grp.totalMeters}*`);
+    if (grp.compactOneLine) {
+      lines.push(`• *${grp.title}* — *${grp.totalMeters}* (${grp.compactOneLine})`);
+      return;
+    }
+    lines.push(`• *${grp.title}* — *${grp.totalMeters}*`);
     grp.rows.forEach((row) => {
       const mText = row.meters && grp.rows.length > 1 ? ` (${row.meters})` : '';
-      lines.push(`  • ${row.label}: ${row.detail}${mText}`);
+      lines.push(`  - ${row.label}: ${row.detail}${mText}`);
     });
   });
 
-  if (sheet.foamSummary) {
-    lines.push(`▸ *ઘ) 4" સ્પંચ શીટ* — *${sheet.foamSummary}*`);
-  }
-  if (sheet.foam2Summary) {
-    lines.push(`▸ *ચ) 2" ટેકો સીટ* — *${sheet.foam2Summary}*`);
-  }
-  if (sheet.foam1Summary) {
-    lines.push(`▸ *છ) 1" ની સીટ (3×6)* — *${sheet.foam1Summary}*`);
-  }
-  if (sheet.stanzoSummary) {
-    lines.push(`▸ *જ) 15mm સ્ટેન્ઝો* — *${sheet.stanzoSummary}*`);
-  }
-  if (sheet.fevicolSummary) {
-    lines.push(`▸ *ઝ) ફેવિકોલ* — *${sheet.fevicolSummary}*`);
-  }
-  if (sheet.madarpatSummary) {
-    lines.push(`▸ *ટ) માદરપાટ* — *${sheet.madarpatSummary}*`);
-  }
-  if (sheet.recronSummary) {
-    lines.push(`▸ *ઠ) રેકરોન* — *${sheet.recronSummary}*`);
-  }
-  if (sheet.staplerSummary) {
-    lines.push(`▸ *ડ) સ્ટેપલર પિન* — *${sheet.staplerSummary}*`);
+  if (sheet.materialRows.length > 0) {
+    lines.push('', '*૨) જરૂરી મટિરિયલ:*');
+    sheet.materialRows.forEach((item) => {
+      const note = item.spec ? ` (${item.spec})` : '';
+      lines.push(`• ${item.label}: *${item.qty}*${note}`);
+    });
+  } else {
+    lines.push('', `✅ *${sheet.totalMetersLabel}: ${sheet.totalMetersText}*`);
   }
 
-  lines.push('', `✅ *${sheet.totalMetersLabel}: ${sheet.totalMetersText}*`);
   return lines.join('\n');
 }
 

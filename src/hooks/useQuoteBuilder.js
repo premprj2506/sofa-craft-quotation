@@ -12,6 +12,9 @@ import {
   getMattressCompanies,
   getMattressCompany,
   getMattressWarrantyObj,
+  getSofaCompanies,
+  getSofaCompany,
+  getSofaRateFromSettings,
 } from '../utils/settings';
 
 export function useQuoteBuilder({
@@ -25,8 +28,19 @@ export function useQuoteBuilder({
 }) {
   const d = initialDraft || {};
 
-  const [selectedService, setSelectedService] = useState(
-    d.selectedService || null
+  const initialSvc =
+    d.selectedService === 'structure' || d.selectedService === 'upholstery'
+      ? 'sofa'
+      : d.selectedService || null;
+  const initialSofaType =
+    d.sofaType ||
+    (d.selectedService === 'upholstery' ? 'upholstery' : 'structure');
+  const defaultSofaCompanyId = getSofaCompanies(settings)[0]?.id || 'kurlon';
+
+  const [selectedService, setSelectedService] = useState(initialSvc);
+  const [sofaType, setSofaType] = useState(initialSofaType);
+  const [sofaCompany, setSofaCompany] = useState(
+    d.sofaCompany || defaultSofaCompanyId
   );
   const [customerName, setCustomerName] = useState(d.customerName || '');
   const [customerPhone, setCustomerPhone] = useState(d.customerPhone || '');
@@ -73,6 +87,8 @@ export function useQuoteBuilder({
 
     saveQuoteDraft({
       selectedService,
+      sofaType,
+      sofaCompany,
       formData,
       coverType,
       bedType,
@@ -93,6 +109,8 @@ export function useQuoteBuilder({
     });
   }, [
     selectedService,
+    sofaType,
+    sofaCompany,
     formData,
     coverType,
     bedType,
@@ -114,6 +132,8 @@ export function useQuoteBuilder({
 
   const resetQuoteBuilder = () => {
     setSelectedService(null);
+    setSofaType('structure');
+    setSofaCompany(getSofaCompanies(settings)[0]?.id || 'kurlon');
     setFormData({});
     setCustomerName('');
     setCustomerPhone('');
@@ -157,7 +177,14 @@ export function useQuoteBuilder({
     setMattressThickness(null);
     setMattressWarranty(null);
 
-    if (id === 'cover') {
+    if (id === 'sofa') {
+      const firstCompId = getSofaCompanies(settings)[0]?.id || 'kurlon';
+      setSofaCompany(firstCompId);
+      setSofaType('structure');
+      setFormData(
+        getServiceDefaultsFromSettings('sofa', settings, 'structure', firstCompId)
+      );
+    } else if (id === 'cover') {
       setCoverType('simple');
       setFormData(getServiceDefaultsFromSettings('cover', settings, 'simple'));
     } else if (id === 'bed') {
@@ -202,6 +229,24 @@ export function useQuoteBuilder({
     setFormData(getServiceDefaultsFromSettings('cover', settings, type));
   };
 
+  const handleSofaTypeChange = (type) => {
+    setSofaType(type);
+    const nextRate = getSofaRateFromSettings(type, settings, sofaCompany);
+    setFormData((prev) => ({
+      ...prev,
+      rate: nextRate,
+    }));
+  };
+
+  const handleSofaCompanyChange = (compId) => {
+    setSofaCompany(compId);
+    const nextRate = getSofaRateFromSettings(sofaType, settings, compId);
+    setFormData((prev) => ({
+      ...prev,
+      rate: nextRate,
+    }));
+  };
+
   const handleCustomerChange = (field, val) => {
     if (field === 'customerName') setCustomerName(val);
     if (field === 'customerPhone') setCustomerPhone(val);
@@ -209,6 +254,29 @@ export function useQuoteBuilder({
   };
 
   const activeServiceObj = SERVICES.find((s) => s.id === selectedService);
+  const activeSofaCompanyObj = getSofaCompany(sofaCompany, settings);
+  const activeSofaCompanyName = activeSofaCompanyObj?.name || 'Kurlon';
+  const getEffectiveServiceLabel = (
+    svcId = selectedService,
+    subSofaType = sofaType,
+    mattMeta = null,
+    subSofaCompany = sofaCompany
+  ) => {
+    if (svcId === 'sofa') {
+      const compName =
+        getSofaCompany(subSofaCompany, settings)?.name || 'Kurlon';
+      const base =
+        subSofaType === 'upholstery'
+          ? 'માલસામાન સાથે મઢવા માટે'
+          : 'સ્ટ્રક્ચર સાથે મઢવા માટે';
+      return `${base} (${compName})`;
+    }
+    if (svcId === 'mattress' && mattMeta?.mattressCompanyName) {
+      return `ગાદલા (${mattMeta.mattressCompanyName} · ${mattMeta.mattressWarrantyLabel})`;
+    }
+    return SERVICES.find((s) => s.id === svcId)?.label || svcId;
+  };
+  const activeServiceLabel = getEffectiveServiceLabel();
   const activeSubtotal = calcSubtotal({ selectedService, formData, coverType });
   const cartSubtotal = cartItems.reduce(
     (sum, item) => sum + (item.subtotal || 0),
@@ -246,17 +314,24 @@ export function useQuoteBuilder({
       formData,
       coverType,
       bedType,
+      sofaType,
+      sofaCompanyName: activeSofaCompanyName,
     });
     const mattMeta = resolveMattressMeta();
-    const itemLabel =
-      selectedService === 'mattress' && mattMeta.mattressCompanyName
-        ? `ગાદલા (${mattMeta.mattressCompanyName} · ${mattMeta.mattressWarrantyLabel})`
-        : activeServiceObj?.label || selectedService;
+    const itemLabel = getEffectiveServiceLabel(
+      selectedService,
+      sofaType,
+      mattMeta,
+      sofaCompany
+    );
     const newItem = {
       id: generateId(),
       serviceType: selectedService,
       serviceLabel: itemLabel,
       formData: { ...formData },
+      sofaType,
+      sofaCompany,
+      sofaCompanyName: activeSofaCompanyName,
       coverType,
       bedType,
       mattressCompany: mattMeta.mattressCompany,
@@ -285,7 +360,14 @@ export function useQuoteBuilder({
 
   const getCombinedBreakdown = () => {
     const activeBreakdown = selectedService
-      ? calcBreakdown({ selectedService, formData, coverType, bedType })
+      ? calcBreakdown({
+          selectedService,
+          formData,
+          coverType,
+          bedType,
+          sofaType,
+          sofaCompanyName: activeSofaCompanyName,
+        })
       : [];
 
     if (cartItems.length === 0) return activeBreakdown;
@@ -295,7 +377,7 @@ export function useQuoteBuilder({
           ...cartItems,
           {
             id: 'active',
-            serviceLabel: activeServiceObj?.label || selectedService,
+            serviceLabel: activeServiceLabel || selectedService,
             breakdown: activeBreakdown,
           },
         ]
@@ -318,7 +400,7 @@ export function useQuoteBuilder({
     if (cartItems.length === 0) {
       return {
         serviceType: selectedService,
-        serviceLabel: activeServiceObj?.label || selectedService,
+        serviceLabel: activeServiceLabel || selectedService,
       };
     }
     const allEntries = [
@@ -350,6 +432,9 @@ export function useQuoteBuilder({
       serviceType,
       serviceLabel,
       formData: { ...formData },
+      sofaType,
+      sofaCompany: selectedService === 'sofa' ? sofaCompany : undefined,
+      sofaCompanyName: selectedService === 'sofa' ? activeSofaCompanyName : undefined,
       coverType,
       bedType,
       mattressCompany: mattMeta.mattressCompany,
@@ -366,11 +451,17 @@ export function useQuoteBuilder({
                     {
                       id: generateId(),
                       serviceType: selectedService,
-                      serviceLabel:
-                        selectedService === 'mattress' && mattMeta.mattressCompanyName
-                          ? `ગાદલા (${mattMeta.mattressCompanyName} · ${mattMeta.mattressWarrantyLabel})`
-                          : activeServiceObj?.label || selectedService,
+                      serviceLabel: getEffectiveServiceLabel(
+                        selectedService,
+                        sofaType,
+                        mattMeta,
+                        sofaCompany
+                      ),
                       formData: { ...formData },
+                      sofaType,
+                      sofaCompany: selectedService === 'sofa' ? sofaCompany : undefined,
+                      sofaCompanyName:
+                        selectedService === 'sofa' ? activeSofaCompanyName : undefined,
                       coverType,
                       bedType,
                       mattressCompany: mattMeta.mattressCompany,
@@ -383,6 +474,8 @@ export function useQuoteBuilder({
                         formData,
                         coverType,
                         bedType,
+                        sofaType,
+                        sofaCompanyName: activeSofaCompanyName,
                       }),
                       subtotal: activeSubtotal,
                     },
@@ -429,8 +522,23 @@ export function useQuoteBuilder({
       );
       if (lastSofaIdx >= 0) {
         const lastSofa = quote.cartItems[lastSofaIdx];
+        const normalizedLastSvc =
+          lastSofa.serviceType === 'structure' ||
+          lastSofa.serviceType === 'upholstery'
+            ? 'sofa'
+            : lastSofa.serviceType;
+        const normalizedLastSofaType =
+          lastSofa.serviceType === 'upholstery'
+            ? 'upholstery'
+            : lastSofa.serviceType === 'structure'
+            ? 'structure'
+            : lastSofa.sofaType || 'structure';
         setCartItems(quote.cartItems.filter((_, idx) => idx !== lastSofaIdx));
-        setSelectedService(lastSofa.serviceType);
+        setSelectedService(normalizedLastSvc);
+        setSofaType(normalizedLastSofaType);
+        setSofaCompany(
+          lastSofa.sofaCompany || getSofaCompanies(settings)[0]?.id || 'kurlon'
+        );
         setFormData({ ...(lastSofa.formData || {}) });
         setCoverType(lastSofa.coverType || 'simple');
         setBedType(lastSofa.bedType || 'bed');
@@ -439,7 +547,7 @@ export function useQuoteBuilder({
         );
         setMattressThickness(lastSofa.mattressThickness || null);
         setMattressWarranty(lastSofa.mattressWarranty || null);
-        setMattressStep(lastSofa.serviceType === 'mattress' ? 3 : 1);
+        setMattressStep(normalizedLastSvc === 'mattress' ? 3 : 1);
       } else {
         setCartItems([...quote.cartItems]);
         setSelectedService(null);
@@ -447,11 +555,24 @@ export function useQuoteBuilder({
         nextPage = 'summary';
       }
     } else {
-      const targetSvc = SERVICES.some((s) => s.id === quote.serviceType)
-        ? quote.serviceType
-        : null;
+      const targetSvc =
+        quote.serviceType === 'structure' || quote.serviceType === 'upholstery'
+          ? 'sofa'
+          : SERVICES.some((s) => s.id === quote.serviceType)
+          ? quote.serviceType
+          : null;
+      const targetSofaType =
+        quote.serviceType === 'upholstery'
+          ? 'upholstery'
+          : quote.serviceType === 'structure'
+          ? 'structure'
+          : quote.sofaType || 'structure';
       setCartItems([]);
       setSelectedService(targetSvc);
+      setSofaType(targetSofaType);
+      setSofaCompany(
+        quote.sofaCompany || getSofaCompanies(settings)[0]?.id || 'kurlon'
+      );
       setFormData({ ...(quote.formData || {}) });
       setCoverType(quote.coverType || 'simple');
       setBedType(quote.bedType || 'bed');
@@ -589,6 +710,8 @@ export function useQuoteBuilder({
 
   return {
     selectedService,
+    sofaType,
+    sofaCompany,
     customerName,
     customerPhone,
     quotationDate,
@@ -611,12 +734,15 @@ export function useQuoteBuilder({
     advance,
     status,
     activeServiceObj,
+    activeServiceLabel,
     activeSubtotal,
     liveTotals,
     combinedMeta,
     showStickySidebar,
     resetQuoteBuilder,
     handleSelectService,
+    handleSofaTypeChange,
+    handleSofaCompanyChange,
     handleChangeField,
     handleChangeAdjustment,
     handleCoverTypeChange,

@@ -2,6 +2,7 @@ export default function MobileStickyBar({
   label,
   value,
   subText,
+  subItems = [],
   actionLabel,
   onAction,
   targetSideId,
@@ -17,33 +18,48 @@ export default function MobileStickyBar({
 
   return (
     <div className={`mobile-sticky-bar ${variant} no-print`}>
-      <button
-        type="button"
-        className="msb-summary"
-        onClick={handleJump}
-        title="પૂરી ગણતરી જુઓ"
-      >
-        <span className="msb-label">
-          {label} <span className="msb-jump-hint">↓ વિગત</span>
-        </span>
-        <strong className="msb-value">{value}</strong>
-        {subText && <span className="msb-sub">{subText}</span>}
-      </button>
-
-      {actionLabel && onAction && (
+      <div className="msb-top-row">
         <button
           type="button"
-          className={`btn ${
-            variant === 'maroon'
-              ? 'btn-maroon'
-              : variant === 'teal'
-              ? 'btn-success'
-              : 'btn-primary'
-          } msb-cta`}
-          onClick={onAction}
+          className="msb-summary"
+          onClick={handleJump}
+          aria-label="પૂરી ગણતરી જુઓ"
         >
-          <span>{actionLabel}</span>
+          <span className="msb-label">
+            {label} <span className="msb-jump-hint">↓ વિગત</span>
+          </span>
+          <strong className="msb-value">{value}</strong>
+          {subText && subItems.length === 0 && (
+            <span className="msb-sub">{subText}</span>
+          )}
         </button>
+
+        {actionLabel && onAction && (
+          <button
+            type="button"
+            className={`btn ${
+              variant === 'maroon'
+                ? 'btn-maroon'
+                : variant === 'teal'
+                ? 'btn-success'
+                : 'btn-primary'
+            } msb-cta`}
+            onClick={onAction}
+          >
+            <span>{actionLabel}</span>
+          </button>
+        )}
+      </div>
+
+      {subItems.length > 0 && (
+        <div className="msb-chips" aria-label="મટિરિયલ સારાંશ">
+          {subItems.map((item) => (
+            <span key={item.label} className="msb-chip">
+              <span className="msb-chip-lbl">{item.label}</span>{' '}
+              <strong className="msb-chip-val">{item.value}</strong>
+            </span>
+          ))}
+        </div>
       )}
     </div>
   );

@@ -33,7 +33,7 @@ export function calcSubtotal({ selectedService, formData, coverType }) {
   const fd = formData || {};
   const s = selectedService;
 
-  if (s === 'structure' || s === 'upholstery') {
+  if (s === 'sofa' || s === 'structure' || s === 'upholstery') {
     return num(fd.feet) * num(fd.rate);
   }
 
@@ -87,14 +87,29 @@ export function calcTotals({ subtotal, commission = 0, gst = 0, discount = 0 }) 
   };
 }
 
-export function calcBreakdown({ selectedService, formData, coverType, bedType }) {
+export function calcBreakdown({
+  selectedService,
+  formData,
+  coverType,
+  bedType,
+  sofaType,
+  sofaCompanyName,
+}) {
   const fd = formData || {};
   const s = selectedService;
   const items = [];
 
-  if (s === 'structure' || s === 'upholstery') {
+  if (s === 'sofa' || s === 'structure' || s === 'upholstery') {
+    const typeText =
+      sofaType === 'upholstery' ? 'માલસામાન સાથે' : 'સ્ટ્રક્ચર સાથે';
+    const typeLabel =
+      s === 'sofa'
+        ? sofaCompanyName
+          ? `${typeText} · ${sofaCompanyName}`
+          : `${typeText} (Size)`
+        : 'Size (કદ)';
     items.push({
-      label: 'Size (કદ)',
+      label: typeLabel,
       value: `${num(fd.feet)} ft × ₹${num(fd.rate)}/ft`,
       amount: num(fd.feet) * num(fd.rate),
     });

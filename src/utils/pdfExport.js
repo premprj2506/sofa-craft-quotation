@@ -2,6 +2,25 @@ import { fmt, fmtCurtain, num } from './formatters.js';
 import { buildKarigarSheetData } from './karigarSheet.js';
 import { formatMattressWarrantyLabel } from './settings.js';
 
+function wrapCanvasText(ctx, text, maxWidth) {
+  const str = String(text || '');
+  if (!str) return [''];
+  const words = str.split(' ');
+  const lines = [];
+  let cur = '';
+  words.forEach((word) => {
+    const candidate = cur ? `${cur} ${word}` : word;
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      cur = candidate;
+    } else {
+      if (cur) lines.push(cur);
+      cur = word;
+    }
+  });
+  if (cur) lines.push(cur);
+  return lines.length > 0 ? lines : [str];
+}
+
 /**
  * Renders a structured quotation onto high-DPI HTML5 Canvas pages so that
  * Gujarati Unicode characters, English text, and ₹ symbols render crisply in jsPDF.
@@ -178,6 +197,16 @@ async function renderInvoiceToPDF({
         return;
       }
 
+      ctx.font = '400 19px ' + FONT_SANS;
+      const detailsText = String(row.details || '');
+      const detailLines = wrapCanvasText(ctx, detailsText, 500);
+      const rowHeight = Math.max(46, detailLines.length * 26 + 20);
+
+      if (y + rowHeight > H - 220) {
+        y = nextPage();
+        y = drawTableHeader(y);
+      }
+
       ctx.fillStyle = row.info ? '#8a857e' : '#1a1917';
       ctx.font = `${row.info ? '400' : '500'} 20px ${FONT_SANS}`;
       ctx.textAlign = 'left';
@@ -185,7 +214,9 @@ async function renderInvoiceToPDF({
 
       ctx.fillStyle = '#6b6760';
       ctx.font = `400 19px ${FONT_SANS}`;
-      ctx.fillText(String(row.details || '').slice(0, 42), MARGIN_X + 430, y + 24);
+      detailLines.forEach((dl, idx) => {
+        ctx.fillText(dl, MARGIN_X + 430, y + 24 + idx * 26);
+      });
 
       ctx.fillStyle = '#1a1917';
       ctx.font = `600 20px ${FONT_SANS}`;
@@ -195,11 +226,11 @@ async function renderInvoiceToPDF({
       ctx.strokeStyle = '#efede8';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(MARGIN_X, y + 40);
-      ctx.lineTo(W - MARGIN_X, y + 40);
+      ctx.moveTo(MARGIN_X, y + rowHeight - 6);
+      ctx.lineTo(W - MARGIN_X, y + rowHeight - 6);
       ctx.stroke();
 
-      y += 46;
+      y += rowHeight;
     });
 
     const neededTotalsHeight = 24 + totalLines.length * 42 + 165;
@@ -454,107 +485,60 @@ export function exportCurtainPDF(quote, showToast, settings) {
 export function exportKarigarPDF(params, showToast) {
   const sheet = buildKarigarSheetData(params);
   const metaRows = [
-    { label: 'કામ (Work)', value: sheet.workTitle },
-    { label: 'કુલ માપ (Size)', value: sheet.sizeLine },
-    { label: 'સોફા ભાગ (Parts)', value: sheet.compactParts },
-    { label: 'પ્રકાર (Type)', value: sheet.caseLabel },
+    { label: 'કામ', value: sheet.workTitle },
+    { label: 'કુલ માપ', value: sheet.sizeLine },
+    { label: 'સોફાના ભાગ', value: sheet.compactParts },
+    { label: 'ટેકો', value: sheet.caseLabel },
   ];
 
-  const rows = [];
-  sheet.cuttingGroups.forEach((grp) => {
-    rows.push({
+  const rows = [
+    {
       header: true,
-      label: `${grp.title} — ${grp.totalMeters}`,
+      label: `૧) કાપડ કટિંગ — ${sheet.totalMetersText}`,
       details: '',
       amount: '',
-    });
-    grp.rows.forEach((r) => {
+    },
+  ];
+
+  sheet.cuttingGroups.forEach((grp) => {
+    grp.rows.forEach((r, idx) => {
       rows.push({
-        label: r.label,
+        label: idx === 0 ? `${grp.title} (${r.label})` : `   ↳ ${r.label}`,
         details: r.detail,
-        amount: r.meters,
+        amount: r.meters || (idx === 0 ? grp.totalMeters : ''),
       });
     });
   });
 
-  if (sheet.foamSummary) {
+  if (sheet.materialRows.length > 0) {
     rows.push({
       header: true,
-      label: `ઘ) 4" સ્પંચ શીટ — ${sheet.foamSummary}`,
+      label: '૨) જરૂરી મટિરિયલ',
       details: '',
       amount: '',
     });
-  }
-  if (sheet.foam2Summary) {
-    rows.push({
-      header: true,
-      label: `ચ) 2" ટેકો સીટ — ${sheet.foam2Summary}`,
-      details: '',
-      amount: '',
-    });
-  }
-  if (sheet.foam1Summary) {
-    rows.push({
-      header: true,
-      label: `છ) 1" ની સીટ — ${sheet.foam1Summary}`,
-      details: '',
-      amount: '',
-    });
-  }
-  if (sheet.stanzoSummary) {
-    rows.push({
-      header: true,
-      label: `જ) 15mm સ્ટેન્ઝો — ${sheet.stanzoSummary}`,
-      details: '',
-      amount: '',
-    });
-  }
-  if (sheet.fevicolSummary) {
-    rows.push({
-      header: true,
-      label: `ઝ) ફેવિકોલ — ${sheet.fevicolSummary}`,
-      details: '',
-      amount: '',
-    });
-  }
-  if (sheet.madarpatSummary) {
-    rows.push({
-      header: true,
-      label: `ટ) માદરપાટ — ${sheet.madarpatSummary}`,
-      details: '',
-      amount: '',
-    });
-  }
-  if (sheet.recronSummary) {
-    rows.push({
-      header: true,
-      label: `ઠ) રેકરોન — ${sheet.recronSummary}`,
-      details: '',
-      amount: '',
-    });
-  }
-  if (sheet.staplerSummary) {
-    rows.push({
-      header: true,
-      label: `ડ) સ્ટેપલર પિન — ${sheet.staplerSummary}`,
-      details: '',
-      amount: '',
+    sheet.materialRows.forEach((item) => {
+      rows.push({
+        label: item.label,
+        details: item.spec || '—',
+        amount: item.qty,
+      });
     });
   }
 
   renderInvoiceToPDF({
     title: sheet.shopName,
-    subtitle: 'કારીગર કટિંગ શીટ (Cutting Sheet)',
+    subtitle: 'કારીગર કટિંગ શીટ',
     shopPhone: params?.settings?.shopPhone,
     shopAddress: params?.settings?.shopAddress,
     metaRows,
-    tableHeaders: ['ભાગ / વિગત (Part)', 'કટિંગ માપ (Cutting Size)', 'કાપડ (Meters)'],
+    tableHeaders: ['વિગત / ભાગ', 'માપ / સાઈઝ', 'જથ્થો'],
     rows,
     totalLines: [],
     grandTotalLabel: sheet.totalMetersLabel,
     grandTotalValue: sheet.totalMetersText,
     accentHex: '#1d7a5f',
-    footerNote: 'કારીગર કટિંગ શીટ · 1 મીટર = 39 ઇંચ (54" પનો)',
+    footerNote: 'કારીગર શીટ · 1 મીટર = 39 ઇંચ (54" પનો)',
     fileName: `karigar_sheet_${Date.now()}.pdf`,
     showToast,
   });

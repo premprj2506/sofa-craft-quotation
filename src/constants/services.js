@@ -1,17 +1,10 @@
 export const SERVICES = [
   {
-    id: 'structure',
-    label: 'સ્ટ્રક્ચર સાથે મઢવા માટે',
-    sub: 'Structure fabrication',
+    id: 'sofa',
+    label: 'નવા સોફા (સ્ટ્રક્ચર / માલસામાન)',
+    sub: 'Structure & Malsaman',
     icon: '🪑',
-    desc: 'નક્કી માપ અને સામગ્રીના દર સાથે સોફા ફ્રેમ બનાવો.',
-  },
-  {
-    id: 'upholstery',
-    label: 'માલસામાન સાથે મઢવા માટે',
-    sub: 'New fabric & foam fitting',
-    icon: '🧵',
-    desc: 'નવા સોફા ફ્રેમ પર નવું ફોમ અને ફેબ્રિક લગાવો.',
+    desc: 'Kurlon / Sleepwell — સ્ટ્રક્ચર સાથે અથવા માલસામાન સાથે પ્રતિ ફૂટ દર મુજબ નવા સોફા બનાવો.',
   },
   {
     id: 'reupholstery',
@@ -64,6 +57,21 @@ export const MATTRESS_RATES = {
   '4inch': { '10year': 240, '15year': 290 },
   '6inch': { '10year': 310, '15year': 360 },
 };
+
+export const DEFAULT_SOFA_COMPANIES = [
+  {
+    id: 'kurlon',
+    name: 'Kurlon',
+    structureRate: 1950,
+    upholsteryRate: 1250,
+  },
+  {
+    id: 'sleepwell',
+    name: 'Sleepwell',
+    structureRate: 2150,
+    upholsteryRate: 1450,
+  },
+];
 
 export const DEFAULT_MATTRESS_COMPANIES = [
   {

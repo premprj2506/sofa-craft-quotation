@@ -594,6 +594,18 @@ export function calculateTotalSofaFeet(sections, handleCount) {
   return round2(sectionFeet + Math.max(0, num(handleCount)));
 }
 
+function resolveSectionLoungerCorner(sec, fallbackLenIn, fallbackWidthIn) {
+  const len =
+    sec?.cornerLenInches !== undefined && sec?.cornerLenInches !== ''
+      ? Math.max(0, num(sec.cornerLenInches))
+      : fallbackLenIn;
+  const width =
+    sec?.cornerWidthInches !== undefined && sec?.cornerWidthInches !== ''
+      ? Math.max(0, num(sec.cornerWidthInches))
+      : fallbackWidthIn;
+  return { len, width };
+}
+
 /**
  * Calculates 4-inch foam (sponge) area in sq.ft and optimal sheet recommendations (4x6, 5x6, 6x6).
  * - Straight: seatFt * (seatDepthInches / 12)
@@ -651,13 +663,17 @@ export function calculateFoam4Inch(sections, options = {}) {
     if (sec.type === 'lounger') {
       const seatFt = Math.max(0, num(sec.seatFt));
       if (seatFt > 0) {
+        const { len: cornerLenIn, width: cornerWidthIn } =
+          resolveSectionLoungerCorner(
+            sec,
+            loungerCornerLenInches,
+            loungerCornerWidthInches
+          );
         const seatIn = round2(seatFt * 12);
-        const cornerIn = Math.min(seatIn, loungerCornerLenInches);
+        const cornerIn = Math.min(seatIn, cornerLenIn);
         const backIn = Math.max(0, round2(seatIn - cornerIn));
         const backSqft = round2((backIn * seatDepthInches) / 144);
-        const cornerSqft = round2(
-          (cornerIn * loungerCornerWidthInches) / 144
-        );
+        const cornerSqft = round2((cornerIn * cornerWidthIn) / 144);
         const totalSectionSqft = round2(backSqft + cornerSqft);
 
         items.push({
@@ -668,7 +684,7 @@ export function calculateFoam4Inch(sections, options = {}) {
           cornerIn,
           backDetail: `${round2(backIn / 12)}' × ${seatDepthFt}' = ${backSqft} ft`,
           cornerDetail: `${round2(cornerIn / 12)}' × ${round2(
-            loungerCornerWidthInches / 12
+            cornerWidthIn / 12
           )}' = ${cornerSqft} ft`,
           backSqft,
           cornerSqft,
@@ -795,10 +811,12 @@ export function calculateFoam2Inch(sections, options = {}) {
     if (sec.type === 'lounger') {
       const seatFt = Math.max(0, num(sec.seatFt));
       if (seatFt > 0) {
-        const cutIn = Math.max(
-          0,
-          round2(seatFt * 12 - loungerCornerLenInches)
+        const { len: cornerLenIn } = resolveSectionLoungerCorner(
+          sec,
+          loungerCornerLenInches,
+          0
         );
+        const cutIn = Math.max(0, round2(seatFt * 12 - cornerLenIn));
         const sqft = round2((cutIn * tekoHeightInches) / 144);
         items.push({
           id: `${sec.id}-f2l`,
@@ -833,8 +851,10 @@ export function calculateFoam2Inch(sections, options = {}) {
   const totalSqft = round2((totalLengthInches * tekoHeightInches) / 144);
   const exactSheets = round2(totalSqft / FOAM2_SHEET_SQFT);
   const sheetsNeeded =
-    totalSqft > 0 ? Math.ceil(totalSqft / FOAM2_SHEET_SQFT) : 0;
-  const totalSheetSqft = sheetsNeeded * FOAM2_SHEET_SQFT;
+    totalSqft > 0
+      ? Math.ceil((totalSqft / FOAM2_SHEET_SQFT) * 4 - 1e-9) / 4
+      : 0;
+  const totalSheetSqft = round2(sheetsNeeded * FOAM2_SHEET_SQFT);
   const wasteSqft = round2(Math.max(0, totalSheetSqft - totalSqft));
 
   return {
@@ -898,10 +918,15 @@ export function calculateFoam1Inch(sections, handleCount, options = {}) {
     if (sec.type === 'lounger') {
       const seatFt = Math.max(0, num(sec.seatFt));
       if (seatFt > 0) {
+        const { len: cornerLenIn } = resolveSectionLoungerCorner(
+          sec,
+          loungerCornerLenInches,
+          0
+        );
         const seatIn = round2(seatFt * 12);
         bethakTotalInches += seatIn;
         if (!isLining) {
-          tekoTotalInches += Math.max(0, round2(seatIn - loungerCornerLenInches));
+          tekoTotalInches += Math.max(0, round2(seatIn - cornerLenIn));
         }
       }
       return;
@@ -1014,10 +1039,12 @@ export function calculateStanzo(sections, options = {}) {
     if (sec.type === 'lounger') {
       const seatFt = Math.max(0, num(sec.seatFt));
       if (seatFt > 0) {
-        const baseIn = Math.max(
-          0,
-          round2(seatFt * 12 - loungerCornerLenInches)
+        const { len: cornerLenIn } = resolveSectionLoungerCorner(
+          sec,
+          loungerCornerLenInches,
+          0
         );
+        const baseIn = Math.max(0, round2(seatFt * 12 - cornerLenIn));
         pieces.push({
           id: `${sec.id}-sl`,
           label: `${label} (ખૂણા વગર)`,

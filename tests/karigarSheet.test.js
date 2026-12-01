@@ -7,7 +7,7 @@ import { buildKarigarSheetData } from '../src/utils/karigarSheet.js';
 import { buildKarigarWhatsAppMessage } from '../src/utils/whatsappShare.js';
 
 describe('karigarSheet & WhatsApp formatting', () => {
-  it('builds complete cutting & material summaries in full_sofa mode', () => {
+  it('builds simple, readable cutting & material rows in full_sofa mode', () => {
     const s16 = generatePresetSections(16, 'straight');
     const calc = calculateAllMaterials(s16.sections, s16.handleCount, {
       tekoMode: 'lining12mm',
@@ -34,30 +34,34 @@ describe('karigarSheet & WhatsApp formatting', () => {
     const sheet = buildKarigarSheetData(params);
     expect(sheet.isCover).toBe(false);
     expect(sheet.cuttingGroups).toHaveLength(3);
-    expect(sheet.foamSummary).toContain('શીટ');
-    expect(sheet.foam2Summary).toContain('શીટ');
-    expect(sheet.foam1Summary).toContain('સીટ');
-    expect(sheet.stanzoSummary).toContain('મીટર');
-    expect(sheet.fevicolSummary).toContain('4 લિટર');
-    expect(sheet.madarpatSummary).toContain('મીટર');
-    expect(sheet.recronSummary).toContain('મીટર');
-    expect(sheet.staplerSummary).toContain('4 નંગ');
+
+    const byId = Object.fromEntries(sheet.materialRows.map((r) => [r.id, r]));
+    expect(byId.foam4.qty).toContain('શીટ');
+    expect(byId.foam2.qty).toContain('શીટ');
+    expect(byId.foam1.qty).toContain('સીટ');
+    expect(byId.stanzo.qty).toContain('m');
+    expect(byId.madarpat.qty).toContain('m');
+    expect(byId.recron.qty).toContain('m');
+    expect(byId.fevicol.qty).toBe('4 લિટર');
+    expect(byId.stapler.qty).toBe('4 નંગ');
 
     const msg = buildKarigarWhatsAppMessage(params);
-    expect(msg).toContain('▸ *ઘ) 4" સ્પંચ શીટ*');
-    expect(msg).toContain('▸ *ઝ) ફેવિકોલ*');
-    expect(msg).toContain('▸ *ટ) માદરપાટ*');
-    expect(msg).toContain('▸ *ઠ) રેકરોન*');
-    expect(msg).toContain('▸ *ડ) સ્ટેપલર પિન*');
+    expect(msg).toContain('*૧) કાપડ કટિંગ');
+    expect(msg).toContain('*૨) જરૂરી મટિરિયલ:*');
+    expect(msg).toContain('• 4" સ્પંચ:');
+    expect(msg).toContain('• ફેવિકોલ: *4 લિટર*');
+    expect(msg).toContain('• સ્ટેપલર પિન: *4 નંગ*');
+    expect(msg).not.toContain('ખાલી');
+    expect(msg).not.toContain('અ)');
   });
 
-  it('omits foam, stanzo, fevicol, madarpat, recron & stapler in sofa_cover mode', () => {
+  it('omits empty materials cleanly in sofa_cover mode', () => {
     const s16 = generatePresetSections(16, 'straight');
     const calc = calculateAllMaterials(s16.sections, s16.handleCount, {
       coverSubType: 'simple',
     });
 
-    const sheet = buildKarigarSheetData({
+    const params = {
       purpose: 'sofa_cover',
       sections: s16.sections,
       handleCount: s16.handleCount,
@@ -72,13 +76,14 @@ describe('karigarSheet & WhatsApp formatting', () => {
       madarpat: calc.madarpat,
       recron: calc.recron,
       stapler: calc.stapler,
-    });
+    };
 
+    const sheet = buildKarigarSheetData(params);
     expect(sheet.isCover).toBe(true);
-    expect(sheet.foamSummary).toBe('');
-    expect(sheet.fevicolSummary).toBe('');
-    expect(sheet.madarpatSummary).toBe('');
-    expect(sheet.recronSummary).toBe('');
-    expect(sheet.staplerSummary).toBe('');
+    expect(sheet.materialRows).toEqual([]);
+
+    const msg = buildKarigarWhatsAppMessage(params);
+    expect(msg).not.toContain('*૨) જરૂરી મટિરિયલ:*');
+    expect(msg).toContain('કુલ કવર કાપડ');
   });
 });

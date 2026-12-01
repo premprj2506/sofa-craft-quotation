@@ -11,6 +11,7 @@ import {
   normalizeSettings,
   saveSettings,
   loadSettings,
+  getSofaRateFromSettings,
 } from '../src/utils/settings.js';
 
 function createMemoryStorage() {
@@ -75,5 +76,20 @@ describe('storage & settings utilities', () => {
     );
     expect(saveSettings(normalized)).toBe(true);
     expect(loadSettings().materialDefaults.madarpatPano).toBe('90');
+  });
+
+  it('provides Kurlon and Sleepwell sofa rates and migrates legacy rates', () => {
+    expect(getSofaRateFromSettings('structure', DEFAULT_SETTINGS, 'kurlon')).toBe(1950);
+    expect(getSofaRateFromSettings('upholstery', DEFAULT_SETTINGS, 'kurlon')).toBe(1250);
+    expect(getSofaRateFromSettings('structure', DEFAULT_SETTINGS, 'sleepwell')).toBe(2150);
+    expect(getSofaRateFromSettings('upholstery', DEFAULT_SETTINGS, 'sleepwell')).toBe(1450);
+
+    const migrated = normalizeSettings({
+      rates: { structureRate: 2050, upholsteryRate: 1350 },
+    });
+    expect(getSofaRateFromSettings('structure', migrated, 'kurlon')).toBe(2050);
+    expect(getSofaRateFromSettings('upholstery', migrated, 'kurlon')).toBe(1350);
+    expect(getSofaRateFromSettings('structure', migrated, 'sleepwell')).toBe(2150);
+    expect(getSofaRateFromSettings('upholstery', migrated, 'sleepwell')).toBe(1450);
   });
 });

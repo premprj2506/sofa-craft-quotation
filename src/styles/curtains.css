@@ -19,3 +19,7 @@
   flex-shrink: 0;
 }
 
+.curtain-dims-row {
+  grid-template-columns: repeat(3, 1fr);
+}
+

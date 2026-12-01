@@ -261,6 +261,7 @@ export function ArrowHorizontalIcon({ size = 15, className = '' }) {
 
 export function ServiceIcon({ id, size = 22 }) {
   switch (id) {
+    case 'sofa':
     case 'structure':
       return <SofaIcon size={size} />;
     case 'upholstery':

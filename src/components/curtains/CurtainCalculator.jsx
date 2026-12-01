@@ -469,7 +469,7 @@ export default function CurtainCalculator({
 
           <div className="form-card no-print">
             <div className="form-section-title">પડદા નો પ્રકાર અને રૂમ/બારી</div>
-            <div className="tab-group" style={{ marginBottom: '14px' }}>
+            <div className="tab-group curtain-type-tabs" style={{ marginBottom: '14px' }}>
               {Object.keys(CURTAIN_CONFIG).map((key) => {
                 const item = CURTAIN_CONFIG[key];
                 return (
@@ -500,7 +500,7 @@ export default function CurtainCalculator({
 
           <div className="form-card">
             <div className="form-section-title">માપ અને પ્લીટિંગ ({roomName || 'બારી'})</div>
-            <div className="form-row three compact-three" style={{ marginBottom: 0 }}>
+            <div className="form-row three curtain-dims-row" style={{ marginBottom: 0 }}>
               <div className="form-group">
                 <label className="dim-label-arrow">
                   <span className="dim-arrow-badge">
@@ -537,7 +537,7 @@ export default function CurtainCalculator({
                   }
                 />
               </div>
-              <div className="form-group">
+              <div className="form-group curtain-fullness-col">
                 <label>ચપટી / Fullness</label>
                 <input
                   type="number"

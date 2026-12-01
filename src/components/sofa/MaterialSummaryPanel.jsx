@@ -275,18 +275,23 @@ export default function MaterialSummaryPanel({
             aria-expanded={showDetails}
             onClick={() => setShowDetails((prev) => !prev)}
           >
-            <span>વિગતવાર કટિંગ અને શીટ ગણતરી (1m = {INCHES_PER_METER}")</span>
-            <span>{showDetails ? '▲ બંધ કરો' : '▼ જુઓ'}</span>
+            <span className="calc-details-title">
+              <span>કટિંગ અને શીટની વિગતવાર ગણતરી</span>
+              <span className="calc-details-tag">1 મી. = {INCHES_PER_METER}"</span>
+            </span>
+            <span className="calc-details-action">
+              {showDetails ? 'બંધ કરો ▲' : 'જુઓ ▼'}
+            </span>
           </button>
 
-          <div className={`collapsible-body ${showDetails ? '' : 'is-collapsed'}`}>
+          <div className={`collapsible-body calc-details-panel ${showDetails ? '' : 'is-collapsed'}`}>
             {!isCover ? (
               <>
+                <div className="calc-detail-section-label">૧) કાપડ કટિંગ (54" પનો)</div>
+
                 <div className="mat-sub-block" style={{ paddingTop: 0 }}>
                   <div className="mat-sub-header">
-                    <span>
-                      અ) બેઠક કાપડ ({hasLounger ? '+5" · લોન્જર +12"' : '+5" વધારો'})
-                    </span>
+                    <span>બેઠક કાપડ ({hasLounger ? '+5" · લોન્જર +12"' : '+5" વધારો'})</span>
                     <strong>{kapad.bethakMeters.toFixed(2)} m</strong>
                   </div>
                   {kapad.bethakItems.map((item) => (
@@ -301,12 +306,12 @@ export default function MaterialSummaryPanel({
 
                 <div className="mat-sub-block">
                   <div className="mat-sub-header">
-                    <span>બ) ટેકો કાપડ (2-લાઈન · +{kapad.tekoAllowance}")</span>
+                    <span>ટેકો કાપડ (2-લાઈન · +{kapad.tekoAllowance}")</span>
                     <strong>{kapad.tekoMeters.toFixed(2)} m</strong>
                   </div>
                   <TwoLaneGrid packed={kapad.tekoPacked} />
                   <div className="mat-line-detail" style={{ marginTop: '8px' }}>
-                    <span>ગણતરી (મોટી લાઈન):</span>
+                    <span>મોટી લાઈન</span>
                     <span className="mat-formula">
                       {kapad.tekoPacked.maxInches}" ÷ 39 ={' '}
                       <strong>{kapad.tekoMeters.toFixed(2)} m</strong>
@@ -314,17 +319,19 @@ export default function MaterialSummaryPanel({
                   </div>
                 </div>
 
-                <div className="mat-sub-block">
-                  <div className="mat-sub-header">
-                    <span>ક) હેન્ડલ કાપડ ({kapad.handleCount} નંગ × 1m)</span>
+                <div className="mat-sub-block" style={{ borderBottom: 'none', paddingBottom: '4px' }}>
+                  <div className="mat-sub-header" style={{ marginBottom: 0 }}>
+                    <span>હેન્ડલ કાપડ ({kapad.handleCount} નંગ × 1 મી.)</span>
                     <strong>{kapad.handleMeters.toFixed(2)} m</strong>
                   </div>
                 </div>
 
+                <div className="calc-detail-section-label">૨) ફોમ અને સ્ટેન્ઝો</div>
+
                 {/* 4-Inch Foam */}
-                <div className="foam-summary-box">
+                <div className="foam-summary-box" style={{ marginTop: '8px' }}>
                   <div className="mat-sub-header" style={{ marginBottom: '6px' }}>
-                    <span>ઘ) 4" સ્પંચ (પહોળાઈ {foam4.seatDepthInches}")</span>
+                    <span>4" સ્પંચ (પહોળાઈ {foam4.seatDepthInches}")</span>
                     <strong>{foam4.totalSqft.toFixed(2)} ચો.ફૂટ</strong>
                   </div>
                   {foam4.items.map((item) =>
@@ -374,7 +381,7 @@ export default function MaterialSummaryPanel({
                 {/* 2-Inch Foam */}
                 <div className="foam-summary-box">
                   <div className="mat-sub-header" style={{ marginBottom: '6px' }}>
-                    <span>ચ) 2" ટેકો સીટ (3×6 · ઊંચાઈ {foam2.tekoHeightInches}")</span>
+                    <span>2" ટેકો સીટ (3×6 · ઊંચાઈ {foam2.tekoHeightInches}")</span>
                     <strong>{foam2.sheetsNeeded} શીટ</strong>
                   </div>
                   {foam2.items.map((item) => (
@@ -391,7 +398,7 @@ export default function MaterialSummaryPanel({
                         કુલ: <strong>{foam2.totalSqft.toFixed(2)}</strong> ÷ 18 ={' '}
                         {foam2.exactSheets} → <strong>{foam2.sheetsNeeded} શીટ</strong>
                       </span>
-                      <span className="fsc-waste">વધેલ: {foam2.wasteSqft}'</span>
+                      <span className="fsc-waste">૦.૨૫ રાઉન્ડ · વધેલ: {foam2.wasteSqft}'</span>
                     </div>
                   )}
                 </div>
@@ -399,7 +406,7 @@ export default function MaterialSummaryPanel({
                 {/* 1-Inch Foam */}
                 <div className="foam-summary-box">
                   <div className="mat-sub-header" style={{ marginBottom: '6px' }}>
-                    <span>છ) 1" ની સીટ (3×6 · ૦.૫ રાઉન્ડ)</span>
+                    <span>1" ની સીટ (3×6 · ૦.૫ રાઉન્ડ)</span>
                     <strong>{foam1.totalSheets} સીટ</strong>
                   </div>
                   <div className="mat-line-detail">
@@ -431,12 +438,12 @@ export default function MaterialSummaryPanel({
                 {stanzo.active && (
                   <div className="foam-summary-box">
                     <div className="mat-sub-header" style={{ marginBottom: '6px' }}>
-                      <span>જ) 15mm સ્ટેન્ઝો (54" પનો · +{stanzo.allowance}")</span>
+                      <span>15mm સ્ટેન્ઝો (54" પનો · +{stanzo.allowance}")</span>
                       <strong>{stanzo.meters.toFixed(2)} m</strong>
                     </div>
                     <TwoLaneGrid packed={stanzo.packed} />
                     <div className="mat-line-detail" style={{ marginTop: '8px' }}>
-                      <span>ગણતરી (મોટી લાઈન):</span>
+                      <span>મોટી લાઈન</span>
                       <span className="mat-formula">
                         {stanzo.packed.maxInches}" ÷ 39 ={' '}
                         <strong>{stanzo.meters.toFixed(2)} m</strong>
@@ -445,92 +452,60 @@ export default function MaterialSummaryPanel({
                   </div>
                 )}
 
-                {/* Fevicol */}
-                <div className="foam-summary-box">
-                  <div className="mat-sub-header" style={{ marginBottom: '4px' }}>
-                    <span>ઝ) ફેવિકોલ (દર {fevicol.stepFeet} ફૂટે 1 લિ.)</span>
-                    <strong>{fevicol.liters} લિટર</strong>
-                  </div>
-                  <div className="mat-line-detail">
-                    <span>કુલ સોફા માપ: {fevicol.totalFeet} ફૂટ</span>
-                    <span className="mat-formula">
-                      {fevicol.totalFeet} ÷ {fevicol.stepFeet} →{' '}
-                      <strong>{fevicol.liters} લિટર</strong>
-                    </span>
-                  </div>
-                </div>
+                <div className="calc-detail-section-label">૩) અન્ય મટિરિયલ્સ</div>
 
-                {/* Madarpat */}
-                <div className="foam-summary-box">
-                  <div className="mat-sub-header" style={{ marginBottom: '6px' }}>
-                    <span>ટ) માદરપાટ ({madarpat.pano}" પનો · {madarpat.lines} લાઈન)</span>
-                    <strong>{madarpat.meters} મીટર</strong>
+                <div className="foam-summary-box calc-other-box" style={{ marginTop: '8px' }}>
+                  <div className="calc-other-row">
+                    <div>
+                      <div className="calc-other-name">માદરપાટ ({madarpat.pano}" પનો · {madarpat.lines} લાઈન)</div>
+                      <div className="calc-other-sub">
+                        {madarpat.seatRunningInches}" + {madarpat.handleTotalInches}" = {madarpat.totalInches}" ÷ {madarpat.lines} ÷ 39 ({madarpat.exactMeters.toFixed(2)} m)
+                      </div>
+                    </div>
+                    <strong className="calc-other-qty">{madarpat.meters} m</strong>
                   </div>
-                  <div className="mat-line-detail">
-                    <span>સોફા રનિંગ ({madarpat.seatRunningFeet}' × 12")</span>
-                    <strong>{madarpat.seatRunningInches}"</strong>
-                  </div>
-                  <div className="mat-line-detail">
-                    <span>હેન્ડલ ({madarpat.handleCount} × {madarpat.handleInches}")</span>
-                    <strong>{madarpat.handleTotalInches}"</strong>
-                  </div>
-                  <div className="foam2-summary-strip">
-                    <span>
-                      {madarpat.totalInches}" ÷ {madarpat.lines} = {madarpat.lineInches}" ÷ 39 ={' '}
-                      {madarpat.exactMeters.toFixed(2)} →{' '}
-                      <strong>{madarpat.meters} મીટર</strong>
-                    </span>
-                    <span className="fsc-waste">૦.૫m રાઉન્ડ</span>
-                  </div>
-                </div>
 
-                {/* Recron */}
-                <div className="foam-summary-box">
-                  <div className="mat-sub-header" style={{ marginBottom: '6px' }}>
-                    <span>ઠ) રેકરોન (ફક્ત બેઠક · {recron.lines} લાઈન)</span>
-                    <strong>{recron.meters} મીટર</strong>
+                  <div className="calc-other-row">
+                    <div>
+                      <div className="calc-other-name">રેકરોન (ફક્ત બેઠક · {recron.lines} લાઈન)</div>
+                      <div className="calc-other-sub">
+                        {recron.bethakFeet}' × 12 = {recron.bethakInches}" ÷ 2 ÷ 39 ({recron.exactMeters.toFixed(2)} m)
+                      </div>
+                    </div>
+                    <strong className="calc-other-qty">{recron.meters} m</strong>
                   </div>
-                  <div className="mat-line-detail">
-                    <span>બેઠક માપ ({recron.bethakFeet}' × 12")</span>
-                    <strong>{recron.bethakInches}"</strong>
-                  </div>
-                  <div className="foam2-summary-strip">
-                    <span>
-                      {recron.bethakInches}" ÷ {recron.lines} = {recron.lineInches}" ÷ 39 ={' '}
-                      {recron.exactMeters.toFixed(2)} →{' '}
-                      <strong>{recron.meters} મીટર</strong>
-                    </span>
-                    <span className="fsc-waste">૦.૨૫m રાઉન્ડ</span>
-                  </div>
-                </div>
 
-                {/* Stapler Pins */}
-                <div className="foam-summary-box">
-                  <div className="mat-sub-header" style={{ marginBottom: '4px' }}>
-                    <span>ડ) સ્ટેપલર પિન (દર {stapler.stepFeet} ફૂટે 1 નંગ)</span>
-                    <strong>{stapler.boxes} નંગ</strong>
+                  <div className="calc-other-row">
+                    <div>
+                      <div className="calc-other-name">ફેવિકોલ (દર {fevicol.stepFeet}' એ 1 લિ.)</div>
+                      <div className="calc-other-sub">કુલ {fevicol.totalFeet}' ÷ {fevicol.stepFeet}</div>
+                    </div>
+                    <strong className="calc-other-qty">{fevicol.liters} લિ.</strong>
                   </div>
-                  <div className="mat-line-detail">
-                    <span>કુલ સોફા માપ: {stapler.totalFeet} ફૂટ</span>
-                    <span className="mat-formula">
-                      {stapler.totalFeet} ÷ {stapler.stepFeet} →{' '}
-                      <strong>{stapler.boxes} નંગ</strong>
-                    </span>
+
+                  <div className="calc-other-row">
+                    <div>
+                      <div className="calc-other-name">સ્ટેપલર પિન (દર {stapler.stepFeet}' એ 1 નંગ)</div>
+                      <div className="calc-other-sub">કુલ {stapler.totalFeet}' ÷ {stapler.stepFeet}</div>
+                    </div>
+                    <strong className="calc-other-qty">{stapler.boxes} નંગ</strong>
                   </div>
                 </div>
               </>
             ) : (
               /* Sofa Cover Cutting Breakdown */
               <>
+                <div className="calc-detail-section-label">કવર કાપડ કટિંગ (54" પનો)</div>
+
                 {coverKapad.activeCase === 'case1_regular24' && (
                   <>
                     <div className="mat-sub-block" style={{ paddingTop: 0 }}>
                       <div className="mat-sub-header">
-                        <span>અ) બેઠક (2-લાઈન · +{coverKapad.bethakAllowance}")</span>
+                        <span>બેઠક કવર (2-લાઈન · +{coverKapad.bethakAllowance}")</span>
                         <strong>{coverKapad.bethakMeters.toFixed(2)} m</strong>
                       </div>
                       <div className="mat-line-detail">
-                        <span>લાઈન-૧: {coverKapad.bethakPacked.lane1Sum}" | લાઈન-૨: {coverKapad.bethakPacked.lane2Sum}"</span>
+                        <span>લાઈન ૧: {coverKapad.bethakPacked.lane1Sum}" | લાઈન ૨: {coverKapad.bethakPacked.lane2Sum}"</span>
                         <span className="mat-formula">
                           {coverKapad.bethakPacked.maxInches}" ÷ 39 ={' '}
                           <strong>{coverKapad.bethakMeters.toFixed(2)} m</strong>
@@ -540,11 +515,11 @@ export default function MaterialSummaryPanel({
 
                     <div className="mat-sub-block">
                       <div className="mat-sub-header">
-                        <span>બ) ટેકો (2-લાઈન · +{coverKapad.tekoAllowance}")</span>
+                        <span>ટેકો કવર (2-લાઈન · +{coverKapad.tekoAllowance}")</span>
                         <strong>{coverKapad.tekoMeters.toFixed(2)} m</strong>
                       </div>
                       <div className="mat-line-detail">
-                        <span>લાઈન-૧: {coverKapad.tekoPacked.lane1Sum}" | લાઈન-૨: {coverKapad.tekoPacked.lane2Sum}"</span>
+                        <span>લાઈન ૧: {coverKapad.tekoPacked.lane1Sum}" | લાઈન ૨: {coverKapad.tekoPacked.lane2Sum}"</span>
                         <span className="mat-formula">
                           {coverKapad.tekoPacked.maxInches}" ÷ 39 ={' '}
                           <strong>{coverKapad.tekoMeters.toFixed(2)} m</strong>
@@ -557,19 +532,19 @@ export default function MaterialSummaryPanel({
                 {coverKapad.activeCase === 'case2_wide28' && (
                   <div className="mat-sub-block" style={{ paddingTop: 0 }}>
                     <div className="mat-sub-header">
-                      <span>અ+બ) મોટી બેઠક (બેઠક અને ટેકો સામસામે)</span>
+                      <span>મોટી બેઠક (બેઠક અને ટેકો સામસામે)</span>
                       <strong>{coverKapad.pairedMeters.toFixed(2)} m</strong>
                     </div>
                     <div className="mat-line-detail">
-                      <span>લાઈન-૧ (બેઠક +{coverKapad.bethakAllowance}")</span>
+                      <span>લાઈન ૧ (બેઠક +{coverKapad.bethakAllowance}")</span>
                       <strong>{coverKapad.bethakSum}"</strong>
                     </div>
                     <div className="mat-line-detail">
-                      <span>લાઈન-૨ (ટેકો +{coverKapad.tekoAllowance}")</span>
+                      <span>લાઈન ૨ (ટેકો +{coverKapad.tekoAllowance}")</span>
                       <strong>{coverKapad.tekoSum}"</strong>
                     </div>
                     <div className="mat-line-detail">
-                      <span>મોટી લાઈન:</span>
+                      <span>મોટી લાઈન</span>
                       <span className="mat-formula">
                         {coverKapad.pairedMaxInches}" ÷ 39 ={' '}
                         <strong>{coverKapad.pairedMeters.toFixed(2)} m</strong>
@@ -582,19 +557,19 @@ export default function MaterialSummaryPanel({
                   <>
                     <div className="mat-sub-block" style={{ paddingTop: 0 }}>
                       <div className="mat-sub-header">
-                        <span>અ) L/સીધો ભાગ (બેઠક અને ટેકો સામસામે)</span>
+                        <span>સીધો / L ભાગ (બેઠક અને ટેકો સામસામે)</span>
                         <strong>{coverKapad.pairedMeters.toFixed(2)} m</strong>
                       </div>
                       <div className="mat-line-detail">
-                        <span>લાઈન-૧ (બેઠક +{coverKapad.bethakAllowance}")</span>
+                        <span>લાઈન ૧ (બેઠક +{coverKapad.bethakAllowance}")</span>
                         <strong>{coverKapad.bethakSum}"</strong>
                       </div>
                       <div className="mat-line-detail">
-                        <span>લાઈન-૨ (ટેકો +{coverKapad.tekoAllowance}")</span>
+                        <span>લાઈન ૨ (ટેકો +{coverKapad.tekoAllowance}")</span>
                         <strong>{coverKapad.tekoSum}"</strong>
                       </div>
                       <div className="mat-line-detail">
-                        <span>મોટી લાઈન:</span>
+                        <span>મોટી લાઈન</span>
                         <span className="mat-formula">
                           {coverKapad.pairedMaxInches}" ÷ 39 ={' '}
                           <strong>{coverKapad.pairedMeters.toFixed(2)} m</strong>
@@ -604,7 +579,7 @@ export default function MaterialSummaryPanel({
 
                     <div className="mat-sub-block">
                       <div className="mat-sub-header">
-                        <span>બ) લોન્જર (+{coverKapad.loungerAllowance}" · ખૂણામાંથી ટેકો)</span>
+                        <span>લોન્જર કવર (+{coverKapad.loungerAllowance}" · ખૂણામાંથી ટેકો)</span>
                         <strong>{coverKapad.loungerMeters.toFixed(2)} m</strong>
                       </div>
                       {coverKapad.loungerItems.map((item) => (
@@ -622,13 +597,13 @@ export default function MaterialSummaryPanel({
                 <div className="mat-sub-block" style={{ borderBottom: 'none', paddingBottom: 0 }}>
                   <div className="mat-sub-header">
                     <span>
-                      ક) હેન્ડલ ({coverKapad.handleCount} નંગ · {coverKapad.handleCutInches}"/નંગ)
+                      હેન્ડલ કવર ({coverKapad.handleCount} નંગ · {coverKapad.handleCutInches}"/નંગ)
                     </span>
                     <strong>{coverKapad.handleMeters.toFixed(2)} m</strong>
                   </div>
                   {coverKapad.handleCount > 0 && (
                     <div className="mat-line-detail">
-                      <span>લાઈન-૧: {coverKapad.handlePacked.lane1Sum}" | લાઈન-૨: {coverKapad.handlePacked.lane2Sum}"</span>
+                      <span>લાઈન ૧: {coverKapad.handlePacked.lane1Sum}" | લાઈન ૨: {coverKapad.handlePacked.lane2Sum}"</span>
                       <span className="mat-formula">
                         {coverKapad.handlePacked.maxInches}" ÷ 39 ={' '}
                         <strong>{coverKapad.handleMeters.toFixed(2)} m</strong>

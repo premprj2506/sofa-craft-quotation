@@ -3,6 +3,7 @@ import {
   DEFAULT_MATERIAL_DEFAULTS,
   DEFAULT_SETTINGS,
   getMattressCompanies,
+  getSofaCompanies,
 } from '../../utils/settings';
 import { REUPHOLSTERY_ITEMS } from '../../constants/services';
 import { CURTAIN_CONFIG } from '../../constants/curtainConfig';
@@ -20,6 +21,7 @@ function prepareDraft(src) {
   const cloned = structuredClone(src || DEFAULT_SETTINGS);
   cloned.rates = cloned.rates || structuredClone(DEFAULT_SETTINGS.rates);
   cloned.rates.mattressCompanies = getMattressCompanies(cloned);
+  cloned.rates.sofaCompanies = getSofaCompanies(cloned);
   cloned.rates.curtains = cloned.rates.curtains || structuredClone(DEFAULT_SETTINGS.rates.curtains);
   cloned.materialDefaults = {
     ...DEFAULT_MATERIAL_DEFAULTS,
@@ -29,6 +31,13 @@ function prepareDraft(src) {
 }
 
 function sanitizeForSave(draft) {
+  const cleanedSofaCompanies = getSofaCompanies(draft).map((c, idx) => ({
+    ...c,
+    name: String(c.name || '').trim() || `કંપની ${idx + 1}`,
+    structureRate: Math.max(0, Number(c.structureRate) || 0),
+    upholsteryRate: Math.max(0, Number(c.upholsteryRate) || 0),
+  }));
+
   const cleanedCompanies = getMattressCompanies(draft).map((c, cIdx) => ({
     ...c,
     name: String(c.name || '').trim() || `કંપની ${cIdx + 1}`,
@@ -77,8 +86,9 @@ function sanitizeForSave(draft) {
     shopName: String(draft.shopName || '').trim() || 'Sofa Craft',
     rates: {
       ...draft.rates,
-      structureRate: Math.max(0, Number(draft.rates?.structureRate) || 0),
-      upholsteryRate: Math.max(0, Number(draft.rates?.upholsteryRate) || 0),
+      structureRate: cleanedSofaCompanies[0]?.structureRate ?? 1950,
+      upholsteryRate: cleanedSofaCompanies[0]?.upholsteryRate ?? 1250,
+      sofaCompanies: cleanedSofaCompanies,
       coverKapadRate: Math.max(0, Number(draft.rates?.coverKapadRate) || 0),
       coverLabour: Math.max(0, Number(draft.rates?.coverLabour) || 0),
       coverStanzoRate: Math.max(0, Number(draft.rates?.coverStanzoRate) || 0),
@@ -158,6 +168,47 @@ export default function SettingsPage({ settings, onSave, onBack }) {
         },
       },
     }));
+  };
+
+  const updateSofaCompanies = (updater) => {
+    setDraft((prev) => ({
+      ...prev,
+      rates: {
+        ...prev.rates,
+        sofaCompanies: updater(getSofaCompanies(prev)),
+      },
+    }));
+  };
+
+  const handleSofaCompanyChange = (companyId, field, value) => {
+    updateSofaCompanies((list) =>
+      list.map((c) =>
+        c.id === companyId
+          ? { ...c, [field]: field === 'name' ? value : parseNumInput(value) }
+          : c
+      )
+    );
+  };
+
+  const handleAddSofaCompany = () => {
+    const newId = `sofa_comp_${generateId()}`;
+    updateSofaCompanies((list) => [
+      ...list,
+      {
+        id: newId,
+        name: `નવી કંપની ${list.length + 1}`,
+        structureRate: 1950,
+        upholsteryRate: 1250,
+      },
+    ]);
+  };
+
+  const handleRemoveSofaCompany = (comp) => {
+    if (window.confirm(`"${comp.name}" કંપની દૂર કરવી છે?`)) {
+      updateSofaCompanies((list) =>
+        list.length > 1 ? list.filter((c) => c.id !== comp.id) : list
+      );
+    }
   };
 
   const updateMattressCompanies = (updater) => {
@@ -407,26 +458,100 @@ export default function SettingsPage({ settings, onSave, onBack }) {
       {activeTab === 'sofa' && (
         <>
           <div className="form-card">
-            <div className="form-section-title">નવા સોફા ડિફોલ્ટ દરો (₹ / ફૂટ)</div>
-            <div className="form-row" style={{ marginBottom: 0 }}>
-              <div className="form-group">
-                <label>સ્ટ્રક્ચર સાથે (₹/ft)</label>
-                <input
-                  type="number"
-                  min="0"
-                  value={draft.rates.structureRate}
-                  onChange={(e) => updateRate('structureRate', e.target.value)}
-                />
-              </div>
-              <div className="form-group">
-                <label>માલસામાન સાથે (₹/ft)</label>
-                <input
-                  type="number"
-                  min="0"
-                  value={draft.rates.upholsteryRate}
-                  onChange={(e) => updateRate('upholsteryRate', e.target.value)}
-                />
-              </div>
+            <div
+              className="form-section-title"
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '8px',
+                flexWrap: 'wrap',
+              }}
+            >
+              <span>નવા સોફા ડિફોલ્ટ દરો — કંપની મુજબ (₹ / ફૂટ)</span>
+              <button
+                type="button"
+                className="btn btn-outline"
+                style={{ padding: '4px 10px', fontSize: '12px' }}
+                onClick={handleAddSofaCompany}
+              >
+                <PlusIcon size={13} />
+                <span>નવી કંપની ઉમેરો</span>
+              </button>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {getSofaCompanies(draft).map((comp) => (
+                <div
+                  key={comp.id}
+                  style={{
+                    border: '1px solid var(--border)',
+                    borderRadius: '10px',
+                    padding: '12px',
+                    background: 'var(--bg)',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      gap: '8px',
+                      alignItems: 'center',
+                      marginBottom: '10px',
+                    }}
+                  >
+                    <input
+                      type="text"
+                      value={comp.name}
+                      onChange={(e) =>
+                        handleSofaCompanyChange(comp.id, 'name', e.target.value)
+                      }
+                      placeholder="દા.ત. Kurlon"
+                      style={{ flex: 1, fontWeight: 600 }}
+                    />
+                    {getSofaCompanies(draft).length > 1 && (
+                      <button
+                        type="button"
+                        className="btn-icon-del"
+                        onClick={() => handleRemoveSofaCompany(comp)}
+                        title="કંપની દૂર કરો"
+                      >
+                        <TrashIcon size={15} />
+                      </button>
+                    )}
+                  </div>
+                  <div className="form-row" style={{ marginBottom: 0 }}>
+                    <div className="form-group">
+                      <label>સ્ટ્રક્ચર સાથે (₹/ft)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={comp.structureRate}
+                        onChange={(e) =>
+                          handleSofaCompanyChange(
+                            comp.id,
+                            'structureRate',
+                            e.target.value
+                          )
+                        }
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label>માલસામાન સાથે (₹/ft)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={comp.upholsteryRate}
+                        onChange={(e) =>
+                          handleSofaCompanyChange(
+                            comp.id,
+                            'upholsteryRate',
+                            e.target.value
+                          )
+                        }
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
 

@@ -94,14 +94,43 @@ describe('Foam sheets & Stanzo calculations', () => {
     // 6*2 + ((78-18)*24 + 18*30)/144 = 12 + 13.75 = 25.75
     expect(fLng.totalSqft).toBe(25.75);
     expect(fLng.recommendedSheet.id).toBe('5x6');
+
+    const customLng = [
+      {
+        id: 'l1',
+        type: 'lounger',
+        label: 'લોન્જર',
+        seatFt: 5.5,
+        cornerLenInches: 24,
+        cornerWidthInches: 36,
+      },
+    ];
+    // (66 - 24)*24/144 + (24*36)/144 = 7 + 6 = 13
+    expect(calculateFoam4Inch(customLng).totalSqft).toBe(13);
+    // 2" teko cutout with per-lounger 24": (66 - 24)*15/144 = 4.38
+    expect(calculateFoam2Inch(customLng, { tekoHeightInches: 15 }).totalSqft).toBe(4.38);
   });
 
-  it('calculates 2-inch teko sheets with L-corner -2" and lounger cutout', () => {
+  it('calculates 2-inch teko sheets with L-corner -2", lounger cutout & 0.25 rounding', () => {
     const l16 = generatePresetSections(16, 'l_shape');
     const f2 = calculateFoam2Inch(l16.sections, { tekoHeightInches: 15 });
-    // (70 + 28 + 66) * 15 / 144 = 17.08 -> 1 sheet
+    // (70 + 28 + 66) * 15 / 144 = 17.08 -> 0.95 -> 1 sheet
     expect(f2.totalSqft).toBe(17.08);
     expect(f2.sheetsNeeded).toBe(1);
+
+    // 10ft single straight -> 8ft = 96" -> 10 sq.ft / 18 = 0.555 -> 0.75 sheet
+    const s10 = generatePresetSections(10, 'single_straight');
+    const f2_10 = calculateFoam2Inch(s10.sections, { tekoHeightInches: 15 });
+    expect(f2_10.totalSqft).toBe(10);
+    expect(f2_10.sheetsNeeded).toBe(0.75);
+
+    // 23ft C-shape or custom 22.5ft straight -> 28.125 sq.ft / 18 = 1.5625 -> 1.75 sheet
+    const f2_225 = calculateFoam2Inch(
+      [{ id: 's1', type: 'straight', label: 'સોફો', seatFt: 22.5 }],
+      { tekoHeightInches: 15 }
+    );
+    expect(f2_225.totalSqft).toBe(28.13);
+    expect(f2_225.sheetsNeeded).toBe(1.75);
   });
 
   it('calculates 1-inch sheets and 15mm Stanzo for 18ft straight sofas', () => {

@@ -495,12 +495,18 @@ export default function App() {
                     onChange={builder.handleCustomerChange}
                   />
 
-                  {(builder.selectedService === 'structure' ||
+                  {(builder.selectedService === 'sofa' ||
+                    builder.selectedService === 'structure' ||
                     builder.selectedService === 'upholstery') && (
                     <StandardServiceForm
                       selectedService={builder.selectedService}
+                      sofaCompany={builder.sofaCompany}
+                      setSofaCompany={builder.handleSofaCompanyChange}
+                      sofaType={builder.sofaType}
+                      setSofaType={builder.handleSofaTypeChange}
                       formData={builder.formData}
                       onChangeField={builder.handleChangeField}
+                      settings={quotes.settings}
                     />
                   )}
 
@@ -566,7 +572,7 @@ export default function App() {
                         ))}
                         <div className="cart-active-row">
                           <span>
-                            હાલની સેવા ({builder.activeServiceObj.label}):
+                            હાલની સેવા ({builder.activeServiceLabel}):
                           </span>
                           <strong>₹ {fmt(builder.activeSubtotal)}</strong>
                         </div>

@@ -62,12 +62,10 @@ export default function MaterialCalculator({
   const [seatDepthInches, setSeatDepthInches] = useState(
     savedMd.seatDepthInches ?? DEFAULT_SEAT_DEPTH_INCHES
   );
-  const [loungerCornerLenInches, setLoungerCornerLenInches] = useState(
-    savedMd.loungerCornerLenInches ?? DEFAULT_LOUNGER_CORNER_LEN_INCHES
-  );
-  const [loungerCornerWidthInches, setLoungerCornerWidthInches] = useState(
-    savedMd.loungerCornerWidthInches ?? DEFAULT_LOUNGER_CORNER_WIDTH_INCHES
-  );
+  const loungerCornerLenInches =
+    savedMd.loungerCornerLenInches ?? DEFAULT_LOUNGER_CORNER_LEN_INCHES;
+  const loungerCornerWidthInches =
+    savedMd.loungerCornerWidthInches ?? DEFAULT_LOUNGER_CORNER_WIDTH_INCHES;
   const [tekoHeightInches, setTekoHeightInches] = useState(
     savedMd.tekoHeightInches ?? DEFAULT_TEKO_HEIGHT_INCHES
   );
@@ -124,15 +122,11 @@ export default function MaterialCalculator({
     setSeatDepthInches(DEFAULT_SEAT_DEPTH_INCHES);
     setTekoHeightInches(DEFAULT_TEKO_HEIGHT_INCHES);
     setFoam1TekoWidthInches(FOAM1_TEKO_WIDTH_DEFAULT);
-    setLoungerCornerLenInches(DEFAULT_LOUNGER_CORNER_LEN_INCHES);
-    setLoungerCornerWidthInches(DEFAULT_LOUNGER_CORNER_WIDTH_INCHES);
     setMadarpatHandleInches(MADARPAT_HANDLE_INCHES_DEFAULT);
     persistMaterialPatch({
       seatDepthInches: DEFAULT_SEAT_DEPTH_INCHES,
       tekoHeightInches: DEFAULT_TEKO_HEIGHT_INCHES,
       foam1TekoWidthInches: FOAM1_TEKO_WIDTH_DEFAULT,
-      loungerCornerLenInches: DEFAULT_LOUNGER_CORNER_LEN_INCHES,
-      loungerCornerWidthInches: DEFAULT_LOUNGER_CORNER_WIDTH_INCHES,
       madarpatHandleInches: MADARPAT_HANDLE_INCHES_DEFAULT,
     });
   };
@@ -168,6 +162,8 @@ export default function MaterialCalculator({
               type: 'lounger',
               label: sec.label,
               seatFt: sec.mainFt || sec.seatFt || 5.5,
+              cornerLenInches: num(loungerCornerLenInches),
+              cornerWidthInches: num(loungerCornerWidthInches),
             };
           }
           return {
@@ -202,6 +198,8 @@ export default function MaterialCalculator({
         type: 'lounger',
         label: `લોન્જર ${nextIdx}`,
         seatFt: 5.5,
+        cornerLenInches: num(loungerCornerLenInches),
+        cornerWidthInches: num(loungerCornerWidthInches),
       };
     } else {
       newSec = {
@@ -246,15 +244,11 @@ export default function MaterialCalculator({
     totalSofaFeet,
   } = result;
   const hasLounger = sections.some((s) => s.type === 'lounger');
-
   const isCustomSizeModified =
     num(seatDepthInches) !== DEFAULT_SEAT_DEPTH_INCHES ||
     num(tekoHeightInches) !== DEFAULT_TEKO_HEIGHT_INCHES ||
     num(foam1TekoWidthInches) !== FOAM1_TEKO_WIDTH_DEFAULT ||
-    num(madarpatHandleInches) !== MADARPAT_HANDLE_INCHES_DEFAULT ||
-    (hasLounger &&
-      (num(loungerCornerLenInches) !== DEFAULT_LOUNGER_CORNER_LEN_INCHES ||
-        num(loungerCornerWidthInches) !== DEFAULT_LOUNGER_CORNER_WIDTH_INCHES));
+    num(madarpatHandleInches) !== MADARPAT_HANDLE_INCHES_DEFAULT;
 
   const tekoModeLabel =
     TEKO_MODES.find((t) => t.id === tekoMode)?.label || '';
@@ -525,14 +519,70 @@ export default function MaterialCalculator({
                         />
                       </div>
                     </div>
+                  ) : sec.type === 'lounger' ? (
+                    <>
+                      <div className="form-row single" style={{ marginBottom: 0 }}>
+                        <div className="form-group">
+                          <label>લોન્જર લંબાઈ (ફૂટ · સામાન્ય 5.5&apos;)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.5"
+                            value={sec.seatFt}
+                            onChange={(e) =>
+                              handleSectionUpdate(sec.id, 'seatFt', e.target.value)
+                            }
+                          />
+                        </div>
+                      </div>
+                      {purpose === 'full_sofa' && (
+                        <div
+                          className="form-row"
+                          style={{ marginTop: '10px', marginBottom: 0 }}
+                        >
+                          <div className="form-group">
+                            <label>
+                              લોન્જર ખૂણા લંબાઈ (ઇંચ · સામાન્ય {DEFAULT_LOUNGER_CORNER_LEN_INCHES}&quot;)
+                            </label>
+                            <input
+                              type="number"
+                              min="0"
+                              step="1"
+                              value={sec.cornerLenInches ?? loungerCornerLenInches}
+                              onChange={(e) =>
+                                handleSectionUpdate(
+                                  sec.id,
+                                  'cornerLenInches',
+                                  e.target.value
+                                )
+                              }
+                            />
+                          </div>
+                          <div className="form-group">
+                            <label>
+                              લોન્જર ખૂણા પહોળાઈ (ઇંચ · સામાન્ય {DEFAULT_LOUNGER_CORNER_WIDTH_INCHES}&quot;)
+                            </label>
+                            <input
+                              type="number"
+                              min="0"
+                              step="1"
+                              value={sec.cornerWidthInches ?? loungerCornerWidthInches}
+                              onChange={(e) =>
+                                handleSectionUpdate(
+                                  sec.id,
+                                  'cornerWidthInches',
+                                  e.target.value
+                                )
+                              }
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </>
                   ) : (
                     <div className="form-row single" style={{ marginBottom: 0 }}>
                       <div className="form-group">
-                        <label>
-                          {sec.type === 'lounger'
-                            ? 'લોન્જર લંબાઈ (ફૂટ · સામાન્ય 5.5\')'
-                            : 'બેઠક લંબાઈ (ફૂટ)'}
-                        </label>
+                        <label>બેઠક લંબાઈ (ફૂટ)</label>
                         <input
                           type="number"
                           min="0"
@@ -743,47 +793,6 @@ export default function MaterialCalculator({
                           <strong>36" (પૂરી સીટ)</strong>
                         </div>
                       )}
-
-                      {hasLounger && (
-                        <div className="form-row" style={{ marginBottom: 0 }}>
-                          <div className="form-group">
-                            <label>
-                              લોન્જર ખૂણા લંબાઈ (ઇંચ · ડિફોલ્ટ {DEFAULT_LOUNGER_CORNER_LEN_INCHES}")
-                            </label>
-                            <input
-                              type="number"
-                              min="0"
-                              step="1"
-                              value={loungerCornerLenInches}
-                              onChange={(e) => {
-                                const next = e.target.value === '' ? '' : Number(e.target.value);
-                                setLoungerCornerLenInches(next);
-                                if (next !== '' && !isNaN(next)) {
-                                  persistMaterialPatch({ loungerCornerLenInches: next });
-                                }
-                              }}
-                            />
-                          </div>
-                          <div className="form-group">
-                            <label>
-                              લોન્જર ખૂણા પહોળાઈ (ઇંચ · ડિફોલ્ટ {DEFAULT_LOUNGER_CORNER_WIDTH_INCHES}")
-                            </label>
-                            <input
-                              type="number"
-                              min="0"
-                              step="1"
-                              value={loungerCornerWidthInches}
-                              onChange={(e) => {
-                                const next = e.target.value === '' ? '' : Number(e.target.value);
-                                setLoungerCornerWidthInches(next);
-                                if (next !== '' && !isNaN(next)) {
-                                  persistMaterialPatch({ loungerCornerWidthInches: next });
-                                }
-                              }}
-                            />
-                          </div>
-                        </div>
-                      )}
                     </div>
                   )}
                 </div>
@@ -904,12 +913,26 @@ export default function MaterialCalculator({
           ? coverKapad.totalMeters
           : kapad.totalMeters
         ).toFixed(2)} મીટર`}
-        subText={
+        subItems={
           purpose === 'full_sofa'
-            ? `4": ${foam4.totalSqft}' · 2": ${foam2.sheetsNeeded} · 1": ${foam1.totalSheets}${
-                stanzo.active ? ` · સ્ટેન્ઝો: ${stanzo.meters.toFixed(2)}m` : ''
-              } · ફેવિ: ${fevicol.liters}L · માદર: ${madarpat.meters}m · રેક: ${recron.meters}m · પિન: ${stapler.boxes}`
-            : `${totalSofaFeet} ફૂટ · ${num(handleCount)} હેન્ડલ`
+            ? [
+                { label: '4"', value: `${foam4.totalSqft}'` },
+                { label: '2"', value: foam2.sheetsNeeded },
+                { label: '1"', value: foam1.totalSheets },
+                ...(stanzo.active
+                  ? [{ label: 'સ્ટેન્ઝો', value: `${stanzo.meters.toFixed(2)}m` }]
+                  : []),
+                { label: 'માદર', value: `${madarpat.meters}m` },
+                { label: 'રેક', value: `${recron.meters}m` },
+                { label: 'ફેવિ', value: `${fevicol.liters}L` },
+                { label: 'પિન', value: stapler.boxes },
+              ]
+            : []
+        }
+        subText={
+          purpose === 'sofa_cover'
+            ? `${totalSofaFeet} ફૂટ · ${num(handleCount)} હેન્ડલ`
+            : undefined
         }
         actionLabel={
           purpose === 'sofa_cover' ? 'કવર કોટેશન →' : 'સોફા કોટેશન →'

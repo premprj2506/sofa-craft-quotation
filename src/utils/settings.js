@@ -2,6 +2,7 @@ import {
   DEFAULTS,
   MATTRESS_RATES,
   DEFAULT_MATTRESS_COMPANIES,
+  DEFAULT_SOFA_COMPANIES,
 } from '../constants/services.js';
 import { CURTAIN_CONFIG } from '../constants/curtainConfig.js';
 
@@ -41,6 +42,25 @@ function mergeCurtainRates(savedCurtains) {
     }
   });
   return defaults;
+}
+
+function cloneDefaultSofaCompanies() {
+  return DEFAULT_SOFA_COMPANIES.map((c) => ({ ...c }));
+}
+
+function normalizeSofaCompanies(list) {
+  if (!Array.isArray(list) || list.length === 0) {
+    return cloneDefaultSofaCompanies();
+  }
+  const normalized = list
+    .filter((c) => c && typeof c === 'object')
+    .map((c, idx) => ({
+      id: String(c.id || `sofa_comp_${idx}`),
+      name: String(c.name ?? `કંપની ${idx + 1}`),
+      structureRate: Math.max(0, Number(c.structureRate) || 0),
+      upholsteryRate: Math.max(0, Number(c.upholsteryRate) || 0),
+    }));
+  return normalized.length > 0 ? normalized : cloneDefaultSofaCompanies();
 }
 
 function cloneDefaultCompanies() {
@@ -109,6 +129,7 @@ export const DEFAULT_SETTINGS = {
       '6inch_15year': MATTRESS_RATES['6inch']['15year'],
     },
     mattressCompanies: cloneDefaultCompanies(),
+    sofaCompanies: cloneDefaultSofaCompanies(),
     curtains: buildDefaultCurtainRates(),
   },
   materialDefaults: { ...DEFAULT_MATERIAL_DEFAULTS },
@@ -146,6 +167,26 @@ export function normalizeSettings(parsed) {
     }
   }
 
+  let sofaCompanies;
+  if (
+    Array.isArray(parsed.rates?.sofaCompanies) &&
+    parsed.rates.sofaCompanies.length > 0
+  ) {
+    sofaCompanies = normalizeSofaCompanies(parsed.rates.sofaCompanies);
+  } else {
+    sofaCompanies = cloneDefaultSofaCompanies();
+    // Preserve any legacy customized structureRate / upholsteryRate on Kurlon
+    const kurlon = sofaCompanies.find((c) => c.id === 'kurlon');
+    if (kurlon) {
+      if (parsed.rates?.structureRate != null) {
+        kurlon.structureRate = Math.max(0, Number(parsed.rates.structureRate) || 0);
+      }
+      if (parsed.rates?.upholsteryRate != null) {
+        kurlon.upholsteryRate = Math.max(0, Number(parsed.rates.upholsteryRate) || 0);
+      }
+    }
+  }
+
   return {
     ...DEFAULT_SETTINGS,
     ...parsed,
@@ -161,6 +202,7 @@ export function normalizeSettings(parsed) {
         ...(parsed.rates?.mattress || {}),
       },
       mattressCompanies: companies,
+      sofaCompanies,
       curtains: mergeCurtainRates(parsed.rates?.curtains),
     },
     materialDefaults: {
@@ -193,15 +235,26 @@ export function saveSettings(settings) {
   }
 }
 
-export function getServiceDefaultsFromSettings(serviceId, settings, coverType = 'simple') {
+export function getServiceDefaultsFromSettings(
+  serviceId,
+  settings,
+  subType = 'simple',
+  companyId
+) {
   const s = settings || DEFAULT_SETTINGS;
   const r = s.rates || DEFAULT_SETTINGS.rates;
 
+  if (serviceId === 'sofa') {
+    return {
+      rate: getSofaRateFromSettings(subType, s, companyId),
+      feet: '',
+    };
+  }
   if (serviceId === 'structure') {
-    return { rate: r.structureRate, feet: '' };
+    return { rate: getSofaRateFromSettings('structure', s, companyId), feet: '' };
   }
   if (serviceId === 'upholstery') {
-    return { rate: r.upholsteryRate, feet: '' };
+    return { rate: getSofaRateFromSettings('upholstery', s, companyId), feet: '' };
   }
   if (serviceId === 'reupholstery') {
     return {
@@ -210,7 +263,7 @@ export function getServiceDefaultsFromSettings(serviceId, settings, coverType = 
     };
   }
   if (serviceId === 'cover') {
-    if (coverType === 'sponge') {
+    if (subType === 'sponge') {
       return {
         ...DEFAULTS.cover_sponge,
         kapad_rate: r.coverKapadRate,
@@ -226,6 +279,34 @@ export function getServiceDefaultsFromSettings(serviceId, settings, coverType = 
     };
   }
   return {};
+}
+
+export function getSofaCompanies(settings) {
+  const s = settings || DEFAULT_SETTINGS;
+  return normalizeSofaCompanies(s.rates?.sofaCompanies);
+}
+
+export function getSofaCompany(companyIdOrName, settings) {
+  const companies = getSofaCompanies(settings);
+  if (!companyIdOrName) return companies[0];
+  const target = String(companyIdOrName).trim().toLowerCase();
+  return (
+    companies.find(
+      (c) => c.id.toLowerCase() === target || c.name.trim().toLowerCase() === target
+    ) || companies[0]
+  );
+}
+
+export function getSofaRateFromSettings(sofaType = 'structure', settings, companyId) {
+  const s = settings || DEFAULT_SETTINGS;
+  const companies = getSofaCompanies(s);
+  if (companies.length > 0) {
+    const comp = companyId ? getSofaCompany(companyId, s) : companies[0];
+    return sofaType === 'upholstery' ? comp.upholsteryRate : comp.structureRate;
+  }
+  return sofaType === 'upholstery'
+    ? s.rates?.upholsteryRate ?? DEFAULTS.upholstery.rate
+    : s.rates?.structureRate ?? DEFAULTS.structure.rate;
 }
 
 export function getMattressCompanies(settings) {
