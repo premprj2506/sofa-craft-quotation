@@ -1,10 +1,10 @@
-const CACHE_NAME = 'sofa-craft-v3';
+const CACHE_NAME = 'sofa-craft-v4';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
-  '/icon-192.png',
-  '/favicon.svg?v=2',
+  '/icon-192.png?v=4',
+  '/favicon.svg?v=4',
 ];
 
 self.addEventListener('install', (event) => {

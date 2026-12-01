@@ -74,7 +74,7 @@ export default function QuotationDetail({
         <button type="button" className="back-btn" onClick={onBack} title="પાછા જાઓ">
           <ArrowLeftIcon size={18} />
         </button>
-        <h2 className="form-title">કોટેશન વિગત (Quotation Details)</h2>
+        <h2 className="form-title">કોટેશન વિગત</h2>
       </div>
 
       <div className="print-container">
@@ -82,7 +82,7 @@ export default function QuotationDetail({
           <div className="quote-view-header">
             <div className="logo-text">{settings?.shopName || 'Sofa Craft'}</div>
             <div className="sub">
-              {settings?.shopTagline || 'Professional Quotation'} · #{quote.id}
+              {settings?.shopTagline || 'Sofa & Curtain Estimation'} · #{quote.id}
             </div>
             {(settings?.shopPhone || settings?.shopAddress) && (
               <div className="sub" style={{ marginTop: '4px' }}>
@@ -93,25 +93,25 @@ export default function QuotationDetail({
 
           <div className="quote-meta-grid">
             <div className="meta-item">
-              <div className="label">ગ્રાહક (Customer)</div>
+              <div className="label">ગ્રાહક</div>
               <div className="value">{quote.customerName || '—'}</div>
             </div>
             <div className="meta-item">
-              <div className="label">ફોન નંબર (Phone)</div>
+              <div className="label">ફોન નંબર</div>
               <div className="value">{quote.customerPhone || '—'}</div>
             </div>
             <div className="meta-item">
-              <div className="label">તારીખ (Date)</div>
+              <div className="label">તારીખ</div>
               <div className="value">{quote.date}</div>
             </div>
             <div className="meta-item">
-              <div className="label">સેવા (Service)</div>
+              <div className="label">સેવા</div>
               <div className="value">
                 {quote.serviceLabel || quote.serviceType}
               </div>
             </div>
             <div className="meta-item">
-              <div className="label">સ્ટેટસ (Status)</div>
+              <div className="label">સ્ટેટસ</div>
               <div className="value">
                 <span className={`status-pill status-${statusMeta.id}`}>
                   {statusMeta.label}
@@ -192,36 +192,36 @@ export default function QuotationDetail({
           </table>
 
           <div className="form-section-title" style={{ marginTop: '20px' }}>
-            કુલ રકમ (Totals)
+            કુલ રકમ
           </div>
           <div className="total-row">
-            <span>પેટા-કુલ (Subtotal)</span>
+            <span>પેટા-કુલ</span>
             <span>₹ {fmt(t.sub)}</span>
           </div>
           <div className="total-row">
-            <span>+ કમિશન (Commission {quote.commission || 0}%)</span>
+            <span>+ કમિશન ({quote.commission || 0}%)</span>
             <span>₹ {fmt(t.commission)}</span>
           </div>
           <div className="total-row">
-            <span>− ડિસ્કાઉન્ટ (Discount)</span>
+            <span>− ડિસ્કાઉન્ટ</span>
             <span>- ₹ {fmt(t.disc || t.discount || 0)}</span>
           </div>
           <div className="total-row">
-            <span>+ જીએસટી (GST {quote.gst || 0}%)</span>
+            <span>+ જીએસટી ({quote.gst || 0}%)</span>
             <span>₹ {fmt(t.gstAmt)}</span>
           </div>
           <div className="total-row grand">
-            <span>કુલ રકમ (Grand Total)</span>
+            <span>કુલ રકમ</span>
             <span>₹ {fmt(t.grand)}</span>
           </div>
           {adv > 0 && (
             <>
               <div className="total-row">
-                <span>એડવાન્સ / બાનું (Advance)</span>
+                <span>એડવાન્સ / બાનું</span>
                 <span>- ₹ {fmt(adv)}</span>
               </div>
               <div className="total-row balance-due">
-                <span>બાકી રકમ (Balance Due)</span>
+                <span>બાકી રકમ</span>
                 <span>₹ {fmt(balance)}</span>
               </div>
             </>
@@ -236,7 +236,7 @@ export default function QuotationDetail({
       {onUpdateQuoteMeta && (
         <div className="form-card quick-status-card no-print">
           <div className="form-section-title">
-            ઓર્ડર સ્ટેટસ અને બાનું અપડેટ (Quick Update)
+            ઓર્ડર સ્ટેટસ અને બાનું અપડેટ
           </div>
           <div className="quick-status-grid">
             <div>

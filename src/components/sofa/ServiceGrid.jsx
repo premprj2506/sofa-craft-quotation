@@ -38,22 +38,24 @@ export default function ServiceGrid({
 
   return (
     <div className="home-container">
-      {/* Compact Welcome Header */}
-      <section className="home-welcome-bar">
-        <div>
+      {/* Rich Craft Studio Hero Header */}
+      <section className="studio-hero">
+        <div className="studio-hero-content">
           <span className="hero-eyebrow">{shopName} · Studio</span>
           <h2 className="page-title">નવું કોટેશન અને ગણતરી</h2>
           <p className="hero-creator">Created by Prem Prajapati (નરેશભાઈ)</p>
         </div>
 
-        <button
-          type="button"
-          className="btn btn-secondary"
-          onClick={() => onNavigate('quotes')}
-        >
-          <QuotesIcon size={16} />
-          <span>સેવ કરેલા કોટેશન ({totalQuotesCount})</span>
-        </button>
+        <div className="studio-hero-actions">
+          <button
+            type="button"
+            className="btn studio-hero-btn"
+            onClick={() => onNavigate('quotes')}
+          >
+            <QuotesIcon size={16} />
+            <span>સેવ કરેલા કોટેશન ({totalQuotesCount})</span>
+          </button>
+        </div>
       </section>
 
       {/* Live Business Summary KPIs */}

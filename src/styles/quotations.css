@@ -13,7 +13,7 @@
   border-radius: var(--radius-lg);
   padding: 16px;
   cursor: pointer;
-  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -24,11 +24,11 @@
 .service-card:hover {
   border-color: var(--accent);
   box-shadow: var(--shadow);
-  transform: translateY(-2px);
+  transform: translateY(-3px);
 }
 
 .service-card:active {
-  transform: translateY(0) scale(0.992);
+  transform: translateY(0) scale(0.988);
 }
 
 .service-card.primary-tool {
@@ -37,8 +37,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 14px 18px;
+  padding: 15px 18px;
   border-color: rgba(5, 150, 105, 0.28);
+  border-left: 4px solid var(--brand-forest);
+  background: linear-gradient(90deg, #f4fbf7 0%, #ffffff 42%);
 }
 
 .primary-tool-left {
@@ -68,29 +70,32 @@
 }
 
 .service-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
   background: var(--accent-bg);
-  color: var(--accent);
+  color: var(--brand-forest);
   border: 1px solid rgba(5, 150, 105, 0.18);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: transform 0.16s ease;
+  transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease;
 }
 
 .service-card:hover .service-icon {
-  transform: scale(1.04);
+  transform: scale(1.05);
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
 }
 
 .service-sub-pill {
   font-size: 10.5px;
   font-weight: 600;
-  color: var(--text2);
-  background: var(--surface2);
-  border: 1px solid var(--border);
+  color: var(--brand-forest);
+  background: var(--accent-bg);
+  border: 1px solid rgba(5, 150, 105, 0.16);
   padding: 2px 9px;
   border-radius: 999px;
 }
@@ -278,16 +283,18 @@
 /* Quotation View Header & Details */
 .quote-view-header {
   text-align: center;
-  padding: 16px 0 20px;
+  padding: 20px 18px;
+  background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 100%);
   border-bottom: 1px solid var(--border);
-  margin-bottom: 20px;
+  margin: -18px -20px 20px;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 }
 
 .quote-view-header .logo-text {
   font-family: 'DM Sans', 'Noto Sans Gujarati', sans-serif;
   font-size: 22px;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--brand-deep);
   margin-bottom: 4px;
 }
 

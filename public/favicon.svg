@@ -1,21 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <defs>
-    <linearGradient id="sofaGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#059669" />
-      <stop offset="100%" stop-color="#10b981" />
+    <linearGradient id="sofaStudioBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#064e3b" />
+      <stop offset="55%" stop-color="#065f46" />
+      <stop offset="100%" stop-color="#059669" />
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="14" fill="url(#sofaGrad)" />
-  <g
+  <rect width="64" height="64" rx="15" fill="url(#sofaStudioBg)" />
+  <rect
+    x="1.5"
+    y="1.5"
+    width="61"
+    height="61"
+    rx="13.5"
     fill="none"
     stroke="#ffffff"
-    stroke-width="3.4"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-  >
-    <path d="M14 31V22a6 6 0 0 1 6-6h24a6 6 0 0 1 6 6v9" />
-    <path d="M10 31a4 4 0 0 1 4-4h2a4 4 0 0 1 4 4v7h24v-7a4 4 0 0 1 4-4h2a4 4 0 0 1 4 4v11a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V31Z" />
-    <path d="M16 46v4" />
-    <path d="M48 46v4" />
-  </g>
+    stroke-opacity="0.14"
+    stroke-width="1.5"
+  />
+  <!-- Backrest cushion -->
+  <rect x="15" y="15" width="34" height="16" rx="6" fill="#a7f3d0" />
+  <!-- Seat deck -->
+  <rect x="14" y="33" width="36" height="11" rx="3.5" fill="#ffffff" />
+  <!-- Armrests -->
+  <rect x="9" y="25" width="9" height="19" rx="4.5" fill="#ffffff" />
+  <rect x="46" y="25" width="9" height="19" rx="4.5" fill="#ffffff" />
+  <!-- Legs -->
+  <rect x="15" y="45" width="5" height="5" rx="2" fill="#d1fae5" />
+  <rect x="44" y="45" width="5" height="5" rx="2" fill="#d1fae5" />
 </svg>

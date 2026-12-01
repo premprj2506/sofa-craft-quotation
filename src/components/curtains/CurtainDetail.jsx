@@ -84,15 +84,15 @@ export default function CurtainDetail({
 
           <div className="quote-meta-grid">
             <div className="meta-item">
-              <div className="label">ગ્રાહક (Customer)</div>
+              <div className="label">ગ્રાહક</div>
               <div className="value">{quote.customer?.name || '—'}</div>
             </div>
             <div className="meta-item">
-              <div className="label">ફોન નંબર (Phone)</div>
+              <div className="label">ફોન નંબર</div>
               <div className="value">{quote.customer?.phone || '—'}</div>
             </div>
             <div className="meta-item">
-              <div className="label">તારીખ (Date)</div>
+              <div className="label">તારીખ</div>
               <div className="value">{quote.customer?.date || '—'}</div>
             </div>
             <div className="meta-item">
@@ -100,7 +100,7 @@ export default function CurtainDetail({
               <div className="value">{quote.typeName}</div>
             </div>
             <div className="meta-item">
-              <div className="label">સ્ટેટસ (Status)</div>
+              <div className="label">સ્ટેટસ</div>
               <div className="value">
                 <span className={`status-pill status-${statusMeta.id}`}>
                   {statusMeta.label}
@@ -167,36 +167,36 @@ export default function CurtainDetail({
           </table>
 
           <div className="form-section-title" style={{ marginTop: '20px' }}>
-            કુલ રકમ (Totals)
+            કુલ રકમ
           </div>
           <div className="total-row">
-            <span>પેટા-કુલ (Subtotal)</span>
+            <span>પેટા-કુલ</span>
             <span>{fmtCurtain(quote.subtotal)}</span>
           </div>
           <div className="total-row">
-            <span>+ કમિશન (Commission)</span>
+            <span>+ કમિશન</span>
             <span>{fmtCurtain(quote.commissionAmt)}</span>
           </div>
           <div className="total-row">
-            <span>+ જીએસટી (GST)</span>
+            <span>+ જીએસટી</span>
             <span>{fmtCurtain(quote.gstAmt)}</span>
           </div>
           <div className="total-row">
-            <span>− ડિસ્કાઉન્ટ (Discount)</span>
+            <span>− ડિસ્કાઉન્ટ</span>
             <span>{fmtCurtain(quote.discount)}</span>
           </div>
           <div className="total-row grand curtain">
-            <span>કુલ રકમ (Grand Total)</span>
+            <span>કુલ રકમ</span>
             <span>{fmtCurtain(quote.grandTotal)}</span>
           </div>
           {adv > 0 && (
             <>
               <div className="total-row">
-                <span>એડવાન્સ / બાનું (Advance)</span>
+                <span>એડવાન્સ / બાનું</span>
                 <span>- {fmtCurtain(adv)}</span>
               </div>
               <div className="total-row balance-due">
-                <span>બાકી રકમ (Balance Due)</span>
+                <span>બાકી રકમ</span>
                 <span>{fmtCurtain(balance)}</span>
               </div>
             </>
@@ -207,7 +207,7 @@ export default function CurtainDetail({
       {onUpdateQuoteMeta && (
         <div className="form-card quick-status-card no-print">
           <div className="form-section-title">
-            ઓર્ડર સ્ટેટસ અને બાનું અપડેટ (Quick Update)
+            ઓર્ડર સ્ટેટસ અને બાનું અપડેટ
           </div>
           <div className="quick-status-grid">
             <div>

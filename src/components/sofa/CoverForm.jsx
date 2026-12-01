@@ -18,21 +18,21 @@ export default function CoverForm({
 
   return (
     <div className="form-card">
-      <div className="form-section-title">Cover Type (કવરનો પ્રકાર)</div>
+      <div className="form-section-title">કવરનો પ્રકાર અને માપ</div>
       <div className="tab-group">
         <button
           type="button"
           className={`tab ${ct === 'simple' ? 'active' : ''}`}
           onClick={() => setCoverType('simple')}
         >
-          સાદા કવર (Simple Cover)
+          સાદા કવર
         </button>
         <button
           type="button"
           className={`tab ${ct === 'sponge' ? 'active' : ''}`}
           onClick={() => setCoverType('sponge')}
         >
-          સ્પંચવાળા કવર (Sponge Cover)
+          સ્પંચવાળા કવર
         </button>
       </div>
 
@@ -48,7 +48,7 @@ export default function CoverForm({
           />
         </div>
         <div className="form-group">
-          <label>કાપડ મીટર (Meter)</label>
+          <label>કાપડ (મીટર)</label>
           <input
             type="number"
             min="0"
@@ -64,7 +64,7 @@ export default function CoverForm({
         <>
           <div className="form-row">
             <div className="form-group">
-              <label>Stanzo (પેડિંગ) દર (₹/મીટર)</label>
+              <label>Stanzo દર (₹/મીટર)</label>
               <input
                 type="number"
                 min="0"
@@ -74,7 +74,7 @@ export default function CoverForm({
               />
             </div>
             <div className="form-group">
-              <label>Stanzo (પેડિંગ) મીટર (Meter)</label>
+              <label>Stanzo (મીટર)</label>
               <input
                 type="number"
                 min="0"
@@ -88,7 +88,7 @@ export default function CoverForm({
 
           <div className="form-row">
             <div className="form-group">
-              <label>Fevicol (ફેવિકોલ) દર (₹/લિટર)</label>
+              <label>Fevicol દર (₹/લિટર)</label>
               <input
                 type="number"
                 min="0"
@@ -98,7 +98,7 @@ export default function CoverForm({
               />
             </div>
             <div className="form-group">
-              <label>Fevicol (ફેવિકોલ) લિટર (Liter)</label>
+              <label>Fevicol (લિટર)</label>
               <input
                 type="number"
                 min="0"
@@ -114,7 +114,7 @@ export default function CoverForm({
 
       <div className="form-row">
         <div className="form-group">
-          <label>Labour (મજૂરી) (₹)</label>
+          <label>મજૂરી (₹)</label>
           <input
             type="number"
             inputMode="decimal"

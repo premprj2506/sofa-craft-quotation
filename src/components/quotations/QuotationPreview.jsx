@@ -83,7 +83,7 @@ export default function QuotationPreview({
           <ArrowLeftIcon size={18} />
         </button>
         <div>
-          <h2 className="form-title">Quotation Preview (કોટેશન પ્રિવ્યૂ)</h2>
+          <h2 className="form-title">કોટેશન પ્રિવ્યૂ</h2>
         </div>
       </div>
 
@@ -92,7 +92,7 @@ export default function QuotationPreview({
           <div className="quote-view-header">
             <div className="logo-text">{settings?.shopName || 'Sofa Craft'}</div>
             <div className="sub">
-              {settings?.shopTagline || 'Professional Quotation'}
+              {settings?.shopTagline || 'Sofa & Curtain Estimation'}
             </div>
             {(settings?.shopPhone || settings?.shopAddress) && (
               <div className="sub" style={{ marginTop: '4px' }}>
@@ -103,26 +103,26 @@ export default function QuotationPreview({
 
           <div className="quote-meta-grid">
             <div className="meta-item">
-              <div className="label">ગ્રાહક (Customer)</div>
+              <div className="label">ગ્રાહક</div>
               <div className="value">{customerName || '—'}</div>
             </div>
             <div className="meta-item">
-              <div className="label">ફોન નંબર (Phone)</div>
+              <div className="label">ફોન નંબર</div>
               <div className="value">{customerPhone || '—'}</div>
             </div>
             <div className="meta-item">
-              <div className="label">તારીખ (Date)</div>
+              <div className="label">તારીખ</div>
               <div className="value">{quotationDate}</div>
             </div>
             <div className="meta-item">
-              <div className="label">સેવા (Service)</div>
+              <div className="label">સેવા</div>
               <div className="value" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 {service && <ServiceIcon id={service.id} size={16} />}
                 <span>{resolvedLabel}</span>
               </div>
             </div>
             <div className="meta-item">
-              <div className="label">સ્ટેટસ (Status)</div>
+              <div className="label">સ્ટેટસ</div>
               <div className="value">
                 <span className={`status-pill status-${statusMeta.id}`}>
                   {statusMeta.label}
@@ -196,36 +196,36 @@ export default function QuotationPreview({
           </table>
 
           <div className="form-section-title" style={{ marginTop: '20px' }}>
-            કુલ ગણતરી (Totals)
+            કુલ ગણતરી
           </div>
           <div className="total-row">
-            <span>પેટા-કુલ (Subtotal)</span>
+            <span>પેટા-કુલ</span>
             <span>₹ {fmt(totals.sub)}</span>
           </div>
           <div className="total-row">
-            <span>+ કમિશન (Commission {commission}%)</span>
+            <span>+ કમિશન ({commission}%)</span>
             <span>₹ {fmt(totals.commission)}</span>
           </div>
           <div className="total-row">
-            <span>− ડિસ્કાઉન્ટ (Discount)</span>
+            <span>− ડિસ્કાઉન્ટ</span>
             <span>- ₹ {fmt(totals.disc)}</span>
           </div>
           <div className="total-row">
-            <span>+ જીએસટી (GST {gst}%)</span>
+            <span>+ જીએસટી ({gst}%)</span>
             <span>₹ {fmt(totals.gstAmt)}</span>
           </div>
           <div className="total-row grand">
-            <span>કુલ રકમ (Grand Total)</span>
+            <span>કુલ રકમ</span>
             <span>₹ {fmt(totals.grand)}</span>
           </div>
           {adv > 0 && (
             <>
               <div className="total-row">
-                <span>એડવાન્સ / બાનું (Advance)</span>
+                <span>એડવાન્સ / બાનું</span>
                 <span>- ₹ {fmt(adv)}</span>
               </div>
               <div className="total-row balance-due">
-                <span>બાકી રકમ (Balance Due)</span>
+                <span>બાકી રકમ</span>
                 <span>₹ {fmt(balance)}</span>
               </div>
             </>

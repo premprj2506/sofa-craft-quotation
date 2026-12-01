@@ -28,9 +28,7 @@ export default function StandardServiceForm({
 
   return (
     <div className="form-card">
-      <div className="form-section-title">
-        મટિરિયલ કંપની અને માપ (Brand & Dimensions)
-      </div>
+      <div className="form-section-title">કંપની અને માપ</div>
 
       {setSofaCompany && (
         <div style={{ marginBottom: '12px' }}>
@@ -43,7 +41,7 @@ export default function StandardServiceForm({
               marginBottom: '6px',
             }}
           >
-            કંપની / ક્વોલિટી પસંદ કરો (Brand):
+            કંપની પસંદ કરો:
           </label>
           <div className="tab-group" style={{ marginBottom: 0 }}>
             {companies.map((comp) => (
@@ -71,7 +69,7 @@ export default function StandardServiceForm({
               marginBottom: '6px',
             }}
           >
-            કામનો પ્રકાર પસંદ કરો (Work Type):
+            કામનો પ્રકાર:
           </label>
           <div className="tab-group" style={{ marginBottom: 0 }}>
             <button
@@ -94,22 +92,22 @@ export default function StandardServiceForm({
 
       <div className="form-row">
         <div className="form-group">
-          <label>સોફાનું કદ (ફૂટ માં / Feet)</label>
+          <label>સોફાનું માપ (ફૂટ)</label>
           <input
             type="number"
             inputMode="decimal"
             min="0"
             step="0.5"
             value={fd.feet !== undefined ? fd.feet : ''}
-            placeholder="e.g. 7"
+            placeholder="દા.ત. 7"
             onChange={(e) => onChangeField('feet', e.target.value)}
           />
         </div>
         <div className="form-group">
           <label>
-            દર પ્રતિ ફૂટ (₹/ft){' '}
+            દર પ્રતિ ફૂટ (₹){' '}
             <span style={{ color: 'var(--text3)', fontSize: '11px' }}>
-              default ₹{defaultRate} ({activeCompany?.name || 'Kurlon'})
+              ડિફોલ્ટ ₹{defaultRate} ({activeCompany?.name || 'Kurlon'})
             </span>
           </label>
           <input
@@ -123,7 +121,7 @@ export default function StandardServiceForm({
       </div>
       <div className="form-row single">
         <div className="form-group">
-          <label>કુલ ટોટલ (Total)</label>
+          <label>કુલ રકમ</label>
           <div className="calc-result">₹ {fmt(total)}</div>
         </div>
       </div>

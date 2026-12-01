@@ -1,5 +1,4 @@
 import {
-  SofaIcon,
   HomeIcon,
   RulerIcon,
   CurtainIcon,
@@ -23,7 +22,14 @@ export default function Header({
           title="હોમ પેજ પર જાઓ"
         >
           <div className="header-logo">
-            <SofaIcon size={22} />
+            <svg width="24" height="24" viewBox="0 0 64 64" aria-hidden="true">
+              <rect x="14" y="14" width="36" height="17" rx="6" fill="#a7f3d0" />
+              <rect x="13" y="33" width="38" height="12" rx="4" fill="#ffffff" />
+              <rect x="8" y="25" width="9" height="20" rx="4.5" fill="#ffffff" />
+              <rect x="47" y="25" width="9" height="20" rx="4.5" fill="#ffffff" />
+              <rect x="14" y="46" width="5.5" height="5.5" rx="2" fill="#d1fae5" />
+              <rect x="44.5" y="46" width="5.5" height="5.5" rx="2" fill="#d1fae5" />
+            </svg>
           </div>
           <div className="header-title-box">
             <h1>{shopName}</h1>

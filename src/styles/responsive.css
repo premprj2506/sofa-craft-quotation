@@ -392,12 +392,20 @@
   .home-container {
     gap: 14px;
   }
-  .home-welcome-bar {
-    padding: 12px 14px;
-    gap: 10px;
+  .studio-hero {
+    padding: 16px 15px;
+    gap: 12px;
+    border-radius: 14px;
   }
-  .home-welcome-bar .btn {
+  .studio-hero .page-title {
+    font-size: 19px;
+  }
+  .studio-hero-btn {
     width: 100%;
+  }
+  .quote-view-header {
+    margin: -14px -14px 16px;
+    padding: 16px 14px;
   }
   .dash-kpi-grid {
     grid-template-columns: 1fr 1fr;

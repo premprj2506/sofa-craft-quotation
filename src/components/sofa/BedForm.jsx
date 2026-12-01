@@ -12,40 +12,40 @@ export default function BedForm({ bedType, setBedType, formData, onChangeField }
 
   return (
     <div className="form-card">
-      <div className="form-section-title">Bed Type & Dimensions (બેડ ના માપ)</div>
+      <div className="form-section-title">બેડ પ્રકાર અને માપ</div>
       <div className="tab-group">
         <button
           type="button"
           className={`tab ${bedType === 'bed' ? 'active' : ''}`}
           onClick={() => setBedType('bed')}
         >
-          Bed (બેડ)
+          બેડ
         </button>
         <button
           type="button"
           className={`tab ${bedType === 'bedback' ? 'active' : ''}`}
           onClick={() => setBedType('bedback')}
         >
-          Bed Back (બેડ બેક)
+          બેડ બેક
         </button>
       </div>
 
       <div className="form-row">
         <div className="form-group">
-          <label>Height (ઊંચાઈ · ઇંચમાં)</label>
+          <label>ઊંચાઈ (ઇંચમાં)</label>
           <input
             type="text"
             value={fd.height || ''}
-            placeholder="e.g. 36"
+            placeholder="દા.ત. 36"
             onChange={(e) => onChangeField('height', e.target.value)}
           />
         </div>
         <div className="form-group">
-          <label>Width (પહોળાઈ · ઇંચમાં)</label>
+          <label>પહોળાઈ (ઇંચમાં)</label>
           <input
             type="text"
             value={fd.width || ''}
-            placeholder="e.g. 60"
+            placeholder="દા.ત. 60"
             onChange={(e) => onChangeField('width', e.target.value)}
           />
         </div>
@@ -61,7 +61,7 @@ export default function BedForm({ bedType, setBedType, formData, onChangeField }
             marginBottom: '8px',
           }}
         >
-          કિંમત ગણતરી વિકલ્પ (Optional Pricing):
+          કિંમત ગણતરી વિકલ્પ:
         </label>
         <div className="tab-group" style={{ marginBottom: 0 }}>
           <button
