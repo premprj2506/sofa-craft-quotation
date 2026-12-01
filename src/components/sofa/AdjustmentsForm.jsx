@@ -26,6 +26,7 @@ export default function AdjustmentsForm({
           <label>કમિશન (%)</label>
           <input
             type="number"
+            inputMode="decimal"
             min="0"
             max="100"
             step="0.5"
@@ -37,6 +38,7 @@ export default function AdjustmentsForm({
           <label>જીએસટી (%)</label>
           <input
             type="number"
+            inputMode="decimal"
             min="0"
             max="100"
             step="0.5"
@@ -48,6 +50,7 @@ export default function AdjustmentsForm({
           <label>ડિસ્કાઉન્ટ (₹)</label>
           <input
             type="number"
+            inputMode="decimal"
             min="0"
             value={discount !== undefined ? discount : 0}
             onChange={(e) => onChangeAdjustment('discount', e.target.value)}
@@ -60,6 +63,7 @@ export default function AdjustmentsForm({
           <label>એડવાન્સ / બાનું (₹)</label>
           <input
             type="number"
+            inputMode="decimal"
             min="0"
             value={advance !== undefined ? advance : 0}
             placeholder="0"

@@ -246,7 +246,7 @@ export default function QuotationPreview({
           <WhatsAppIcon size={17} />
           <span>WhatsApp</span>
         </button>
-        <button type="button" className="btn btn-success" onClick={onPrint}>
+        <button type="button" className="btn btn-secondary" onClick={onPrint}>
           <PrintIcon size={17} />
           <span>Print (પ્રિન્ટ)</span>
         </button>

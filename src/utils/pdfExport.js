@@ -386,7 +386,7 @@ export function exportSofaPDF(quote, showToast, settings) {
     totalLines,
     grandTotalLabel: sofaFinalLabel,
     grandTotalValue: sofaFinalValue,
-    accentHex: '#c17f3a',
+    accentHex: '#059669',
     footerNote: settings?.quoteNote || 'આ કોમ્પ્યુટર દ્વારા જનરેટ કરેલ કોટેશન છે.',
     fileName: `quotation_${custSanitized}_${quote.id || Date.now()}.pdf`,
     showToast,

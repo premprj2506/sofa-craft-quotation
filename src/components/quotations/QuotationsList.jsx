@@ -1,5 +1,9 @@
 import { useRef, useState } from 'react';
-import { fmt, fmtCurtain, num } from '../../utils/formatters';
+import { fmt, fmtCurtain } from '../../utils/formatters';
+import {
+  normalizeQuotationSummaries,
+  computeReceivablesSummary,
+} from '../../utils/calculations';
 import { ORDER_STATUSES, getStatusMeta } from '../../constants/orderStatus';
 import { exportCurtainPDF } from '../../utils/pdfExport';
 import { exportBackupData, parseBackupFile } from '../../utils/storage';
@@ -29,47 +33,11 @@ export default function QuotationsList({
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'confirmed' | 'done'
   const fileInputRef = useRef(null);
 
-  const normalizedSofa = (quotations || []).map((q) => {
-    const amount = q.totals?.grand || 0;
-    const advance = Math.max(0, num(q.advance));
-    return {
-      ...q,
-      _kind: 'sofa',
-      _name: q.customerName || 'નામ વગર',
-      _phone: q.customerPhone || '',
-      _date: q.date || '',
-      _service: q.serviceLabel || q.serviceType || 'Sofa',
-      _amount: amount,
-      _advance: advance,
-      _balance: Math.max(0, num(amount) - advance),
-      _status: q.status || 'pending',
-    };
-  });
-
-  const normalizedCurtains = (curtainQuotations || []).map((q) => {
-    const amount = q.grandTotal || 0;
-    const advance = Math.max(0, num(q.advance));
-    return {
-      ...q,
-      _kind: 'curtain',
-      _name: q.customer?.name || 'નામ વગર',
-      _phone: q.customer?.phone || '',
-      _date: q.customer?.date || '',
-      _service: q.typeName || 'પડદા',
-      _amount: amount,
-      _advance: advance,
-      _balance: Math.max(0, num(amount) - advance),
-      _status: q.status || 'pending',
-    };
-  });
-
-  const combined = (
-    filterType === 'all'
-      ? [...normalizedSofa, ...normalizedCurtains]
-      : filterType === 'sofa'
-      ? [...normalizedSofa]
-      : [...normalizedCurtains]
-  ).sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+  const combined = normalizeQuotationSummaries(
+    quotations,
+    curtainQuotations,
+    filterType
+  );
 
   const filtered = combined.filter((q) => {
     if (statusFilter !== 'all' && q._status !== statusFilter) return false;
@@ -82,15 +50,7 @@ export default function QuotationsList({
     );
   });
 
-  const receivables = filtered.reduce(
-    (acc, q) => {
-      acc.total += num(q._amount);
-      acc.advance += num(q._advance);
-      acc.balance += num(q._balance);
-      return acc;
-    },
-    { total: 0, advance: 0, balance: 0 }
-  );
+  const receivables = computeReceivablesSummary(filtered);
 
   const handleDeleteCurtain = (e, id) => {
     e.stopPropagation();
@@ -136,7 +96,7 @@ export default function QuotationsList({
         <div>
           <h2 className="page-title">બધા કોટેશન (All Quotations)</h2>
           <p className="page-sub" style={{ marginBottom: 0 }}>
-            કુલ {normalizedSofa.length} સોફા અને {normalizedCurtains.length} પડદા કોટેશન સેવ છે
+            કુલ {(quotations || []).length} સોફા અને {(curtainQuotations || []).length} પડદા કોટેશન સેવ છે
           </p>
         </div>
         <div className="list-top-actions no-print">
@@ -186,21 +146,21 @@ export default function QuotationsList({
             className={`tab ${filterType === 'all' ? 'active' : ''}`}
             onClick={() => setFilterType('all')}
           >
-            બધા ({normalizedSofa.length + normalizedCurtains.length})
+            બધા ({(quotations || []).length + (curtainQuotations || []).length})
           </button>
           <button
             type="button"
             className={`tab ${filterType === 'sofa' ? 'active' : ''}`}
             onClick={() => setFilterType('sofa')}
           >
-            સોફા ({normalizedSofa.length})
+            સોફા ({(quotations || []).length})
           </button>
           <button
             type="button"
             className={`tab maroon ${filterType === 'curtains' ? 'active' : ''}`}
             onClick={() => setFilterType('curtains')}
           >
-            પડદા ({normalizedCurtains.length})
+            પડદા ({(curtainQuotations || []).length})
           </button>
         </div>
 

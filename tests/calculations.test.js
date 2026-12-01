@@ -4,6 +4,8 @@ import {
   calcSubtotal,
   calcTotals,
   calcBreakdown,
+  normalizeQuotationSummaries,
+  computeReceivablesSummary,
 } from '../src/utils/calculations.js';
 
 describe('calculations', () => {
@@ -104,5 +106,16 @@ describe('calculations', () => {
     });
     expect(rows.some((r) => r.amount === 3600)).toBe(true);
     expect(rows.some((r) => r.amount === 1500)).toBe(true);
+  });
+
+  it('normalizes quotation summaries and computes receivables totals', () => {
+    const items = normalizeQuotationSummaries(
+      [{ id: '200', customerName: 'Amit', totals: { grand: 15000 }, advance: 5000 }],
+      [{ id: '150', customer: { name: 'Rina' }, grandTotal: 8000, advance: 8000 }]
+    );
+    expect(items).toHaveLength(2);
+    expect(items[0]._name).toBe('Amit');
+    const summary = computeReceivablesSummary(items);
+    expect(summary).toEqual({ total: 23000, advance: 13000, balance: 10000 });
   });
 });

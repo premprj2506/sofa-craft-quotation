@@ -117,6 +117,7 @@ export default function CoverForm({
           <label>Labour (મજૂરી) (₹)</label>
           <input
             type="number"
+            inputMode="decimal"
             min="0"
             value={fd.labour !== undefined ? fd.labour : 1000}
             placeholder="1000"
@@ -134,7 +135,7 @@ export default function CoverForm({
           padding: '10px 14px',
           background: 'var(--accent-bg)',
           borderRadius: 'var(--radius)',
-          border: '1px solid rgba(193,127,58,.15)',
+          border: '1px solid rgba(5, 150, 105, 0.2)',
           fontSize: '13px',
           color: 'var(--accent)',
           marginTop: '6px',

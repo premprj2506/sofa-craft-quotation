@@ -97,6 +97,7 @@ export default function StandardServiceForm({
           <label>સોફાનું કદ (ફૂટ માં / Feet)</label>
           <input
             type="number"
+            inputMode="decimal"
             min="0"
             step="0.5"
             value={fd.feet !== undefined ? fd.feet : ''}
@@ -113,6 +114,7 @@ export default function StandardServiceForm({
           </label>
           <input
             type="number"
+            inputMode="decimal"
             min="0"
             value={fd.rate !== undefined ? fd.rate : defaultRate}
             onChange={(e) => onChangeField('rate', e.target.value)}

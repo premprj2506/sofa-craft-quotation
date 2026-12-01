@@ -269,7 +269,7 @@ export default function CurtainDetail({
           <WhatsAppIcon size={17} />
           <span>WhatsApp</span>
         </button>
-        <button type="button" className="btn btn-success" onClick={() => window.print()}>
+        <button type="button" className="btn btn-secondary" onClick={() => window.print()}>
           <PrintIcon size={17} />
           <span>Print</span>
         </button>

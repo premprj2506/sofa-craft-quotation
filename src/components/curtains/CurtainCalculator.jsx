@@ -792,7 +792,7 @@ export default function CurtainCalculator({
                 {onAddToMainQuote && !isEditing && (
                   <button
                     type="button"
-                    className="btn btn-primary btn-full"
+                    className="btn btn-outline btn-full"
                     onClick={handleTransferToCombinedQuote}
                   >
                     <CartPlusIcon size={17} />
@@ -817,7 +817,7 @@ export default function CurtainCalculator({
                 </button>
                 <button
                   type="button"
-                  className="btn btn-success btn-full"
+                  className="btn btn-secondary btn-full"
                   onClick={handlePrint}
                 >
                   <PrintIcon size={17} />

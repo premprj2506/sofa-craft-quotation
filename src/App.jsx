@@ -302,6 +302,11 @@ export default function App() {
               }
               onNavigate={handleNavigate}
               totalQuotesCount={quotes.totalQuotesCount}
+              shopName={quotes.settings.shopName || 'Sofa Craft'}
+              quotations={quotes.quotations}
+              curtainQuotations={quotes.curtainQuotations}
+              onViewQuote={quotes.handleViewQuote}
+              onViewCurtainQuote={quotes.handleViewCurtainQuote}
             />
           </>
         )}

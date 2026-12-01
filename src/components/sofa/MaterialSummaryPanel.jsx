@@ -227,7 +227,7 @@ export default function MaterialSummaryPanel({
             ) : (
               <button
                 type="button"
-                className="btn btn-success btn-full"
+                className="btn btn-primary btn-full"
                 onClick={() =>
                   onTransferToQuote('cover', coverKapad.totalMeters, coverSubType)
                 }
@@ -246,7 +246,7 @@ export default function MaterialSummaryPanel({
                 onClick={onKarigarWhatsApp}
               >
                 <WhatsAppIcon size={15} />
-                <span>કારીગર શીટ</span>
+                <span>મટિરિયલ મોકલો</span>
               </button>
               <button
                 type="button"
@@ -254,7 +254,7 @@ export default function MaterialSummaryPanel({
                 onClick={onKarigarPDF}
               >
                 <PrintIcon size={15} />
-                <span>શીટ PDF</span>
+                <span>PDF ડાઉનલોડ</span>
               </button>
               <button
                 type="button"

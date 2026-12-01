@@ -36,6 +36,7 @@ export default function ReupholsteryForm({ formData, onChangeField }) {
               <span className="mobile-field-tag">દર (₹/{item.unit})</span>
               <input
                 type="number"
+                inputMode="decimal"
                 min="0"
                 value={fd[`${item.key}_rate`] !== undefined ? fd[`${item.key}_rate`] : ''}
                 placeholder="0"
@@ -47,6 +48,7 @@ export default function ReupholsteryForm({ formData, onChangeField }) {
               <span className="mobile-field-tag">માપ ({item.unit})</span>
               <input
                 type="number"
+                inputMode="decimal"
                 min="0"
                 step="0.1"
                 value={fd[`${item.key}_qty`] !== undefined ? fd[`${item.key}_qty`] : ''}
@@ -79,6 +81,7 @@ export default function ReupholsteryForm({ formData, onChangeField }) {
             <label style={{ fontSize: '11px' }}>મજૂરી રકમ (₹)</label>
             <input
               type="number"
+              inputMode="decimal"
               min="0"
               step="1"
               value={fd.labour !== undefined ? fd.labour : 0}
@@ -102,7 +105,7 @@ export default function ReupholsteryForm({ formData, onChangeField }) {
           padding: '12px 14px',
           background: 'var(--accent-bg)',
           borderRadius: 'var(--radius)',
-          border: '1px solid rgba(193,127,58,.15)',
+          border: '1px solid rgba(5, 150, 105, 0.2)',
           fontSize: '13px',
           color: 'var(--accent)',
         }}

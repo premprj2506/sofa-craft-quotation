@@ -228,3 +228,71 @@ export function calcBreakdown({
 
   return items;
 }
+
+/**
+ * Normalizes sofa and curtain quotation records into a unified summary shape
+ * sorted newest-first by numeric id.
+ */
+export function normalizeQuotationSummaries(
+  quotations = [],
+  curtainQuotations = [],
+  filterType = 'all'
+) {
+  const normalizedSofa = (quotations || []).map((q) => {
+    const amount = q.totals?.grand || 0;
+    const advance = Math.max(0, num(q.advance));
+    return {
+      ...q,
+      _kind: 'sofa',
+      _name: q.customerName || 'નામ વગર',
+      _phone: q.customerPhone || '',
+      _date: q.date || '',
+      _service: q.serviceLabel || q.serviceType || 'Sofa',
+      _amount: amount,
+      _advance: advance,
+      _balance: Math.max(0, num(amount) - advance),
+      _status: q.status || 'pending',
+    };
+  });
+
+  const normalizedCurtains = (curtainQuotations || []).map((q) => {
+    const amount = q.grandTotal || 0;
+    const advance = Math.max(0, num(q.advance));
+    return {
+      ...q,
+      _kind: 'curtain',
+      _name: q.customer?.name || 'નામ વગર',
+      _phone: q.customer?.phone || '',
+      _date: q.customer?.date || '',
+      _service: q.typeName || 'પડદા',
+      _amount: amount,
+      _advance: advance,
+      _balance: Math.max(0, num(amount) - advance),
+      _status: q.status || 'pending',
+    };
+  });
+
+  const list =
+    filterType === 'all'
+      ? [...normalizedSofa, ...normalizedCurtains]
+      : filterType === 'sofa'
+      ? normalizedSofa
+      : normalizedCurtains;
+
+  return list.sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+}
+
+/**
+ * Computes total bill amount, advance received, and remaining balance due.
+ */
+export function computeReceivablesSummary(items = []) {
+  return (items || []).reduce(
+    (acc, q) => {
+      acc.total += num(q._amount);
+      acc.advance += num(q._advance);
+      acc.balance += num(q._balance);
+      return acc;
+    },
+    { total: 0, advance: 0, balance: 0 }
+  );
+}

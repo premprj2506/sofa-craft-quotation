@@ -392,7 +392,61 @@
     padding: 10px 14px;
   }
   .hero-banner {
-    padding: 18px 16px;
+    padding: 16px 14px;
+  }
+  .dash-hero .hero-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .dash-hero .hero-actions .btn-primary {
+    grid-column: 1 / -1;
+  }
+  .dash-kpi-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .dash-kpi-card {
+    padding: 10px 12px;
+  }
+  .dash-kpi-card.due,
+  .dash-kpi-card.settled {
+    grid-column: 1 / -1;
+  }
+  .dash-kpi-val {
+    font-size: 15.5px;
+  }
+  .services-grid.compact-tiles {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .services-grid.compact-tiles .service-card.tile {
+    padding: 12px;
+    gap: 7px;
+  }
+  .services-grid.compact-tiles .service-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+  .services-grid.compact-tiles .service-sub-pill {
+    display: none;
+  }
+  .services-grid.compact-tiles h3 {
+    font-size: 14px;
+    line-height: 1.3;
+  }
+  .services-grid.compact-tiles p {
+    font-size: 11.5px;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .services-grid.compact-tiles .service-footer {
+    padding-top: 7px;
   }
   .toast {
     bottom: 138px;
