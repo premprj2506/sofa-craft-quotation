@@ -164,6 +164,12 @@ export function useQuoteBuilder({
       return;
     }
 
+    if (id === 'bedMaterial') {
+      goToPage('bedMaterial');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     if (!keepCart) {
       setCartItems([]);
       setEditingQuoteId(null);

@@ -543,3 +543,228 @@ export function exportKarigarPDF(params, showToast) {
     showToast,
   });
 }
+
+export function exportBedMaterialPDF(payload, settings, showToast) {
+  const mode = payload?.mode || 'bed';
+  const shopName = settings?.shopName || 'Sofa Craft';
+
+  if (mode === 'bedback') {
+    const bb = payload.bedback || {};
+    const matWord = bb.materialType === 'leather' ? 'લેધર' : 'કાપડ';
+    const metaRows = [
+      { label: 'કામ', value: `બેડ-બેક (${bb.typeLabel || ''}) · ${bb.bedbackCount || 1} નંગ` },
+      { label: 'બેડ-બેક માપ', value: `${bb.widthInches || 0}" × ${bb.heightInches || 0}"` },
+      { label: 'મટિરિયલ', value: bb.materialLabel || matWord },
+    ];
+    const rows = [
+      {
+        header: true,
+        label: `૧) ${matWord} કટિંગ (54" પનો) — ${(bb.kapadMeters || 0).toFixed(2)} મીટર`,
+        details: bb.isCustomKapad ? 'કસ્ટમ ઇનપુટ' : `${bb.totalKapadInches || 0}" ÷ 39`,
+        amount: `${(bb.kapadMeters || 0).toFixed(2)} m`,
+      },
+    ];
+    if (!bb.isCustomKapad) {
+      const groups = bb.packed?.groupedRows || bb.packed?.cuttingRows || [];
+      groups.forEach((grp) => {
+        const grpHead = grp.repeatCount > 1
+          ? `${grp.repeatCount} પટ્ટી × ${grp.alongInches}"`
+          : `પટ્ટી ${grp.groupNo || grp.rowNo}`;
+        const grpMeters = grp.totalMeters ?? grp.meters ?? 0;
+        (grp.pieces || []).forEach((p, idx) => {
+          const pieceName = p.totalCount > 1 ? `${p.totalCount} × ભાગ` : p.label;
+          rows.push({
+            label: idx === 0 ? `${grpHead}: ${pieceName}` : `   ↳ ${pieceName}`,
+            details: `${p.across}" × ${p.along}"${p.rotated ? ' (આડો)' : ''}`,
+            amount: idx === 0 ? `${grpMeters.toFixed(2)} m` : '',
+          });
+        });
+      });
+    }
+    rows.push({
+      header: true,
+      label: `૨) ૨" ફોમ (${bb.foam2?.totalFoamSqft || 0} ચો.ફૂટ)`,
+      details: `${bb.foam2?.totalFoamSqIn || 0} sq.in (0.5 શીટ રાઉન્ડ)`,
+      amount: '',
+    });
+    (bb.foam2?.sheets || []).forEach((s) => {
+      rows.push({
+        label: `૨" ફોમ શીટ (${s.label})`,
+        details: `${s.rawSheets} શીટ`,
+        amount: `${s.sheetsNeeded} શીટ`,
+      });
+    });
+    rows.push(
+      { header: true, label: '૩) અન્ય જરૂરી સામગ્રી', details: '', amount: '' },
+      { label: 'ફેવિકોલ (Fevicol)', details: '1 લિટર / બેડ-બેક', amount: `${bb.fevicolLiters || 0} લિટર` },
+      { label: 'સ્ટેપલર પિન', details: '1 બોક્સ / બેડ-બેક', amount: `${bb.staplerBoxes || 0} બોક્સ` }
+    );
+
+    renderInvoiceToPDF({
+      title: shopName,
+      subtitle: `બેડ-બેક મટિરિયલ શીટ · ${bb.typeLabel || ''}`,
+      shopPhone: settings?.shopPhone,
+      shopAddress: settings?.shopAddress,
+      metaRows,
+      tableHeaders: ['વિગત / ભાગ', 'માપ / કટિંગ', 'જથ્થો'],
+      rows,
+      totalLines: [],
+      grandTotalLabel: `કુલ જરૂરી ${matWord} (54" પનો)`,
+      grandTotalValue: `${(bb.kapadMeters || 0).toFixed(2)} મીટર`,
+      accentHex: '#059669',
+      footerNote: 'બેડ-બેક મટિરિયલ શીટ · 1 મીટર = 39 ઇંચ (54" પનો) · ફોમ 0.5 શીટ રાઉન્ડિંગ',
+      fileName: `bedback_material_${Date.now()}.pdf`,
+      showToast,
+    });
+    return;
+  }
+
+  if (mode === 'combine') {
+    const c = payload.combine || {};
+    const b = c.bed || {};
+    const bb = c.bedback || {};
+    const matWord = c.materialType === 'leather' ? 'લેધર' : 'કાપડ';
+    const metaRows = [
+      { label: 'કામ', value: 'બેડ + બેડ-બેક (કમ્બાઇન)' },
+      { label: 'બેડ માપ', value: `${b.lengthFt || 0}×${b.widthFt || 0} ફૂટ (${b.pattaHeightInches || 0}")` },
+      { label: 'બેડ-બેક માપ', value: `${bb.typeLabel || ''} · ${bb.widthInches || 0}"×${bb.heightInches || 0}"` },
+      { label: 'મટિરિયલ', value: c.materialLabel || matWord },
+    ];
+    const rows = [
+      {
+        header: true,
+        label: `૧) સાથે 54" પનો કટિંગ — ${(c.combinedKapadMeters || 0).toFixed(2)} મીટર`,
+        details: c.savedMeters > 0 ? `અલગ ${c.separateKapadMeters?.toFixed(2)}m · બચત ${c.savedMeters.toFixed(2)}m` : '',
+        amount: `${(c.combinedKapadMeters || 0).toFixed(2)} m`,
+      },
+    ];
+    (c.combinedPacked?.groupedRows || c.combinedPacked?.cuttingRows || []).forEach((grp) => {
+      const grpHead = grp.repeatCount > 1
+        ? `${grp.repeatCount} પટ્ટી × ${grp.alongInches}"`
+        : `પટ્ટી ${grp.groupNo || grp.rowNo}`;
+      const grpMeters = grp.totalMeters ?? grp.meters ?? 0;
+      (grp.pieces || []).forEach((p, idx) => {
+        const pieceName = p.totalCount > 1
+          ? `${p.totalCount} × ${p.source === 'bed' ? 'બેડ' : 'ભાગ'}`
+          : `${p.source === 'bed' ? 'બેડ' : 'ટેકો'}: ${p.label}`;
+        rows.push({
+          label: idx === 0 ? `${grpHead}: ${pieceName}` : `   ↳ ${pieceName}`,
+          details: `${p.across}" × ${p.along}"${p.rotated ? ' (આડો)' : ''}`,
+          amount: idx === 0 ? `${grpMeters.toFixed(2)} m` : '',
+        });
+      });
+    });
+    rows.push(
+      { header: true, label: '૨) સ્પંચ અને ફોમ શીટ', details: '', amount: '' },
+      { label: 'બેડ ૧" સ્પંચ (3×6)', details: `${b.totalFoamSqIn || 0} sq.in (0.5 રાઉન્ડ)`, amount: `${c.foam1Sheets || 0} શીટ` }
+    );
+    (c.foam2?.sheets || []).forEach((s) => {
+      rows.push({
+        label: `બેડ-બેક ૨" ફોમ (${s.label})`,
+        details: `${s.rawSheets} શીટ`,
+        amount: `${s.sheetsNeeded} શીટ`,
+      });
+    });
+    rows.push(
+      { header: true, label: '૩) અન્ય સામગ્રી', details: '', amount: '' },
+      { label: 'ફેવિકોલ (Fevicol)', details: `બેડ + બેડ-બેક`, amount: `${c.fevicolLiters || 0} લિટર` },
+      { label: 'સ્ટેપલર પિન', details: `બેડ (2) + બેડ-બેક (1)`, amount: `${c.staplerBoxes || 0} બોક્સ` }
+    );
+
+    renderInvoiceToPDF({
+      title: shopName,
+      subtitle: 'બેડ + બેડ-બેક (કમ્બાઇન) મટિરિયલ શીટ',
+      shopPhone: settings?.shopPhone,
+      shopAddress: settings?.shopAddress,
+      metaRows,
+      tableHeaders: ['વિગત / ભાગ', 'માપ / કટિંગ', 'જથ્થો'],
+      rows,
+      totalLines: [],
+      grandTotalLabel: `કુલ જરૂરી ${matWord} (54" પનો)`,
+      grandTotalValue: `${(c.combinedKapadMeters || 0).toFixed(2)} મીટર`,
+      accentHex: '#059669',
+      footerNote: 'બેડ + બેડ-બેક કમ્બાઇન શીટ · 1 મી. = 39" · 0.5 શીટ રાઉન્ડિંગ',
+      fileName: `bed_combine_material_${Date.now()}.pdf`,
+      showToast,
+    });
+    return;
+  }
+
+  const r = payload?.bed || payload || {};
+  const metaRows = [
+    { label: 'કામ', value: `બેડ મટિરિયલ (${r.bedCount || 1} નંગ)` },
+    { label: 'બેડનું માપ', value: `${r.lengthFt || 0} × ${r.widthFt || 0} ફૂટ` },
+    { label: 'મઢવાનો પટ્ટો', value: `${r.pattaHeightInches || 0}" (3 બાજુ)` },
+    { label: 'ડિઝાઇન', value: r.designLabel || 'સિમ્પલ બેડ' },
+  ];
+
+  const rows = [
+    {
+      header: true,
+      label: `૧) કાપડ કટિંગ (${r.panoInches || 54}" પનો) — ${(r.kapadMeters || 0).toFixed(2)} મીટર`,
+      details: `${r.stripWidthInches || 0}" પટ્ટી · ${r.linesPerPano || 0} લાઇન/પનો`,
+      amount: `${(r.kapadMeters || 0).toFixed(2)} m`,
+    },
+  ];
+
+  (r.kapadBatches || []).forEach((batch) => {
+    batch.pieces.forEach((p, idx) => {
+      rows.push({
+        label: idx === 0 ? `બેચ ${batch.batchNo}: ${p.label}` : `   ↳ ${p.label}`,
+        details: `${r.stripWidthInches}" × (${p.baseInches}+${p.allowanceInches}) = ${p.totalInches}"`,
+        amount: idx === 0 ? `${batch.meters.toFixed(2)} m` : '',
+      });
+    });
+  });
+
+  rows.push({
+    header: true,
+    label: `૨) ૧" સ્પંચ (3×6 ફૂટ શીટ) — ${r.foam1Sheets || 0} શીટ`,
+    details: `${r.totalFoamSqIn || 0} sq.in ÷ 2592 = ${r.rawFoamSheets || 0}`,
+    amount: `${r.foam1Sheets || 0} શીટ`,
+  });
+
+  (r.foamPieces || []).forEach((p) => {
+    rows.push({
+      label: p.label,
+      details: `${p.heightInches}" × (${p.baseInches}+${p.allowanceInches}) = ${p.heightInches}" × ${p.lengthInches}"`,
+      amount: `${p.sqIn} sq.in`,
+    });
+  });
+
+  rows.push(
+    {
+      header: true,
+      label: '૩) અન્ય જરૂરી સામગ્રી',
+      details: '',
+      amount: '',
+    },
+    {
+      label: 'ફેવિકોલ (Fevicol)',
+      details: '1 લિટર પ્રતિ બેડ',
+      amount: `${r.fevicolLiters || 0} લિટર`,
+    },
+    {
+      label: 'સ્ટેપલર પિન (Stapler Pin)',
+      details: '2 બોક્સ પ્રતિ બેડ',
+      amount: `${r.staplerBoxes || 0} બોક્સ`,
+    }
+  );
+
+  renderInvoiceToPDF({
+    title: shopName,
+    subtitle: 'બેડ મટિરિયલ અને કટિંગ શીટ',
+    shopPhone: settings?.shopPhone,
+    shopAddress: settings?.shopAddress,
+    metaRows,
+    tableHeaders: ['વિગત / ભાગ', 'માપ / કટિંગ', 'જથ્થો'],
+    rows,
+    totalLines: [],
+    grandTotalLabel: 'કુલ જરૂરી કાપડ (54" પનો)',
+    grandTotalValue: `${(r.kapadMeters || 0).toFixed(2)} મીટર`,
+    accentHex: '#059669',
+    footerNote: 'બેડ મટિરિયલ શીટ · 1 મીટર = 39 ઇંચ (54" પનો) · સ્પંચ 0.5 શીટ રાઉન્ડિંગ',
+    fileName: `bed_material_${Date.now()}.pdf`,
+    showToast,
+  });
+}

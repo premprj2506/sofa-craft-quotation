@@ -178,6 +178,157 @@ export function buildKarigarWhatsAppMessage(params) {
   return lines.join('\n');
 }
 
+export function buildBedMaterialWhatsAppMessage(payload, settings) {
+  const shopName = settings?.shopName || 'Sofa Craft';
+  const mode = payload?.mode || 'bed';
+
+  if (mode === 'bedback') {
+    const bb = payload.bedback || {};
+    const matWord = bb.materialType === 'leather' ? 'લેધર' : 'કાપડ';
+    const lines = [
+      `*${shopName} — બેડ-બેક મટિરિયલ શીટ*`,
+      `🛏️ પ્રકાર: ${bb.typeLabel || ''} · ${bb.widthInches || 0}" × ${bb.heightInches || 0}" (${bb.bedbackCount || 1} નંગ)`,
+      `🧵 મટિરિયલ: ${bb.materialLabel || matWord}`,
+      '',
+      `*૧) ${matWord} કટિંગ (54" પનો): ${bb.kapadMeters?.toFixed(2) || '0.00'} મી.*`,
+    ];
+
+    if (!bb.isCustomKapad) {
+      const groups = bb.packed?.groupedRows || bb.packed?.cuttingRows || [];
+      groups.forEach((grp) => {
+        if (grp.repeatCount > 1) {
+          lines.push(
+            `• ${grp.repeatCount} પટ્ટી × ${grp.alongInches}": *${grp.totalMeters.toFixed(2)} મી.* (${grp.totalAlongInches}" ÷ 39)`
+          );
+          (grp.pieces || []).forEach((p) => {
+            lines.push(
+              `  - ${p.totalCount > 1 ? `${p.totalCount} × ભાગ` : p.label}: ${p.across}" × ${p.along}"${p.rotated ? ' (આડો)' : ''}`
+            );
+          });
+        } else {
+          lines.push(
+            `• પટ્ટી ${grp.groupNo || grp.rowNo}: *${(grp.totalMeters ?? grp.meters).toFixed(2)} મી.* (${grp.alongInches}" ÷ 39)`
+          );
+          (grp.pieces || []).forEach((p) => {
+            lines.push(
+              `  - ${p.totalCount > 1 ? `${p.totalCount} × ભાગ` : p.label}: ${p.across}" × ${p.along}"${p.rotated ? ' (આડો)' : ''}`
+            );
+          });
+        }
+      });
+    } else {
+      lines.push(`• કસ્ટમ માપ: *${bb.kapadMeters?.toFixed(2) || '0.00'} મી.*`);
+    }
+
+    lines.push('', `*૨) ૨" ફોમ (${bb.foam2?.totalFoamSqft || 0} ચો.ફૂટ):*`);
+    (bb.foam2?.sheets || []).forEach((s) => {
+      lines.push(`• ${s.label} શીટ: *${s.sheetsNeeded} નંગ*`);
+    });
+
+    lines.push(
+      '',
+      '*૩) અન્ય સામગ્રી:*',
+      `• ફેવિકોલ: *${bb.fevicolLiters || 0} લિટર*`,
+      `• સ્ટેપલર પિન: *${bb.staplerBoxes || 0} બોક્સ*`
+    );
+    return lines.join('\n');
+  }
+
+  if (mode === 'combine') {
+    const c = payload.combine || {};
+    const b = c.bed || {};
+    const bb = c.bedback || {};
+    const matWord = c.materialType === 'leather' ? 'લેધર' : 'કાપડ';
+    const lines = [
+      `*${shopName} — બેડ + બેડ-બેક (કમ્બાઇન) મટિરિયલ શીટ*`,
+      `🛏️ બેડ: ${b.lengthFt || 0}×${b.widthFt || 0} ફૂટ (${b.pattaHeightInches || 0}") · ${b.designLabel || ''}`,
+      `🪟 બેડ-બેક: ${bb.typeLabel || ''} · ${bb.widthInches || 0}"×${bb.heightInches || 0}" · ${c.materialLabel || matWord}`,
+      '',
+      `*૧) કુલ ${matWord} (54" પનો): ${c.combinedKapadMeters?.toFixed(2) || '0.00'} મી.*`,
+    ];
+
+    if (c.savedMeters > 0) {
+      lines.push(`✨ અલગ ${c.separateKapadMeters?.toFixed(2)}m કરતા *${c.savedMeters.toFixed(2)} મી. બચત*`);
+    }
+
+    (c.combinedPacked?.groupedRows || c.combinedPacked?.cuttingRows || []).forEach((grp) => {
+      if (grp.repeatCount > 1) {
+        lines.push(
+          `• ${grp.repeatCount} પટ્ટી × ${grp.alongInches}": *${grp.totalMeters.toFixed(2)} મી.* (${grp.totalAlongInches}" ÷ 39)`
+        );
+      } else {
+        lines.push(
+          `• પટ્ટી ${grp.groupNo || grp.rowNo}: *${(grp.totalMeters ?? grp.meters).toFixed(2)} મી.* (${grp.alongInches}" ÷ 39)`
+        );
+      }
+      (grp.pieces || []).forEach((p) => {
+        const prefix = p.totalCount > 1
+          ? `${p.totalCount} × ${p.source === 'bed' ? 'બેડ' : 'ભાગ'}`
+          : `${p.source === 'bed' ? 'બેડ' : 'ટેકો'} (${p.label})`;
+        lines.push(`  - ${prefix}: ${p.across}" × ${p.along}"${p.rotated ? ' (આડો)' : ''}`);
+      });
+    });
+
+    lines.push(
+      '',
+      `*૨) સ્પંચ અને ફોમ:*`,
+      `• બેડ ૧" સ્પંચ (3×6): *${c.foam1Sheets || 0} શીટ*`
+    );
+    (c.foam2?.sheets || []).forEach((s) => {
+      lines.push(`• બેડ-બેક ૨" ફોમ (${s.label}): *${s.sheetsNeeded} શીટ*`);
+    });
+
+    lines.push(
+      '',
+      '*૩) અન્ય સામગ્રી:*',
+      `• ફેવિકોલ: *${c.fevicolLiters || 0} લિટર*`,
+      `• સ્ટેપલર પિન: *${c.staplerBoxes || 0} બોક્સ*`
+    );
+    return lines.join('\n');
+  }
+
+  // Default: 'bed'
+  const r = payload?.bed || payload || {};
+  const bedWord = r.bedCount > 1 ? ` (${r.bedCount} બેડ)` : '';
+  const lines = [
+    `*${shopName} — બેડ મટિરિયલ શીટ*`,
+    `🛏️ માપ: ${r.lengthFt || 0} × ${r.widthFt || 0} ફૂટ${bedWord}`,
+    `📏 મઢવાનો પટ્ટો: ${r.pattaHeightInches || 0}" (3 બાજુ) · ${r.designLabel || ''}`,
+    '',
+    `*૧) કાપડ કટિંગ (${r.panoInches || 54}" પનો · ${r.kapadMeters?.toFixed(2) || '0.00'} મી.):*`,
+  ];
+
+  (r.kapadBatches || []).forEach((batch) => {
+    lines.push(
+      `• બેચ ${batch.batchNo}: *${batch.meters.toFixed(2)} મી.* (${batch.maxInches}" ÷ 39)`
+    );
+    batch.pieces.forEach((p) => {
+      lines.push(
+        `  - ${p.label}: ${r.stripWidthInches}" × (${p.baseInches}+${p.allowanceInches}) = ${p.totalInches}"`
+      );
+    });
+  });
+
+  lines.push(
+    '',
+    `*૨) ૧" સ્પંચ (3×6 શીટ): ${r.foam1Sheets || 0} શીટ*`
+  );
+  (r.foamPieces || []).forEach((p) => {
+    lines.push(
+      `  - ${p.label}: ${p.heightInches}" × (${p.baseInches}+${p.allowanceInches}) = ${p.heightInches}" × ${p.lengthInches}"`
+    );
+  });
+
+  lines.push(
+    '',
+    '*૩) અન્ય સામગ્રી:*',
+    `• ફેવિકોલ: *${r.fevicolLiters || 0} લિટર* (1 લિ./બેડ)`,
+    `• સ્ટેપલર પિન: *${r.staplerBoxes || 0} બોક્સ* (2 બોક્સ/બેડ)`
+  );
+
+  return lines.join('\n');
+}
+
 export function shareOnWhatsApp({ phone, message, showToast }) {
   const cleanPhone = cleanWhatsAppPhone(phone);
   const encoded = encodeURIComponent(message);

@@ -35,6 +35,9 @@ const QuotationDetail = lazy(() => import('./components/quotations/QuotationDeta
 const CurtainCalculator = lazy(() => import('./components/curtains/CurtainCalculator'));
 const CurtainDetail = lazy(() => import('./components/curtains/CurtainDetail'));
 const MaterialCalculator = lazy(() => import('./components/sofa/MaterialCalculator'));
+const BedMaterialCalculator = lazy(() =>
+  import('./components/sofa/BedMaterialCalculator')
+);
 
 function PageLoader() {
   return (
@@ -251,7 +254,8 @@ export default function App() {
   const hasStickyMobileBar =
     (page === 'form' && builder.showStickySidebar) ||
     page === 'curtains' ||
-    page === 'material';
+    page === 'material' ||
+    page === 'bedMaterial';
 
   return (
     <div className="app">
@@ -340,6 +344,14 @@ export default function App() {
               onTransferToQuote={requestMaterialTransfer}
               settings={quotes.settings}
               onUpdateMaterialDefaults={quotes.handleUpdateMaterialDefaults}
+              showToast={showToast}
+            />
+          )}
+
+          {page === 'bedMaterial' && (
+            <BedMaterialCalculator
+              onBackToHome={() => handleNavigate('home')}
+              settings={quotes.settings}
               showToast={showToast}
             />
           )}

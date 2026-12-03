@@ -8,7 +8,10 @@ import {
 
 export default function MobileNav({ activeTab, onNavigate, totalQuotesCount = 0 }) {
   const isHome =
-    activeTab === 'home' || activeTab === 'form' || activeTab === 'summary';
+    activeTab === 'home' ||
+    activeTab === 'form' ||
+    activeTab === 'summary' ||
+    activeTab === 'bedMaterial';
   const isQuotes =
     activeTab === 'quotes' || activeTab === 'view' || activeTab === 'viewCurtain';
 

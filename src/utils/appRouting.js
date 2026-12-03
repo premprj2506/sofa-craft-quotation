@@ -13,6 +13,7 @@ export const VALID_PAGES = new Set([
   'viewCurtain',
   'curtains',
   'material',
+  'bedMaterial',
   'settings',
 ]);
 

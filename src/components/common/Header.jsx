@@ -41,7 +41,10 @@ export default function Header({
           <button
             type="button"
             className={`nav-btn ${
-              activeTab === 'home' || activeTab === 'form' || activeTab === 'summary'
+              activeTab === 'home' ||
+              activeTab === 'form' ||
+              activeTab === 'summary' ||
+              activeTab === 'bedMaterial'
                 ? 'active'
                 : ''
             }`}

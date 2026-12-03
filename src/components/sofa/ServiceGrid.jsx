@@ -21,8 +21,8 @@ export default function ServiceGrid({
   onViewQuote,
   onViewCurtainQuote,
 }) {
-  const materialTool = SERVICES.find((s) => s.isMaterial);
-  const quoteServices = SERVICES.filter((s) => !s.isMaterial);
+  const materialTools = SERVICES.filter((s) => s.isMaterial || s.isBedMaterial);
+  const quoteServices = SERVICES.filter((s) => !s.isMaterial && !s.isBedMaterial);
 
   const allSummaries = normalizeQuotationSummaries(quotations, curtainQuotations);
   const receivables = computeReceivablesSummary(allSummaries);
@@ -97,35 +97,35 @@ export default function ServiceGrid({
         </div>
 
         <div className="services-grid streamlined">
-          {materialTool && (
+          {materialTools.map((tool) => (
             <div
-              key={materialTool.id}
+              key={tool.id}
               className="service-card primary-tool"
-              onClick={() => onSelectService(materialTool.id)}
+              onClick={() => onSelectService(tool.id)}
               role="button"
               tabIndex={0}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') onSelectService(materialTool.id);
+                if (e.key === 'Enter' || e.key === ' ') onSelectService(tool.id);
               }}
             >
               <div className="primary-tool-left">
                 <div className="service-icon">
-                  <ServiceIcon id={materialTool.id} size={20} />
+                  <ServiceIcon id={tool.id} size={20} />
                 </div>
                 <div className="primary-tool-text">
-                  <h3>{materialTool.label}</h3>
-                  <p>{materialTool.desc}</p>
+                  <h3>{tool.label}</h3>
+                  <p>{tool.desc}</p>
                 </div>
               </div>
               <div className="primary-tool-right">
-                <span className="service-sub-pill">{materialTool.sub}</span>
+                <span className="service-sub-pill">{tool.sub}</span>
                 <span className="service-cta">ખોલો</span>
                 <span className="service-arrow">
                   <ArrowRightIcon size={16} />
                 </span>
               </div>
             </div>
-          )}
+          ))}
 
           {quoteServices.map((s) => (
             <div

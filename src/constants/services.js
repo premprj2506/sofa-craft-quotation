@@ -51,6 +51,14 @@ export const SERVICES = [
     desc: 'સોફાના માપ પરથી કાપડ (મીટર), ફોમ અને કારીગર શીટની ઝડપી ગણતરી.',
     isMaterial: true,
   },
+  {
+    id: 'bedMaterial',
+    label: 'બેડ અને હેડબોર્ડ મટિરિયલ કેલ્ક્યુલેટર',
+    sub: 'બેડ · બેડ-બેક · કમ્બાઇન',
+    icon: '🛏️',
+    desc: 'બેડ, બેડ-બેક અને કમ્બાઇન માટે કાપડ/લેધર (મીટર), ૧"/૨" સ્પંચ શીટ, ફેવિકોલ અને સ્ટેપલર પિન.',
+    isBedMaterial: true,
+  },
 ];
 
 export const MATTRESS_RATES = {

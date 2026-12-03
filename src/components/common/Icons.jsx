@@ -269,6 +269,7 @@ export function ServiceIcon({ id, size = 22 }) {
     case 'reupholstery':
       return <RestoreIcon size={size} />;
     case 'bed':
+    case 'bedMaterial':
       return <BedIcon size={size} />;
     case 'cover':
       return <CoverIcon size={size} />;
