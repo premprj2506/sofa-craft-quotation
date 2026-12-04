@@ -415,4 +415,23 @@ describe('calculateCombinedBedMaterial', () => {
     expect(combSaves.combinedKapadMeters).toBe(4.1); // 84 + 76 = 160" -> 4.10 m!
     expect(combSaves.savedMeters).toBe(1.85);
   });
+
+  it('computes bed material directly from exact inches without 12-division rounding drift', () => {
+    // 75" x 60" (6' 3" x 5' 0"), 13" patta, simple (+12")
+    const res = calculateBedMaterial({
+      lengthInches: 75,
+      widthInches: 60,
+      pattaHeightInches: 13,
+      designType: 'simple',
+      bedCount: 1,
+    });
+
+    expect(res.lengthInches).toBe(75);
+    expect(res.widthInches).toBe(60);
+    expect(res.lengthFt).toBe(6.25);
+    expect(res.kapadPieces[0].baseInches).toBe(75);
+    expect(res.kapadPieces[0].totalInches).toBe(87); // 75 + 12 exact
+    expect(res.totalKapadInches).toBe(87);
+    expect(res.kapadMeters).toBe(2.23); // 87 / 39 = 2.23
+  });
 });

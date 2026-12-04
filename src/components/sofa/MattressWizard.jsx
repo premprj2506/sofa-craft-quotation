@@ -11,6 +11,8 @@ import {
   CheckIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
+  ArrowHorizontalIcon,
+  ArrowVerticalIcon,
 } from '../common/Icons';
 
 export default function MattressWizard({
@@ -74,7 +76,7 @@ export default function MattressWizard({
       <>
         {renderStepIndicator()}
         <div className="form-card">
-          <div className="form-section-title">Step 1 — કંપની અને જાડાઈ પસંદ કરો</div>
+          <div className="form-section-title">પગલું ૧ — કંપની અને જાડાઈ પસંદ કરો</div>
 
           <div style={{ marginBottom: '16px' }}>
             <label
@@ -86,7 +88,7 @@ export default function MattressWizard({
                 marginBottom: '8px',
               }}
             >
-              ગાદલાની કંપની પસંદ કરો (Company):
+              ગાદલાની કંપની પસંદ કરો:
             </label>
             <div className="tab-group" style={{ marginBottom: 0 }}>
               {companies.map((comp) => (
@@ -109,14 +111,17 @@ export default function MattressWizard({
               role="button"
               tabIndex={0}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') handleSelectThickness('4inch');
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleSelectThickness('4inch');
+                }
               }}
             >
               <div className="opt-icon-box">
                 <MattressIcon size={28} />
               </div>
-              <div className="opt-title">4 Inch</div>
-              <div className="opt-sub">Standard comfort</div>
+              <div className="opt-title">4 ઇંચ</div>
+              <div className="opt-sub">સામાન્ય કમ્ફર્ટ</div>
             </div>
             <div
               className={`step-option ${mattressThickness === '6inch' ? 'selected' : ''}`}
@@ -124,14 +129,17 @@ export default function MattressWizard({
               role="button"
               tabIndex={0}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') handleSelectThickness('6inch');
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleSelectThickness('6inch');
+                }
               }}
             >
               <div className="opt-icon-box">
                 <BedIcon size={28} />
               </div>
-              <div className="opt-title">6 Inch</div>
-              <div className="opt-sub">Premium thick</div>
+              <div className="opt-title">6 ઇંચ</div>
+              <div className="opt-sub">પ્રીમિયમ જાડાઈ</div>
             </div>
           </div>
 
@@ -166,14 +174,14 @@ export default function MattressWizard({
 
   // Step 2: Warranty
   if (mattressStep === 2) {
-    const thkLabel = mattressThickness === '4inch' ? '4 Inch' : '6 Inch';
+    const thkLabel = mattressThickness === '4inch' ? '4 ઇંચ' : '6 ઇંચ';
 
     return (
       <>
         {renderStepIndicator()}
         <div className="form-card">
           <div className="form-section-title">
-            Step 2 — વોરંટી પસંદ કરો ({selectedCompany.name} · {thkLabel})
+            પગલું ૨ — વોરંટી પસંદ કરો ({selectedCompany.name} · {thkLabel})
           </div>
           <div className="step-pills">
             {selectedCompany.warranties.map((w) => {
@@ -185,7 +193,7 @@ export default function MattressWizard({
                   className={`step-pill ${mattressWarranty === w.id ? 'selected' : ''}`}
                   onClick={() => handleSelectWarranty(w.id)}
                 >
-                  {w.label} · ₹{wRate}/ft
+                  {w.label} · ₹{wRate}/ફૂટ
                 </button>
               );
             })}
@@ -217,13 +225,13 @@ export default function MattressWizard({
   }
 
   // Step 3: Dimensions & Calculation
-  const thkLabel = mattressThickness === '4inch' ? '4 Inch' : '6 Inch';
+  const thkLabel = mattressThickness === '4inch' ? '4 ઇંચ' : '6 ઇંચ';
   const warObj = getMattressWarrantyObj(
     selectedCompany.id,
     mattressWarranty,
     settings
   );
-  const warLabel = warObj?.label || '10-Year';
+  const warLabel = warObj?.label || '10 વર્ષ';
   const defaultRate = getMattressRateFromSettings(
     mattressThickness,
     mattressWarranty,
@@ -243,32 +251,46 @@ export default function MattressWizard({
     <>
       {renderStepIndicator()}
       <div className="form-card">
-        <div className="form-section-title">Step 3 — Dimensions & Calculation (ગણતરી)</div>
+        <div className="form-section-title">પગલું ૩ — માપ અને ગણતરી</div>
         <div className="info-box purple">
           <strong>{selectedCompany.name}</strong> · <strong>{thkLabel}</strong> ·{' '}
-          <strong>{warLabel}</strong> · Default Rate: ₹{defaultRate}/ft
+          <strong>{warLabel}</strong> · સામાન્ય દર: ₹{defaultRate}/ફૂટ
         </div>
 
         <div className="form-row">
           <div className="form-group">
-            <label>પહોળાઈ (ઇંચ / Width in inches)</label>
+            <label className="dim-label-arrow" htmlFor="mattress-width">
+              <span className="dim-arrow-badge">
+                <ArrowHorizontalIcon size={13} />
+              </span>
+              <span>પહોળાઈ (ઇંચ)</span>
+            </label>
             <input
+              id="mattress-width"
               type="number"
+              inputMode="decimal"
               min="0"
               step="0.5"
               value={fd.width !== undefined ? fd.width : ''}
-              placeholder="e.g. 60"
+              placeholder="દા.ત. 60"
               onChange={(e) => onChangeField('width', e.target.value)}
             />
           </div>
           <div className="form-group">
-            <label>લંબાઈ (ઇંચ / Height/Length in inches)</label>
+            <label className="dim-label-arrow" htmlFor="mattress-height">
+              <span className="dim-arrow-badge">
+                <ArrowVerticalIcon size={13} />
+              </span>
+              <span>લંબાઈ (ઇંચ)</span>
+            </label>
             <input
+              id="mattress-height"
               type="number"
+              inputMode="decimal"
               min="0"
               step="0.5"
               value={fd.height !== undefined ? fd.height : ''}
-              placeholder="e.g. 72"
+              placeholder="દા.ત. 72"
               onChange={(e) => onChangeField('height', e.target.value)}
             />
           </div>
@@ -276,9 +298,11 @@ export default function MattressWizard({
 
         <div className="form-row single">
           <div className="form-group">
-            <label>દર પ્રતિ ફૂટ (₹/ft)</label>
+            <label htmlFor="mattress-rate">દર પ્રતિ ફૂટ (₹)</label>
             <input
+              id="mattress-rate"
               type="number"
+              inputMode="decimal"
               min="0"
               value={fd.rate !== undefined ? fd.rate : defaultRate}
               onChange={(e) => onChangeField('rate', e.target.value)}
@@ -288,9 +312,9 @@ export default function MattressWizard({
 
         {w && h ? (
           <div className="info-box amber">
-            <strong>Calculation:</strong> ({w} × {h}) ÷ 144 = <strong>{fmtRaw(rawFeet)} ft</strong>
-            {' '}→ Rounded: <strong>{rounded} ft</strong>
-            {' '}→ Cost: {rounded} × ₹{rate} = <strong>₹{fmt(cost)}</strong>
+            <strong>ગણતરી:</strong> ({w} × {h}) ÷ 144 = <strong>{fmtRaw(rawFeet)} ફૂટ</strong>
+            {' '}→ ગણેલ માપ: <strong>{rounded} ફૂટ</strong>
+            {' '}→ કુલ ખર્ચ: {rounded} × ₹{rate} = <strong>₹{fmt(cost)}</strong>
           </div>
         ) : (
           <div className="info-box teal">

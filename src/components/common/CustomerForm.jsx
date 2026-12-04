@@ -6,34 +6,41 @@ export default function CustomerForm({
   quotationDate,
   savedCustomers = [],
   onChange,
+  title = 'ગ્રાહકની વિગતો',
+  namePlaceholder = 'દા.ત. રમેશભાઈ પટેલ',
+  phonePlaceholder = 'દા.ત. 9876543210',
 }) {
   return (
     <div className="form-card">
-      <div className="form-section-title">ગ્રાહકની વિગતો</div>
+      <div className="form-section-title">{title}</div>
       <div className="form-row three customer-grid" style={{ marginBottom: 0 }}>
         <div className="form-group customer-name-col">
-          <label>ગ્રાહકનું નામ</label>
+          <label htmlFor="customer-name-input">ગ્રાહકનું નામ</label>
           <CustomerNameField
+            inputId="customer-name-input"
             value={customerName}
             phoneValue={customerPhone}
             savedCustomers={savedCustomers}
-            placeholder="દા.ત. રમેશભાઈ પટેલ"
+            placeholder={namePlaceholder}
             onChangeName={(val) => onChange('customerName', val)}
             onChangePhone={(val) => onChange('customerPhone', val)}
           />
         </div>
         <div className="form-group">
-          <label>ફોન નંબર</label>
+          <label htmlFor="customer-phone-input">ફોન નંબર</label>
           <input
-            type="text"
+            id="customer-phone-input"
+            type="tel"
+            inputMode="tel"
             value={customerPhone || ''}
-            placeholder="દા.ત. 9876543210"
+            placeholder={phonePlaceholder}
             onChange={(e) => onChange('customerPhone', e.target.value)}
           />
         </div>
         <div className="form-group">
-          <label>તારીખ</label>
+          <label htmlFor="customer-date-input">તારીખ</label>
           <input
+            id="customer-date-input"
             type="date"
             value={quotationDate || ''}
             onChange={(e) => onChange('quotationDate', e.target.value)}

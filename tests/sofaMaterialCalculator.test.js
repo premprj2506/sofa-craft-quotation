@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   generatePresetSections,
+  detectMatchingPresetShape,
+  PRESET_DEFAULT_HANDLES,
+  syncSectionLabelForType,
   calculateKapad,
   calculateCoverKapad,
   calculateFoam4Inch,
@@ -198,5 +201,48 @@ describe('Fevicol, Madarpat, Recron & Stapler calculations', () => {
     const rL = calculateRecron(l16.sections);
     expect(rL.bethakFeet).toBe(11.5);
     expect(rL.meters).toBe(2);
+  });
+
+  it('detects matching presets across straight->l_shape transitions and syncs auto-labels cleanly', () => {
+    expect(
+      detectMatchingPresetShape([
+        { type: 'straight', seatFt: 8.5 },
+        { type: 'l_corner', mainFt: 8.5, cornerFt: 2.5 },
+      ])
+    ).toBe('l_shape');
+    expect(PRESET_DEFAULT_HANDLES.l_shape).toBe(2);
+
+    expect(
+      detectMatchingPresetShape([
+        { type: 'straight', seatFt: 8.5 },
+        { type: 'lounger', seatFt: 5.5 },
+      ])
+    ).toBe('');
+
+    expect(syncSectionLabelForType('સોફો ૨ (સીધો)', 'l_corner')).toBe(
+      'સોફો ૨ (L-આકાર)'
+    );
+    expect(syncSectionLabelForType('સોફો ૨ (L-આકાર)', 'lounger')).toBe(
+      'સોફો ૨ (લોન્જર)'
+    );
+    expect(syncSectionLabelForType('કસ્ટમ સોફો', 'l_corner')).toBe(
+      'કસ્ટમ સોફો'
+    );
+  });
+
+  it('supports exact inch inputs and preset generation in inches without rounding drift', () => {
+    const presetIn = generatePresetSections(192, 'straight', 'in');
+    expect(presetIn.handleCount).toBe(4);
+    expect(presetIn.sections[0].seatIn).toBe(72);
+    expect(presetIn.sections[0].seatFt).toBe(6);
+
+    // 76" (6' 4"): must use exact 76" + 5" = 81", NOT 6.33 * 12 = 75.96"
+    const mat = calculateAllMaterials(
+      [{ id: 's1', type: 'straight', label: 'સોફો', seatFt: 6.33, seatIn: 76 }],
+      2
+    );
+    expect(mat.kapad.bethakItems[0].baseInches).toBe(76);
+    expect(mat.kapad.bethakItems[0].totalInches).toBe(81);
+    expect(mat.foam4.items[0].sqft).toBe(12.67); // (76 * 24) / 144
   });
 });

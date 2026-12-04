@@ -1,4 +1,5 @@
 import { generateId } from './id.js';
+import { getLocalDateStr } from './formatters.js';
 
 const SOFA_STORAGE_KEY = 'sofa_quotations_v3';
 const CURTAIN_STORAGE_KEY = 'curtainQuotations';
@@ -31,7 +32,9 @@ export function loadSofaQuotations() {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed)
-      ? parsed.filter((item) => item && typeof item === 'object')
+      ? parsed
+          .filter((item) => item && typeof item === 'object' && !Array.isArray(item))
+          .map((item) => sanitizeParsedJson(item))
       : [];
   } catch (e) {
     console.error('Failed to load sofa quotations:', e);
@@ -58,7 +61,9 @@ export function loadCurtainQuotations() {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed)
-      ? parsed.filter((item) => item && typeof item === 'object')
+      ? parsed
+          .filter((item) => item && typeof item === 'object' && !Array.isArray(item))
+          .map((item) => sanitizeParsedJson(item))
       : [];
   } catch (e) {
     console.error('Failed to load curtain quotations:', e);
@@ -127,7 +132,7 @@ export function exportBackupData({ sofaQuotations, curtainQuotations, settings }
   });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  const dateStr = new Date().toISOString().split('T')[0];
+  const dateStr = getLocalDateStr();
   a.href = url;
   a.download = `sofa-craft-backup-${dateStr}.json`;
   document.body.appendChild(a);
@@ -136,14 +141,48 @@ export function exportBackupData({ sofaQuotations, curtainQuotations, settings }
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function isPlainObj(val) {
+  return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
+}
+
 function normalizeImportedQuotes(list) {
   if (!Array.isArray(list)) return [];
   return list
-    .filter((q) => q && typeof q === 'object' && !Array.isArray(q))
-    .map((q) => ({
-      ...q,
-      id: q.id !== undefined && q.id !== null && String(q.id).trim() !== '' ? q.id : generateId(),
-    }));
+    .filter((q) => isPlainObj(q))
+    .map((q) => {
+      const normalized = {
+        ...q,
+        id:
+          q.id !== undefined &&
+          q.id !== null &&
+          String(q.id).trim() !== '' &&
+          !FORBIDDEN_KEYS.has(String(q.id))
+            ? q.id
+            : generateId(),
+      };
+      if (normalized.breakdown !== undefined && !Array.isArray(normalized.breakdown)) {
+        normalized.breakdown = [];
+      }
+      if (normalized.cartItems !== undefined && !Array.isArray(normalized.cartItems)) {
+        normalized.cartItems = undefined;
+      }
+      if (normalized.windows !== undefined && !Array.isArray(normalized.windows)) {
+        normalized.windows = undefined;
+      }
+      if (normalized.items !== undefined && !Array.isArray(normalized.items)) {
+        normalized.items = [];
+      }
+      if (normalized.totals !== undefined && !isPlainObj(normalized.totals)) {
+        normalized.totals = {};
+      }
+      if (normalized.customer !== undefined && !isPlainObj(normalized.customer)) {
+        normalized.customer = {};
+      }
+      if (normalized.adjustments !== undefined && !isPlainObj(normalized.adjustments)) {
+        normalized.adjustments = {};
+      }
+      return normalized;
+    });
 }
 
 export function parseBackupFile(jsonText) {

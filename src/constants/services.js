@@ -16,9 +16,9 @@ export const SERVICES = [
   {
     id: 'bed',
     label: 'બેડ / હેડબોર્ડ',
-    sub: 'કસ્ટમ માપ',
+    sub: 'મટિરિયલ + મજૂરી',
     icon: '🛏️',
-    desc: 'બેડ અને બેડ-બેકના માપ પ્રમાણે બિલ અને કિંમત.',
+    desc: 'કાપડ/લેધર, સ્પંચ, ફેવિકોલ, પિન અને મજૂરીની વિગતવાર ગણતરી.',
   },
   {
     id: 'cover',
@@ -54,9 +54,9 @@ export const SERVICES = [
   {
     id: 'bedMaterial',
     label: 'બેડ અને હેડબોર્ડ મટિરિયલ કેલ્ક્યુલેટર',
-    sub: 'બેડ · બેડ-બેક · કમ્બાઇન',
+    sub: 'બેડ · ટેકો · બંને સાથે',
     icon: '🛏️',
-    desc: 'બેડ, બેડ-બેક અને કમ્બાઇન માટે કાપડ/લેધર (મીટર), ૧"/૨" સ્પંચ શીટ, ફેવિકોલ અને સ્ટેપલર પિન.',
+    desc: 'બેડ અને હેડબોર્ડ (ટેકા) માટે કાપડ/લેધર (મીટર), ૧"/૨" સ્પંચ શીટ, ફેવિકોલ અને સ્ટેપલર પિન.',
     isBedMaterial: true,
   },
 ];
@@ -86,31 +86,51 @@ export const DEFAULT_MATTRESS_COMPANIES = [
     id: 'sleepwell',
     name: 'Sleepwell',
     warranties: [
-      { id: '10year', label: '10 વર્ષ (10-Year)', rate4: 260, rate6: 330 },
-      { id: '15year', label: '15 વર્ષ (15-Year)', rate4: 320, rate6: 390 },
+      { id: '10year', label: '10 વર્ષ', rate4: 260, rate6: 330 },
+      { id: '15year', label: '15 વર્ષ', rate4: 320, rate6: 390 },
     ],
   },
   {
     id: 'kurlon',
     name: 'Kurlon',
     warranties: [
-      { id: '10year', label: '10 વર્ષ (10-Year)', rate4: 240, rate6: 310 },
-      { id: '15year', label: '15 વર્ષ (15-Year)', rate4: 290, rate6: 360 },
+      { id: '10year', label: '10 વર્ષ', rate4: 240, rate6: 310 },
+      { id: '15year', label: '15 વર્ષ', rate4: 290, rate6: 360 },
     ],
   },
 ];
 
 export const REUPHOLSTERY_ITEMS = [
-  { key: 'sponge4', label: '4 inch સ્પંચ', unit: 'feet(ફૂટ)' },
-  { key: 'sponge2', label: '2 inch ની સીટ', unit: 'qty(નંગ)' },
-  { key: 'sponge1', label: '1 inch ની સીટ', unit: 'qty(નંગ)' },
-  { key: 'stanzo', label: '15mm Stanzo(પેડિંગ)', unit: 'meter(મીટર)' },
-  { key: 'fevicol', label: 'Fevicol(ફેવિકોલ)', unit: 'liter(લિટર)' },
-  { key: 'madarpate', label: 'Madarpate(માદરપાટ)', unit: 'meter(મીટર)' },
-  { key: 'kapad', label: 'Kapad(કાપડ)', unit: 'meter(મીટર)' },
-  { key: 'recron', label: 'Recron(રેકરોન)', unit: 'meter(મીટર)' },
-  { key: 'stapler', label: 'Stapler Pin Box(સ્ટેપલર પિન)', unit: 'qty(નંગ)' },
+  { key: 'sponge4', label: '4" સ્પંચ', unit: 'ફૂટ' },
+  { key: 'sponge2', label: '2" ની સીટ (3×6)', unit: 'નંગ' },
+  { key: 'sponge1', label: '1" ની સીટ (3×6)', unit: 'નંગ' },
+  { key: 'stanzo', label: '15mm સ્ટેન્ઝો (પેડિંગ)', unit: 'મીટર' },
+  { key: 'fevicol', label: 'ફેવિકોલ', unit: 'લિટર' },
+  { key: 'madarpate', label: 'માદરપાટ', unit: 'મીટર' },
+  { key: 'kapad', label: 'કાપડ', unit: 'મીટર' },
+  { key: 'recron', label: 'રેકરોન', unit: 'મીટર' },
+  { key: 'stapler', label: 'સ્ટેપલર પિન બોક્સ', unit: 'નંગ' },
 ];
+
+export const BED_MATERIAL_ITEMS = [
+  { key: 'kapad', label: 'કાપડ / લેધર', unit: 'મીટર' },
+  { key: 'foam2', label: '2" ફોમ શીટ', unit: 'શીટ' },
+  { key: 'foam1', label: '1" ની સીટ (3×6)', unit: 'શીટ' },
+  { key: 'fevicol', label: 'ફેવિકોલ', unit: 'લિટર' },
+  { key: 'stapler', label: 'સ્ટેપલર પિન બોક્સ', unit: 'નંગ' },
+];
+
+export const BED_FOAM2_SHEET_SIZES = [
+  { id: '3x6', label: '3 × 6 શીટ', rateKey: 'foam2_3x6_rate' },
+  { id: '6x5', label: '6 × 5 શીટ', rateKey: 'foam2_6x5_rate' },
+  { id: '6x6', label: '6 × 6 શીટ', rateKey: 'foam2_6x6_rate' },
+];
+
+export const BED_WORK_TYPE_LABELS = {
+  bed: 'બેડ',
+  bedback: 'બેડ-બેક',
+  combine: 'બેડ + બેડ-બેક (કમ્બાઇન)',
+};
 
 export const DEFAULTS = {
   structure: { rate: 1950, feet: '' },
@@ -145,5 +165,22 @@ export const DEFAULTS = {
     fevicol_rate: 350,
     fevicol_qty: '',
     labour: 1000,
+  },
+  bed: {
+    workType: 'bed',
+    sizeSummary: '',
+    materialType: 'kapad',
+    foam2SheetSize: '3x6',
+    kapad_rate: 450,
+    kapad_qty: '',
+    foam2_rate: 1200,
+    foam2_qty: '',
+    foam1_rate: 600,
+    foam1_qty: '',
+    fevicol_rate: 350,
+    fevicol_qty: '',
+    stapler_rate: 40,
+    stapler_qty: '',
+    labour: 0,
   },
 };

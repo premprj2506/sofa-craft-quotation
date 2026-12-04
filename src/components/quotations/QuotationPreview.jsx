@@ -1,6 +1,7 @@
 import { fmt, num } from '../../utils/formatters';
 import { getStatusMeta } from '../../constants/orderStatus';
 import { formatMattressWarrantyLabel } from '../../utils/settings';
+import TotalsSummaryRows from '../common/TotalsSummaryRows';
 import {
   buildSofaWhatsAppMessage,
   shareOnWhatsApp,
@@ -41,7 +42,6 @@ export default function QuotationPreview({
   const isMatt = service?.id === 'mattress';
   const resolvedLabel = serviceLabel || service?.label || '';
   const adv = Math.max(0, num(advance));
-  const balance = Math.max(0, num(totals?.grand) - adv);
   const statusMeta = getStatusMeta(status);
   const resolvedWarLabel =
     mattressWarrantyLabel ||
@@ -92,7 +92,7 @@ export default function QuotationPreview({
           <div className="quote-view-header">
             <div className="logo-text">{settings?.shopName || 'Sofa Craft'}</div>
             <div className="sub">
-              {settings?.shopTagline || 'Sofa & Curtain Estimation'}
+              {settings?.shopTagline || 'સોફા અને પડદા કોટેશન સિસ્ટમ'}
             </div>
             {(settings?.shopPhone || settings?.shopAddress) && (
               <div className="sub" style={{ marginTop: '4px' }}>
@@ -140,24 +140,24 @@ export default function QuotationPreview({
                 <div className="meta-item">
                   <div className="label">ગાદલાની જાડાઈ</div>
                   <div className="value">
-                    {mattressThickness === '4inch' ? '4 Inch' : '6 Inch'}
+                    {mattressThickness === '4inch' ? '4 ઇંચ' : '6 ઇંચ'}
                   </div>
                 </div>
                 <div className="meta-item">
-                  <div className="label">વોરંટી (Warranty)</div>
+                  <div className="label">વોરંટી</div>
                   <div className="value">{resolvedWarLabel}</div>
                 </div>
               </>
             )}
           </div>
 
-          <div className="form-section-title">વિગતવાર ખર્ચ (Breakdown)</div>
+          <div className="form-section-title">વિગતવાર ખર્ચ</div>
           <table className="breakdown-table">
             <thead>
               <tr>
-                <th>વિગત (Item)</th>
-                <th>માપ / વિગત (Details)</th>
-                <th>રકમ (Amount)</th>
+                <th>વિગત</th>
+                <th>માપ / વિગત</th>
+                <th>રકમ</th>
               </tr>
             </thead>
             <tbody>
@@ -188,7 +188,7 @@ export default function QuotationPreview({
                     colSpan="3"
                     style={{ textAlign: 'center', color: 'var(--text3)', padding: '16px' }}
                   >
-                    No items entered
+                    કોઈ વિગત દાખલ નથી
                   </td>
                 </tr>
               )}
@@ -196,40 +196,18 @@ export default function QuotationPreview({
           </table>
 
           <div className="form-section-title" style={{ marginTop: '20px' }}>
-            કુલ ગણતરી
+            કુલ હિસાબ
           </div>
-          <div className="total-row">
-            <span>પેટા-કુલ</span>
-            <span>₹ {fmt(totals.sub)}</span>
-          </div>
-          <div className="total-row">
-            <span>+ કમિશન ({commission}%)</span>
-            <span>₹ {fmt(totals.commission)}</span>
-          </div>
-          <div className="total-row">
-            <span>− ડિસ્કાઉન્ટ</span>
-            <span>- ₹ {fmt(totals.disc)}</span>
-          </div>
-          <div className="total-row">
-            <span>+ જીએસટી ({gst}%)</span>
-            <span>₹ {fmt(totals.gstAmt)}</span>
-          </div>
-          <div className="total-row grand">
-            <span>કુલ રકમ</span>
-            <span>₹ {fmt(totals.grand)}</span>
-          </div>
-          {adv > 0 && (
-            <>
-              <div className="total-row">
-                <span>એડવાન્સ / બાનું</span>
-                <span>- ₹ {fmt(adv)}</span>
-              </div>
-              <div className="total-row balance-due">
-                <span>બાકી રકમ</span>
-                <span>₹ {fmt(balance)}</span>
-              </div>
-            </>
-          )}
+          <TotalsSummaryRows
+            sub={totals.sub}
+            commissionPct={commission}
+            commissionAmt={totals.commission}
+            discountAmt={totals.disc}
+            gstPct={gst}
+            gstAmt={totals.gstAmt}
+            grand={totals.grand}
+            advance={adv}
+          />
 
           {settings?.quoteNote && (
             <div className="quote-footer-note">{settings.quoteNote}</div>
@@ -240,19 +218,19 @@ export default function QuotationPreview({
       <div className="actions no-print">
         <button type="button" className="btn btn-primary" onClick={onSave}>
           <CheckIcon size={17} />
-          <span>{isEditing ? 'Update Quotation (અપડેટ કરો)' : 'Save Quotation (સેવ કરો)'}</span>
+          <span>{isEditing ? 'કોટેશન અપડેટ કરો' : 'કોટેશન સેવ કરો'}</span>
         </button>
         <button type="button" className="btn btn-whatsapp" onClick={handleWhatsApp}>
           <WhatsAppIcon size={17} />
-          <span>WhatsApp</span>
+          <span>WhatsApp મોકલો</span>
         </button>
         <button type="button" className="btn btn-secondary" onClick={onPrint}>
           <PrintIcon size={17} />
-          <span>Print (પ્રિન્ટ)</span>
+          <span>પ્રિન્ટ</span>
         </button>
         <button type="button" className="btn btn-secondary" onClick={onEdit}>
           <ArrowLeftIcon size={17} />
-          <span>Edit (ફરી સુધારો)</span>
+          <span>ફરી સુધારો</span>
         </button>
       </div>
     </div>

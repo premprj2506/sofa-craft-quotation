@@ -23,8 +23,9 @@ export default function AdjustmentsForm({
     >
       <div className="form-row three compact-three">
         <div className="form-group">
-          <label>કમિશન (%)</label>
+          <label htmlFor="adj-commission">કમિશન (%)</label>
           <input
+            id="adj-commission"
             type="number"
             inputMode="decimal"
             min="0"
@@ -35,8 +36,9 @@ export default function AdjustmentsForm({
           />
         </div>
         <div className="form-group">
-          <label>જીએસટી (%)</label>
+          <label htmlFor="adj-gst">જીએસટી (%)</label>
           <input
+            id="adj-gst"
             type="number"
             inputMode="decimal"
             min="0"
@@ -47,8 +49,9 @@ export default function AdjustmentsForm({
           />
         </div>
         <div className="form-group">
-          <label>ડિસ્કાઉન્ટ (₹)</label>
+          <label htmlFor="adj-discount">ડિસ્કાઉન્ટ (₹)</label>
           <input
+            id="adj-discount"
             type="number"
             inputMode="decimal"
             min="0"
@@ -60,8 +63,9 @@ export default function AdjustmentsForm({
 
       <div className="form-row mobile-stack" style={{ marginBottom: 0, alignItems: 'end' }}>
         <div className="form-group">
-          <label>એડવાન્સ / બાનું (₹)</label>
+          <label htmlFor="adj-advance">એડવાન્સ / બાનું (₹)</label>
           <input
+            id="adj-advance"
             type="number"
             inputMode="decimal"
             min="0"

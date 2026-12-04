@@ -372,6 +372,7 @@ select:focus-visible {
 
 .workspace-side {
   min-width: 0;
+  scroll-margin-top: 84px;
 }
 
 .sticky-panel {
@@ -849,6 +850,47 @@ select:focus-visible {
 
 .mobile-field-tag {
   display: none;
+}
+
+.bed-inline-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 5px;
+}
+
+.bed-mini-chip {
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text2);
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.bed-mini-chip.active {
+  background: var(--accent-bg);
+  border-color: rgba(5, 150, 105, 0.35);
+  color: var(--accent);
+}
+
+.dim-hint-text {
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text3);
+  font-variant-numeric: tabular-nums;
+}
+
+.calc-header-pills-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .collapsible-header {

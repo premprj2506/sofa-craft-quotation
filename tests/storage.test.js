@@ -5,6 +5,10 @@ import {
   loadQuoteDraft,
   saveQuoteDraft,
   clearQuoteDraft,
+  loadSofaQuotations,
+  saveSofaQuotations,
+  loadCurtainQuotations,
+  saveCurtainQuotations,
 } from '../src/utils/storage.js';
 import {
   DEFAULT_SETTINGS,
@@ -91,5 +95,47 @@ describe('storage & settings utilities', () => {
     expect(getSofaRateFromSettings('upholstery', migrated, 'kurlon')).toBe(1350);
     expect(getSofaRateFromSettings('structure', migrated, 'sleepwell')).toBe(2150);
     expect(getSofaRateFromSettings('upholstery', migrated, 'sleepwell')).toBe(1450);
+  });
+
+  it('sanitizes quotations loaded from storage and normalizes malformed backup nested fields', () => {
+    const rawMalicious = '[{"id":"1","customerName":"A","__proto__":{"polluted":true}}]';
+    localStorage.setItem('sofa_quotations_v3', rawMalicious);
+    localStorage.setItem('curtainQuotations', rawMalicious);
+
+    const sofaLoaded = loadSofaQuotations();
+    const curtainLoaded = loadCurtainQuotations();
+    expect(Object.prototype.hasOwnProperty.call(sofaLoaded[0], '__proto__')).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(curtainLoaded[0], '__proto__')).toBe(false);
+
+    const parsed = parseBackupFile(
+      JSON.stringify({
+        sofaQuotations: [
+          {
+            id: '__proto__',
+            breakdown: 'not-an-array',
+            totals: 'bad-totals',
+            cartItems: 123,
+          },
+        ],
+        curtainQuotations: [
+          {
+            id: '50',
+            windows: 'bad-windows',
+            items: null,
+            customer: 'bad-customer',
+          },
+        ],
+      })
+    );
+
+    expect(parsed.sofaQuotations[0].id).not.toBe('__proto__');
+    expect(parsed.sofaQuotations[0].breakdown).toEqual([]);
+    expect(parsed.sofaQuotations[0].totals).toEqual({});
+    expect(parsed.sofaQuotations[0].cartItems).toBeUndefined();
+    expect(parsed.curtainQuotations[0].windows).toBeUndefined();
+    expect(parsed.curtainQuotations[0].items).toEqual([]);
+    expect(parsed.curtainQuotations[0].customer).toEqual({});
+    expect(saveSofaQuotations(parsed.sofaQuotations)).toBe(true);
+    expect(saveCurtainQuotations(parsed.curtainQuotations)).toBe(true);
   });
 });

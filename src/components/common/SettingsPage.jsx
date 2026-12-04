@@ -16,10 +16,27 @@ import {
   RestoreIcon,
   TrashIcon,
 } from './Icons';
+import ConfirmModal from './ConfirmModal';
+
+const BED_SETTINGS_FIELDS = [
+  { key: 'kapad_rate', label: 'કાપડ દર (₹ / મીટર)' },
+  { key: 'leather_rate', label: 'લેધર દર (₹ / મીટર)' },
+  { key: 'foam2_3x6_rate', label: '2" ફોમ 3×6 શીટ (₹ / શીટ)' },
+  { key: 'foam2_6x5_rate', label: '2" ફોમ 6×5 શીટ (₹ / શીટ)' },
+  { key: 'foam2_6x6_rate', label: '2" ફોમ 6×6 શીટ (₹ / શીટ)' },
+  { key: 'foam1_rate', label: '1" ની સીટ 3×6 (₹ / શીટ)' },
+  { key: 'fevicol_rate', label: 'ફેવિકોલ દર (₹ / લિટર)' },
+  { key: 'stapler_rate', label: 'સ્ટેપલર પિન બોક્સ (₹ / નંગ)' },
+  { key: 'labour', label: 'બેડ મજૂરી (₹)' },
+];
 
 function prepareDraft(src) {
   const cloned = structuredClone(src || DEFAULT_SETTINGS);
   cloned.rates = cloned.rates || structuredClone(DEFAULT_SETTINGS.rates);
+  cloned.rates.bed = {
+    ...DEFAULT_SETTINGS.rates.bed,
+    ...(cloned.rates.bed || {}),
+  };
   cloned.rates.mattressCompanies = getMattressCompanies(cloned);
   cloned.rates.sofaCompanies = getSofaCompanies(cloned);
   cloned.rates.curtains = cloned.rates.curtains || structuredClone(DEFAULT_SETTINGS.rates.curtains);
@@ -54,6 +71,14 @@ function sanitizeForSave(draft) {
     cleanedReup[`${item.key}_rate`] = Math.max(
       0,
       Number(draft.rates?.reupholstery?.[`${item.key}_rate`]) || 0
+    );
+  });
+
+  const cleanedBed = {};
+  BED_SETTINGS_FIELDS.forEach((f) => {
+    cleanedBed[f.key] = Math.max(
+      0,
+      Number(draft.rates?.bed?.[f.key]) || 0
     );
   });
 
@@ -94,6 +119,7 @@ function sanitizeForSave(draft) {
       coverStanzoRate: Math.max(0, Number(draft.rates?.coverStanzoRate) || 0),
       coverFevicolRate: Math.max(0, Number(draft.rates?.coverFevicolRate) || 0),
       reupholstery: cleanedReup,
+      bed: cleanedBed,
       mattressCompanies: cleanedCompanies,
       curtains: cleanedCurtains,
     },
@@ -105,6 +131,7 @@ export default function SettingsPage({ settings, onSave, onBack }) {
   const [draft, setDraft] = useState(() => prepareDraft(settings));
   const [activeTab, setActiveTab] = useState('shop'); // 'shop' | 'sofa' | 'mattress' | 'curtains'
   const [curtainSubTab, setCurtainSubTab] = useState('eyelet');
+  const [confirmState, setConfirmState] = useState(null);
 
   const initialNormalized = useMemo(
     () => JSON.stringify(sanitizeForSave(prepareDraft(settings))),
@@ -148,6 +175,19 @@ export default function SettingsPage({ settings, onSave, onBack }) {
         ...prev.rates,
         reupholstery: {
           ...prev.rates.reupholstery,
+          [key]: parseNumInput(val),
+        },
+      },
+    }));
+  };
+
+  const updateBedRate = (key, val) => {
+    setDraft((prev) => ({
+      ...prev,
+      rates: {
+        ...prev.rates,
+        bed: {
+          ...(prev.rates.bed || DEFAULT_SETTINGS.rates.bed),
           [key]: parseNumInput(val),
         },
       },
@@ -204,11 +244,17 @@ export default function SettingsPage({ settings, onSave, onBack }) {
   };
 
   const handleRemoveSofaCompany = (comp) => {
-    if (window.confirm(`"${comp.name}" કંપની દૂર કરવી છે?`)) {
-      updateSofaCompanies((list) =>
-        list.length > 1 ? list.filter((c) => c.id !== comp.id) : list
-      );
-    }
+    setConfirmState({
+      title: `"${comp.name}" કંપની દૂર કરવી છે?`,
+      message: 'આ સોફા કંપની અને તેના દરો સેટિંગ્સમાંથી દૂર થઈ જશે.',
+      danger: true,
+      confirmLabel: 'હા, દૂર કરો',
+      onConfirm: () => {
+        updateSofaCompanies((list) =>
+          list.length > 1 ? list.filter((c) => c.id !== comp.id) : list
+        );
+      },
+    });
   };
 
   const updateMattressCompanies = (updater) => {
@@ -258,11 +304,17 @@ export default function SettingsPage({ settings, onSave, onBack }) {
   };
 
   const handleRemoveCompany = (comp) => {
-    if (window.confirm(`"${comp.name}" કંપની દૂર કરવી છે?`)) {
-      updateMattressCompanies((list) =>
-        list.length > 1 ? list.filter((c) => c.id !== comp.id) : list
-      );
-    }
+    setConfirmState({
+      title: `"${comp.name}" કંપની દૂર કરવી છે?`,
+      message: 'આ ગાદલા કંપની અને તેની વોરંટી યાદી દૂર થઈ જશે.',
+      danger: true,
+      confirmLabel: 'હા, દૂર કરો',
+      onConfirm: () => {
+        updateMattressCompanies((list) =>
+          list.length > 1 ? list.filter((c) => c.id !== comp.id) : list
+        );
+      },
+    });
   };
 
   const handleWarrantyChange = (companyId, warId, field, value) => {
@@ -322,9 +374,15 @@ export default function SettingsPage({ settings, onSave, onBack }) {
   };
 
   const handleReset = () => {
-    if (window.confirm('બધા દરો અને સેટિંગ્સ ડિફોલ્ટ પર રિસેટ કરવા છે?')) {
-      setDraft(prepareDraft(DEFAULT_SETTINGS));
-    }
+    setConfirmState({
+      title: 'મૂળ દરો પર પાછું લાવવું છે?',
+      message: 'બધા દરો અને દુકાનની વિગતો મૂળ દરો પર સેટ થઈ જશે.',
+      danger: true,
+      confirmLabel: 'હા, રિસેટ કરો',
+      onConfirm: () => {
+        setDraft(prepareDraft(DEFAULT_SETTINGS));
+      },
+    });
   };
 
   const companies = getMattressCompanies(draft);
@@ -337,7 +395,7 @@ export default function SettingsPage({ settings, onSave, onBack }) {
           <ArrowLeftIcon size={18} />
         </button>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <h2 className="form-title">એડમીન સેટિંગ્સ અને ડિફોલ્ટ દરો</h2>
+          <h2 className="form-title">દુકાન સેટિંગ્સ અને દરો</h2>
         </div>
         <span className={`settings-status-pill ${hasChanges ? 'dirty' : 'saved'}`}>
           {hasChanges ? '● ફેરફાર સેવ બાકી' : '✓ બધા દરો સેવ છે'}
@@ -363,6 +421,13 @@ export default function SettingsPage({ settings, onSave, onBack }) {
           </button>
           <button
             type="button"
+            className={`tab ${activeTab === 'bed' ? 'active' : ''}`}
+            onClick={() => setActiveTab('bed')}
+          >
+            બેડ / હેડબોર્ડ દરો
+          </button>
+          <button
+            type="button"
             className={`tab purple ${activeTab === 'mattress' ? 'active' : ''}`}
             onClick={() => setActiveTab('mattress')}
           >
@@ -385,21 +450,21 @@ export default function SettingsPage({ settings, onSave, onBack }) {
             <div className="form-section-title">દુકાન / બિલ હેડર વિગતો</div>
             <div className="form-row">
               <div className="form-group">
-                <label>દુકાનનું નામ (Shop Name)</label>
+                <label>દુકાનનું નામ</label>
                 <input
                   type="text"
                   value={draft.shopName || ''}
                   onChange={(e) => updateShop('shopName', e.target.value)}
-                  placeholder="e.g. Sofa Craft"
+                  placeholder="દા.ત. Sofa Craft"
                 />
               </div>
               <div className="form-group">
-                <label>ટેગલાઇન (Tagline)</label>
+                <label>ટેગલાઇન</label>
                 <input
                   type="text"
                   value={draft.shopTagline || ''}
                   onChange={(e) => updateShop('shopTagline', e.target.value)}
-                  placeholder="e.g. સોફા અને પડદા કોટેશન સિસ્ટમ"
+                  placeholder="દા.ત. સોફા અને પડદા કોટેશન સિસ્ટમ"
                 />
               </div>
             </div>
@@ -411,23 +476,23 @@ export default function SettingsPage({ settings, onSave, onBack }) {
                   type="text"
                   value={draft.shopPhone || ''}
                   onChange={(e) => updateShop('shopPhone', e.target.value)}
-                  placeholder="e.g. 9876543210"
+                  placeholder="દા.ત. 9876543210"
                 />
               </div>
               <div className="form-group">
-                <label>સરનામું / શહેર (Address)</label>
+                <label>સરનામું / શહેર</label>
                 <input
                   type="text"
                   value={draft.shopAddress || ''}
                   onChange={(e) => updateShop('shopAddress', e.target.value)}
-                  placeholder="e.g. અમદાવાદ"
+                  placeholder="દા.ત. અમદાવાદ"
                 />
               </div>
             </div>
 
             <div className="form-row single" style={{ marginBottom: 0 }}>
               <div className="form-group">
-                <label>બિલ નીચેની નોંધ (Terms / Footer Note)</label>
+                <label>બિલ નીચેની નોંધ (શરતો / નોટ)</label>
                 <input
                   type="text"
                   value={draft.quoteNote || ''}
@@ -518,7 +583,7 @@ export default function SettingsPage({ settings, onSave, onBack }) {
                   </div>
                   <div className="form-row" style={{ marginBottom: 0 }}>
                     <div className="form-group">
-                      <label>સ્ટ્રક્ચર સાથે (₹/ft)</label>
+                      <label>સ્ટ્રક્ચર સાથે (₹/ફૂટ)</label>
                       <input
                         type="number"
                         min="0"
@@ -533,7 +598,7 @@ export default function SettingsPage({ settings, onSave, onBack }) {
                       />
                     </div>
                     <div className="form-group">
-                      <label>માલસામાન સાથે (₹/ft)</label>
+                      <label>માલસામાન સાથે (₹/ફૂટ)</label>
                       <input
                         type="number"
                         min="0"
@@ -575,7 +640,7 @@ export default function SettingsPage({ settings, onSave, onBack }) {
                 />
               </div>
               <div className="form-group">
-                <label>Stanzo પેડિંગ દર (₹ / મીટર)</label>
+                <label>15mm સ્ટેન્ઝો દર (₹ / મીટર)</label>
                 <input
                   type="number"
                   min="0"
@@ -584,7 +649,7 @@ export default function SettingsPage({ settings, onSave, onBack }) {
                 />
               </div>
               <div className="form-group">
-                <label>Fevicol દર (₹ / લિટર)</label>
+                <label>ફેવિકોલ દર (₹ / લિટર)</label>
                 <input
                   type="number"
                   min="0"
@@ -761,7 +826,7 @@ export default function SettingsPage({ settings, onSave, onBack }) {
                     #{cIdx + 1}
                   </span>
                   <div className="form-group" style={{ flex: 1, margin: 0 }}>
-                    <label>કંપનીનું નામ (Company Name)</label>
+                    <label>કંપનીનું નામ</label>
                     <input
                       type="text"
                       value={comp.name}
@@ -910,6 +975,28 @@ export default function SettingsPage({ settings, onSave, onBack }) {
         </div>
       )}
 
+      {/* Tab 5: Bed / Headboard Default Rates */}
+      {activeTab === 'bed' && (
+        <div className="form-card">
+          <div className="form-section-title">
+            બેડ / હેડબોર્ડ મટિરિયલ અને મજૂરી દરો (₹)
+          </div>
+          <div className="form-row" style={{ marginBottom: 0 }}>
+            {BED_SETTINGS_FIELDS.map((field) => (
+              <div key={field.key} className="form-group">
+                <label>{field.label}</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={draft.rates?.bed?.[field.key] ?? ''}
+                  onChange={(e) => updateBedRate(field.key, e.target.value)}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Bottom Actions */}
       <div className="actions no-print">
         <button
@@ -958,6 +1045,21 @@ export default function SettingsPage({ settings, onSave, onBack }) {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title || ''}
+        message={confirmState?.message || ''}
+        confirmLabel={confirmState?.confirmLabel || 'હા, આગળ વધો'}
+        cancelLabel="રદ કરો"
+        danger={Boolean(confirmState?.danger)}
+        onConfirm={() => {
+          const fn = confirmState?.onConfirm;
+          setConfirmState(null);
+          fn?.();
+        }}
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   );
 }

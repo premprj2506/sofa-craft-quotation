@@ -1,15 +1,12 @@
-const BED_PRESETS = [
-  { id: '6x5', label: '6 × 5 ફૂટ (Queen)', lengthFt: 6, widthFt: 5, pattaHeightInches: 13 },
-  { id: '6x6', label: '6 × 6 ફૂટ (King)', lengthFt: 6, widthFt: 6, pattaHeightInches: 13 },
-  { id: '6x4', label: '6 × 4 ફૂટ', lengthFt: 6, widthFt: 4, pattaHeightInches: 13 },
-  { id: '6x3', label: '6 × 3 ફૂટ (Single)', lengthFt: 6, widthFt: 3, pattaHeightInches: 13 },
-];
+import { formatDimHint } from '../../utils/formatters';
 
 export default function BedSectionForm({
-  lengthFt,
-  setLengthFt,
-  widthFt,
-  setWidthFt,
+  bedUnit = 'ft',
+  onChangeBedUnit,
+  lengthValue,
+  onChangeLength,
+  widthValue,
+  onChangeWidth,
   pattaHeightInches,
   setPattaHeightInches,
   designType,
@@ -20,57 +17,78 @@ export default function BedSectionForm({
   showDiagram = true,
   stepLabel = '૧.',
 }) {
-  const lIn = Math.round((parseFloat(lengthFt) || 0) * 12);
-  const wIn = Math.round((parseFloat(widthFt) || 0) * 12);
+  const isInch = bedUnit === 'in';
+  const lIn = bedResult.lengthInches || 0;
+  const wIn = bedResult.widthInches || 0;
   const hIn = parseFloat(pattaHeightInches) || 0;
+  const sizeBadge = isInch
+    ? `${lIn}" × ${wIn}"`
+    : `${bedResult.lengthFt || 0} × ${bedResult.widthFt || 0} ફૂટ`;
 
   return (
     <>
       <div className="form-card no-print">
-        <div className="form-section-title">{stepLabel} બેડનું માપ અને ડિઝાઇન</div>
-
-        <div className="quick-examples-row" style={{ marginBottom: '14px' }}>
-          <span className="quick-ex-label">ઝડપી માપ:</span>
-          {BED_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              className="btn-chip"
-              onClick={() => {
-                setLengthFt(String(preset.lengthFt));
-                setWidthFt(String(preset.widthFt));
-                setPattaHeightInches(String(preset.pattaHeightInches));
-              }}
-            >
-              {preset.label}
-            </button>
-          ))}
+        <div className="calc-card-head-row">
+          <div
+            className="form-section-title"
+            style={{ marginBottom: 0, paddingBottom: 0, borderBottom: 'none' }}
+          >
+            {stepLabel} બેડનું માપ અને ડિઝાઇન
+          </div>
+          {onChangeBedUnit && (
+            <div className="tab-group calc-mode-pills">
+              <button
+                type="button"
+                className={`tab ${!isInch ? 'active' : ''}`}
+                onClick={() => onChangeBedUnit('ft')}
+              >
+                ફૂટ
+              </button>
+              <button
+                type="button"
+                className={`tab ${isInch ? 'active' : ''}`}
+                onClick={() => onChangeBedUnit('in')}
+              >
+                ઇંચ
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="form-row">
           <div className="form-group">
-            <label>બેડની લંબાઈ (ફૂટ)</label>
+            <label>બેડની લંબાઈ ({isInch ? 'ઇંચ' : 'ફૂટ'})</label>
             <input
               type="number"
               inputMode="decimal"
               min="0"
-              step="0.5"
-              value={lengthFt}
-              placeholder="દા.ત. 6"
-              onChange={(e) => setLengthFt(e.target.value)}
+              step={isInch ? '1' : '0.5'}
+              value={lengthValue}
+              placeholder={isInch ? 'દા.ત. 72' : 'દા.ત. 6'}
+              onChange={(e) => onChangeLength(e.target.value)}
             />
+            {formatDimHint(lengthValue, bedUnit) && (
+              <div className="dim-hint-text">
+                {formatDimHint(lengthValue, bedUnit)}
+              </div>
+            )}
           </div>
           <div className="form-group">
-            <label>બેડની પહોળાઈ (ફૂટ)</label>
+            <label>બેડની પહોળાઈ ({isInch ? 'ઇંચ' : 'ફૂટ'})</label>
             <input
               type="number"
               inputMode="decimal"
               min="0"
-              step="0.5"
-              value={widthFt}
-              placeholder="દા.ત. 5"
-              onChange={(e) => setWidthFt(e.target.value)}
+              step={isInch ? '1' : '0.5'}
+              value={widthValue}
+              placeholder={isInch ? 'દા.ત. 60' : 'દા.ત. 5'}
+              onChange={(e) => onChangeWidth(e.target.value)}
             />
+            {formatDimHint(widthValue, bedUnit) && (
+              <div className="dim-hint-text">
+                {formatDimHint(widthValue, bedUnit)}
+              </div>
+            )}
           </div>
         </div>
 
@@ -135,7 +153,7 @@ export default function BedSectionForm({
       {showDiagram && (
         <div className="form-card no-print">
           <div className="form-section-title">
-            ૨. બેડ ૩ બાજુ મઢવાનો નકશો ({lengthFt || 0} × {widthFt || 0} ફૂટ · પટ્ટો {hIn}")
+            ૨. બેડ ૩ બાજુ મઢવાનો નકશો ({sizeBadge} · પટ્ટો {hIn}")
           </div>
           <div className="bed-diagram-wrap">
             <svg
@@ -182,7 +200,7 @@ export default function BedSectionForm({
                 fontSize="14.5"
                 fontWeight="700"
               >
-                {lengthFt || 0} × {widthFt || 0} ફૂટ
+                {sizeBadge}
               </text>
               <text
                 x="170"

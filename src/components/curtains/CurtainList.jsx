@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { fmtCurtain } from '../../utils/formatters';
 import { exportCurtainPDF } from '../../utils/pdfExport';
+import ConfirmModal from '../common/ConfirmModal';
 import {
   ArrowLeftIcon,
   CurtainIcon,
@@ -9,18 +11,19 @@ import {
 
 export default function CurtainList({
   quotations,
+  settings,
   onBack,
   onDelete,
   showToast,
 }) {
+  const [pendingDeleteId, setPendingDeleteId] = useState(null);
+
   const handleDelete = (id) => {
-    if (window.confirm('આ પડદા કોટેશન ડિલીટ કરવું છે? (Delete this curtain quote?)')) {
-      onDelete(id);
-    }
+    setPendingDeleteId(id);
   };
 
   const handlePrint = (q) => {
-    exportCurtainPDF(q, showToast);
+    exportCurtainPDF(q, showToast, settings);
   };
 
   return (
@@ -41,14 +44,14 @@ export default function CurtainList({
               </div>
               <div className="quote-info">
                 <div className="quote-name">
-                  {q.customer?.name || 'નામ વગર (Unnamed)'}
+                  {q.customer?.name || 'નામ વગર'}
                   {q.customer?.phone && (
                     <span className="quote-phone-pill">{q.customer.phone}</span>
                   )}
                 </div>
                 <div className="quote-meta">
                   <span className="quote-badge maroon">{q.typeName}</span>
-                  <span>{q.customer?.date || 'No date'}</span>
+                  <span>{q.customer?.date || 'તારીખ નથી'}</span>
                   {Array.isArray(q.windows) && q.windows.length > 0 ? (
                     <span>· {q.windows.length} બારી/રૂમ</span>
                   ) : (
@@ -108,6 +111,21 @@ export default function CurtainList({
           <span>કેલ્ક્યુલેટર પર પાછા જાઓ</span>
         </button>
       </div>
+
+      <ConfirmModal
+        open={pendingDeleteId !== null}
+        title="પડદા કોટેશન ડિલીટ કરવું છે?"
+        message="આ પડદા કોટેશન કાયમ માટે દૂર થઈ જશે."
+        confirmLabel="હા, ડિલીટ કરો"
+        cancelLabel="રદ કરો"
+        danger
+        onConfirm={() => {
+          const targetId = pendingDeleteId;
+          setPendingDeleteId(null);
+          if (targetId !== null) onDelete(targetId);
+        }}
+        onCancel={() => setPendingDeleteId(null)}
+      />
     </div>
   );
 }

@@ -10,8 +10,9 @@ export default function MobileNav({ activeTab, onNavigate, totalQuotesCount = 0 
   const isHome =
     activeTab === 'home' ||
     activeTab === 'form' ||
-    activeTab === 'summary' ||
-    activeTab === 'bedMaterial';
+    activeTab === 'summary';
+  const isMaterial =
+    activeTab === 'material' || activeTab === 'bedMaterial';
   const isQuotes =
     activeTab === 'quotes' || activeTab === 'view' || activeTab === 'viewCurtain';
 
@@ -28,7 +29,7 @@ export default function MobileNav({ activeTab, onNavigate, totalQuotesCount = 0 
 
       <button
         type="button"
-        className={`mob-nav-item ${activeTab === 'material' ? 'active' : ''}`}
+        className={`mob-nav-item ${isMaterial ? 'active' : ''}`}
         onClick={() => onNavigate('material')}
       >
         <RulerIcon size={19} />

@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { SERVICES } from '../../constants/services';
 import { getStatusMeta } from '../../constants/orderStatus';
 import {
@@ -24,9 +25,15 @@ export default function ServiceGrid({
   const materialTools = SERVICES.filter((s) => s.isMaterial || s.isBedMaterial);
   const quoteServices = SERVICES.filter((s) => !s.isMaterial && !s.isBedMaterial);
 
-  const allSummaries = normalizeQuotationSummaries(quotations, curtainQuotations);
-  const receivables = computeReceivablesSummary(allSummaries);
-  const recentQuotes = allSummaries.slice(0, 3);
+  const allSummaries = useMemo(
+    () => normalizeQuotationSummaries(quotations, curtainQuotations),
+    [quotations, curtainQuotations]
+  );
+  const receivables = useMemo(
+    () => computeReceivablesSummary(allSummaries),
+    [allSummaries]
+  );
+  const recentQuotes = useMemo(() => allSummaries.slice(0, 3), [allSummaries]);
 
   const handleOpenRecent = (item) => {
     if (item._kind === 'curtain') {
@@ -41,7 +48,7 @@ export default function ServiceGrid({
       {/* Rich Craft Studio Hero Header */}
       <section className="studio-hero">
         <div className="studio-hero-content">
-          <span className="hero-eyebrow">{shopName} · Studio</span>
+          <span className="hero-eyebrow">{shopName}</span>
           <h2 className="page-title">નવું કોટેશન અને ગણતરી</h2>
           <p className="hero-creator">Created by Prem Prajapati (નરેશભાઈ)</p>
         </div>
@@ -66,7 +73,10 @@ export default function ServiceGrid({
           role="button"
           tabIndex={0}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') onNavigate('quotes');
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onNavigate('quotes');
+            }
           }}
           title="બધા કોટેશન અને બાકી હિસાબ જુઓ"
         >
@@ -105,7 +115,10 @@ export default function ServiceGrid({
               role="button"
               tabIndex={0}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') onSelectService(tool.id);
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelectService(tool.id);
+                }
               }}
             >
               <div className="primary-tool-left">
@@ -135,7 +148,10 @@ export default function ServiceGrid({
               role="button"
               tabIndex={0}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') onSelectService(s.id);
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelectService(s.id);
+                }
               }}
             >
               <div className="featured-top">
@@ -184,13 +200,16 @@ export default function ServiceGrid({
                   role="button"
                   tabIndex={0}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') handleOpenRecent(q);
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleOpenRecent(q);
+                    }
                   }}
                 >
                   <div className="dash-recent-main">
                     <div className="dash-recent-title">
                       <strong>{q._name}</strong>
-                      <span className={`status-pill ${statusMeta.cls}`}>
+                      <span className={`status-pill status-${statusMeta.id}`}>
                         {statusMeta.label}
                       </span>
                     </div>

@@ -58,18 +58,54 @@ export function round2(val) {
 }
 
 /**
- * Generates preset sofa sections when user enters Total Feet + Shape.
+ * Resolves exact inches and equivalent feet for any sofa section,
+ * preserving exact inch inputs without 12-division rounding drift.
+ */
+export function resolveSectionDims(sec) {
+  const resolvePair = (ftKey, inKey) => {
+    const rawIn = sec?.[inKey];
+    if (rawIn !== undefined && rawIn !== '') {
+      const inches = Math.max(0, round2(num(rawIn)));
+      return { inches, feet: round2(inches / 12) };
+    }
+    const feet = Math.max(0, num(sec?.[ftKey]));
+    return { inches: round2(feet * 12), feet: round2(feet) };
+  };
+
+  const seat = resolvePair('seatFt', 'seatIn');
+  const main = resolvePair('mainFt', 'mainIn');
+  const corner = resolvePair('cornerFt', 'cornerIn');
+  return {
+    seatIn: seat.inches,
+    seatFt: seat.feet,
+    mainIn: main.inches,
+    mainFt: main.feet,
+    cornerIn: corner.inches,
+    cornerFt: corner.feet,
+  };
+}
+
+/**
+ * Generates preset sofa sections when user enters Total Feet (or Total Inches) + Shape.
  * Supports: 'single_straight' | 'straight' | 'l_shape' | 'c_shape' | 'l_lounger'
  */
-export function generatePresetSections(totalFeet, shape) {
-  const total = Math.max(0, num(totalFeet));
+export function generatePresetSections(totalValue, shape, unit = 'ft') {
+  const raw = Math.max(0, num(totalValue));
+  const total = unit === 'in' ? raw / 12 : raw;
 
   if (shape === 'single_straight') {
     const handleCount = 2;
     const seatFt = round2(Math.max(0, total - handleCount));
+    const seatIn = round2(Math.max(0, total - handleCount) * 12);
     return {
       sections: [
-        { id: 'p1', type: 'straight', label: 'સીધો સિંગલ સોફો', seatFt },
+        {
+          id: 'p1',
+          type: 'straight',
+          label: 'સીધો સિંગલ સોફો',
+          seatFt,
+          seatIn,
+        },
       ],
       handleCount,
     };
@@ -78,12 +114,24 @@ export function generatePresetSections(totalFeet, shape) {
   if (shape === 'straight') {
     const handleCount = 4;
     const remaining = Math.max(0, total - handleCount);
-    const s1 = round2(remaining / 2);
-    const s2 = round2(remaining - s1);
+    const s1In = round2((remaining * 12) / 2);
+    const s2In = round2(remaining * 12 - s1In);
     return {
       sections: [
-        { id: 'p1', type: 'straight', label: 'સોફો ૧ (સીધો)', seatFt: s1 },
-        { id: 'p2', type: 'straight', label: 'સોફો ૨ (સીધો)', seatFt: s2 },
+        {
+          id: 'p1',
+          type: 'straight',
+          label: 'સોફો ૧ (સીધો)',
+          seatFt: round2(s1In / 12),
+          seatIn: s1In,
+        },
+        {
+          id: 'p2',
+          type: 'straight',
+          label: 'સોફો ૨ (સીધો)',
+          seatFt: round2(s2In / 12),
+          seatIn: s2In,
+        },
       ],
       handleCount,
     };
@@ -92,23 +140,28 @@ export function generatePresetSections(totalFeet, shape) {
   if (shape === 'l_shape') {
     const handleCount = 2;
     const cornerFt = DEFAULT_CORNER_FEET;
+    const cornerIn = round2(cornerFt * 12);
     const remaining = Math.max(0, total - handleCount - cornerFt);
-    const mainFt = round2(Math.ceil(remaining) / 2);
-    const straightFt = round2(Math.max(0, remaining - mainFt));
+    const mainFtRaw = Math.ceil(remaining) / 2;
+    const mainIn = round2(Math.min(remaining, mainFtRaw) * 12);
+    const straightIn = round2(Math.max(0, remaining * 12 - mainIn));
     return {
       sections: [
         {
           id: 'p1',
           type: 'l_corner',
           label: 'L-આકાર સોફો',
-          mainFt,
+          mainFt: round2(mainIn / 12),
+          mainIn,
           cornerFt,
+          cornerIn,
         },
         {
           id: 'p2',
           type: 'straight',
           label: 'સીધો સોફો',
-          seatFt: straightFt,
+          seatFt: round2(straightIn / 12),
+          seatIn: straightIn,
         },
       ],
       handleCount,
@@ -119,24 +172,28 @@ export function generatePresetSections(totalFeet, shape) {
     // Only 1 handle on the L-sofa side; no handle on lounger side
     const handleCount = 1;
     const cornerFt = DEFAULT_CORNER_FEET;
+    const cornerIn = round2(cornerFt * 12);
     const remaining = Math.max(0, total - handleCount - cornerFt);
-    // For 16 ft: remaining = 12.5 -> mainFt = 7, loungerFt = 5.5
-    const mainFt = round2(Math.ceil(remaining / 2));
-    const loungerFt = round2(Math.max(0, remaining - mainFt));
+    const mainFtRaw = Math.ceil(remaining / 2);
+    const mainIn = round2(Math.min(remaining, mainFtRaw) * 12);
+    const loungerIn = round2(Math.max(0, remaining * 12 - mainIn));
     return {
       sections: [
         {
           id: 'p1',
           type: 'l_corner',
           label: 'L-આકાર સોફો',
-          mainFt,
+          mainFt: round2(mainIn / 12),
+          mainIn,
           cornerFt,
+          cornerIn,
         },
         {
           id: 'p2',
           type: 'lounger',
           label: 'લોન્જર',
-          seatFt: loungerFt,
+          seatFt: round2(loungerIn / 12),
+          seatIn: loungerIn,
         },
       ],
       handleCount,
@@ -146,9 +203,11 @@ export function generatePresetSections(totalFeet, shape) {
   // 'c_shape'
   const handleCount = 2;
   const cornerFt = DEFAULT_CORNER_FEET;
+  const cornerIn = round2(cornerFt * 12);
   const remaining = Math.max(0, total - handleCount - cornerFt * 2);
   const sideFt = round2(Math.round(remaining * 0.375 * 2) / 2);
-  const midFt = round2(Math.max(0, remaining - sideFt * 2));
+  const sideIn = round2(sideFt * 12);
+  const midIn = round2(Math.max(0, remaining * 12 - sideIn * 2));
 
   return {
     sections: [
@@ -157,24 +216,105 @@ export function generatePresetSections(totalFeet, shape) {
         type: 'l_corner',
         label: 'ડાબી બાજુ L-સોફો',
         mainFt: sideFt,
+        mainIn: sideIn,
         cornerFt,
+        cornerIn,
       },
       {
         id: 'p2',
         type: 'straight',
         label: 'વચ્ચે સીધો સોફો',
-        seatFt: midFt,
+        seatFt: round2(midIn / 12),
+        seatIn: midIn,
       },
       {
         id: 'p3',
         type: 'l_corner',
         label: 'જમણી બાજુ L-સોફો',
         mainFt: sideFt,
+        mainIn: sideIn,
         cornerFt,
+        cornerIn,
       },
     ],
     handleCount,
   };
+}
+
+export const PRESET_DEFAULT_HANDLES = {
+  single_straight: 2,
+  straight: 4,
+  l_shape: 2,
+  l_lounger: 1,
+  c_shape: 2,
+};
+
+/**
+ * Matches a list of sofa sections back to one of the 5 standard preset shapes
+ * (supporting either left or right ordering for 2-part L presets).
+ */
+export function detectMatchingPresetShape(sections) {
+  const list = Array.isArray(sections) ? sections : [];
+  if (list.length === 1 && list[0]?.type === 'straight') {
+    return 'single_straight';
+  }
+  if (list.length === 2) {
+    const t0 = list[0]?.type;
+    const t1 = list[1]?.type;
+    if (t0 === 'straight' && t1 === 'straight') return 'straight';
+    if (
+      (t0 === 'l_corner' && t1 === 'straight') ||
+      (t0 === 'straight' && t1 === 'l_corner')
+    ) {
+      return 'l_shape';
+    }
+    if (
+      (t0 === 'l_corner' && t1 === 'lounger') ||
+      (t0 === 'lounger' && t1 === 'l_corner')
+    ) {
+      return 'l_lounger';
+    }
+  }
+  if (
+    list.length === 3 &&
+    list[0]?.type === 'l_corner' &&
+    list[1]?.type === 'straight' &&
+    list[2]?.type === 'l_corner'
+  ) {
+    return 'c_shape';
+  }
+  return '';
+}
+
+export function syncSectionLabelForType(label, nextType) {
+  const typeWord =
+    nextType === 'l_corner'
+      ? 'L-આકાર'
+      : nextType === 'lounger'
+      ? 'લોન્જર'
+      : 'સીધો';
+  if (!label) return typeWord;
+  if (/\((સીધો|L-આકાર|લોન્જર)\)$/.test(label)) {
+    return label.replace(/\((સીધો|L-આકાર|લોન્જર)\)$/, `(${typeWord})`);
+  }
+  if (/^(સીધો સિંગલ સોફો|સીધો સોફો|L-આકાર સોફો|લોન્જર)$/.test(label)) {
+    return nextType === 'l_corner'
+      ? 'L-આકાર સોફો'
+      : nextType === 'lounger'
+      ? 'લોન્જર'
+      : 'સીધો સોફો';
+  }
+  if (/^(સોફો|L-સોફો|લોન્જર)\s+\d+$/.test(label)) {
+    const suffix = label.match(/\d+$/)?.[0] || '';
+    const prefix =
+      nextType === 'l_corner'
+        ? 'L-સોફો'
+        : nextType === 'lounger'
+        ? 'લોન્જર'
+        : 'સોફો';
+    return `${prefix} ${suffix}`.trim();
+  }
+  return label;
 }
 
 /**
@@ -293,11 +433,11 @@ export function calculateKapad(sections, handleCount, options = {}) {
 
   (sections || []).forEach((sec, idx) => {
     const label = sec.label || `સોફો ${idx + 1}`;
+    const dims = resolveSectionDims(sec);
     if (sec.type === 'l_corner') {
-      const mainFt = Math.max(0, num(sec.mainFt));
-      const cornerFt = Math.max(0, num(sec.cornerFt));
-      if (mainFt > 0) {
-        const baseIn = round2(mainFt * 12);
+      const { mainIn, mainFt, cornerIn, cornerFt } = dims;
+      if (mainIn > 0) {
+        const baseIn = mainIn;
         const cutIn = round2(baseIn + BETHAK_ALLOWANCE_INCHES);
         const meters = round2(cutIn / INCHES_PER_METER);
         bethakItems.push({
@@ -316,8 +456,7 @@ export function calculateKapad(sections, handleCount, options = {}) {
           totalInches: round2(baseIn + tekoAllowance),
         });
       }
-      if (cornerFt > 0) {
-        const cornerIn = round2(cornerFt * 12);
+      if (cornerIn > 0) {
         tekoPieces.push({
           id: `${sec.id}-tc`,
           label: `${label} - ખૂણિયો (${cornerFt} ફૂટ)`,
@@ -328,13 +467,13 @@ export function calculateKapad(sections, handleCount, options = {}) {
       }
     } else {
       // 'lounger' bethak uses +12" allowance; 'straight' bethak uses +5"
-      const seatFt = Math.max(0, num(sec.seatFt));
+      const { seatIn, seatFt } = dims;
       const bethakAllowance =
         sec.type === 'lounger'
           ? LOUNGER_BETHAK_ALLOWANCE_INCHES
           : BETHAK_ALLOWANCE_INCHES;
-      if (seatFt > 0) {
-        const baseIn = round2(seatFt * 12);
+      if (seatIn > 0) {
+        const baseIn = seatIn;
         const cutIn = round2(baseIn + bethakAllowance);
         const meters = round2(cutIn / INCHES_PER_METER);
         bethakItems.push({
@@ -422,10 +561,11 @@ export function calculateCoverKapad(sections, handleCount, options = {}) {
 
   (sections || []).forEach((sec, idx) => {
     const label = sec.label || `સોફો ${idx + 1}`;
+    const dims = resolveSectionDims(sec);
     if (sec.type === 'lounger') {
-      const seatFt = Math.max(0, num(sec.seatFt));
-      if (seatFt > 0) {
-        const baseIn = round2(seatFt * 12);
+      const { seatIn, seatFt } = dims;
+      if (seatIn > 0) {
+        const baseIn = seatIn;
         const totalIn = round2(baseIn + loungerAllowance);
         loungerItems.push({
           id: `${sec.id}-lng`,
@@ -440,10 +580,9 @@ export function calculateCoverKapad(sections, handleCount, options = {}) {
     }
 
     if (sec.type === 'l_corner') {
-      const mainFt = Math.max(0, num(sec.mainFt));
-      const cornerFt = Math.max(0, num(sec.cornerFt));
-      if (mainFt > 0) {
-        const baseIn = round2(mainFt * 12);
+      const { mainIn, mainFt, cornerIn, cornerFt } = dims;
+      if (mainIn > 0) {
+        const baseIn = mainIn;
         bethakPieces.push({
           id: `${sec.id}-cb`,
           label: `${label} (${mainFt} ફૂટ)`,
@@ -459,8 +598,7 @@ export function calculateCoverKapad(sections, handleCount, options = {}) {
           totalInches: round2(baseIn + tekoAllowance),
         });
       }
-      if (cornerFt > 0) {
-        const cornerIn = round2(cornerFt * 12);
+      if (cornerIn > 0) {
         tekoPieces.push({
           id: `${sec.id}-ctc`,
           label: `${label} - ખૂણિયો (${cornerFt} ફૂટ)`,
@@ -473,9 +611,9 @@ export function calculateCoverKapad(sections, handleCount, options = {}) {
     }
 
     // 'straight'
-    const seatFt = Math.max(0, num(sec.seatFt));
-    if (seatFt > 0) {
-      const baseIn = round2(seatFt * 12);
+    const { seatIn, seatFt } = dims;
+    if (seatIn > 0) {
+      const baseIn = seatIn;
       bethakPieces.push({
         id: `${sec.id}-cb`,
         label: `${label} (${seatFt} ફૂટ)`,
@@ -585,13 +723,14 @@ export function calculateCoverKapad(sections, handleCount, options = {}) {
  * Calculates total sofa feet (sum of all seats, corners, and handles).
  */
 export function calculateTotalSofaFeet(sections, handleCount) {
-  const sectionFeet = (sections || []).reduce((sum, sec) => {
+  const sectionInches = (sections || []).reduce((sum, sec) => {
+    const dims = resolveSectionDims(sec);
     if (sec.type === 'l_corner') {
-      return sum + Math.max(0, num(sec.mainFt)) + Math.max(0, num(sec.cornerFt));
+      return sum + dims.mainIn + dims.cornerIn;
     }
-    return sum + Math.max(0, num(sec.seatFt));
+    return sum + dims.seatIn;
   }, 0);
-  return round2(sectionFeet + Math.max(0, num(handleCount)));
+  return round2(sectionInches / 12 + Math.max(0, num(handleCount)));
 }
 
 function resolveSectionLoungerCorner(sec, fallbackLenIn, fallbackWidthIn) {
@@ -645,10 +784,11 @@ export function calculateFoam4Inch(sections, options = {}) {
 
   (sections || []).forEach((sec, idx) => {
     const label = sec.label || `સોફો ${idx + 1}`;
+    const dims = resolveSectionDims(sec);
     if (sec.type === 'l_corner') {
-      const mainFt = Math.max(0, num(sec.mainFt));
-      if (mainFt > 0) {
-        const sqft = round2(mainFt * seatDepthFt);
+      const { mainIn, mainFt } = dims;
+      if (mainIn > 0) {
+        const sqft = round2((mainIn * seatDepthInches) / 144);
         items.push({
           id: `${sec.id}-f4`,
           label: `${label} (${mainFt}' × ${seatDepthFt}')`,
@@ -661,15 +801,14 @@ export function calculateFoam4Inch(sections, options = {}) {
     }
 
     if (sec.type === 'lounger') {
-      const seatFt = Math.max(0, num(sec.seatFt));
-      if (seatFt > 0) {
+      const { seatIn, seatFt } = dims;
+      if (seatIn > 0) {
         const { len: cornerLenIn, width: cornerWidthIn } =
           resolveSectionLoungerCorner(
             sec,
             loungerCornerLenInches,
             loungerCornerWidthInches
           );
-        const seatIn = round2(seatFt * 12);
         const cornerIn = Math.min(seatIn, cornerLenIn);
         const backIn = Math.max(0, round2(seatIn - cornerIn));
         const backSqft = round2((backIn * seatDepthInches) / 144);
@@ -694,9 +833,9 @@ export function calculateFoam4Inch(sections, options = {}) {
       return;
     }
 
-    const seatFt = Math.max(0, num(sec.seatFt));
-    if (seatFt > 0) {
-      const sqft = round2(seatFt * seatDepthFt);
+    const { seatIn, seatFt } = dims;
+    if (seatIn > 0) {
+      const sqft = round2((seatIn * seatDepthInches) / 144);
       items.push({
         id: `${sec.id}-f4`,
         label: `${label} (${seatFt}' × ${seatDepthFt}')`,
@@ -772,13 +911,13 @@ export function calculateFoam2Inch(sections, options = {}) {
 
   (sections || []).forEach((sec, idx) => {
     const label = sec.label || `સોફો ${idx + 1}`;
+    const dims = resolveSectionDims(sec);
     if (sec.type === 'l_corner') {
-      const mainFt = Math.max(0, num(sec.mainFt));
-      const cornerFt = Math.max(0, num(sec.cornerFt));
-      if (mainFt > 0) {
+      const { mainIn, cornerIn } = dims;
+      if (mainIn > 0) {
         const cutIn = Math.max(
           0,
-          round2(mainFt * 12 - FOAM2_L_SUBTRACT_INCHES)
+          round2(mainIn - FOAM2_L_SUBTRACT_INCHES)
         );
         const sqft = round2((cutIn * tekoHeightInches) / 144);
         items.push({
@@ -790,10 +929,10 @@ export function calculateFoam2Inch(sections, options = {}) {
           sqft,
         });
       }
-      if (cornerFt > 0) {
+      if (cornerIn > 0) {
         const cutIn = Math.max(
           0,
-          round2(cornerFt * 12 - FOAM2_L_SUBTRACT_INCHES)
+          round2(cornerIn - FOAM2_L_SUBTRACT_INCHES)
         );
         const sqft = round2((cutIn * tekoHeightInches) / 144);
         items.push({
@@ -809,14 +948,14 @@ export function calculateFoam2Inch(sections, options = {}) {
     }
 
     if (sec.type === 'lounger') {
-      const seatFt = Math.max(0, num(sec.seatFt));
-      if (seatFt > 0) {
+      const { seatIn } = dims;
+      if (seatIn > 0) {
         const { len: cornerLenIn } = resolveSectionLoungerCorner(
           sec,
           loungerCornerLenInches,
           0
         );
-        const cutIn = Math.max(0, round2(seatFt * 12 - cornerLenIn));
+        const cutIn = Math.max(0, round2(seatIn - cornerLenIn));
         const sqft = round2((cutIn * tekoHeightInches) / 144);
         items.push({
           id: `${sec.id}-f2l`,
@@ -830,9 +969,9 @@ export function calculateFoam2Inch(sections, options = {}) {
       return;
     }
 
-    const seatFt = Math.max(0, num(sec.seatFt));
-    if (seatFt > 0) {
-      const cutIn = round2(seatFt * 12);
+    const { seatIn } = dims;
+    if (seatIn > 0) {
+      const cutIn = seatIn;
       const sqft = round2((cutIn * tekoHeightInches) / 144);
       items.push({
         id: `${sec.id}-f2s`,
@@ -902,28 +1041,27 @@ export function calculateFoam1Inch(sections, handleCount, options = {}) {
   let tekoTotalInches = 0;
 
   (sections || []).forEach((sec) => {
+    const dims = resolveSectionDims(sec);
     if (sec.type === 'l_corner') {
-      const mainFt = Math.max(0, num(sec.mainFt));
-      const cornerFt = Math.max(0, num(sec.cornerFt));
-      if (mainFt > 0) {
-        bethakTotalInches += round2(mainFt * 12);
-        if (!isLining) tekoTotalInches += round2(mainFt * 12);
+      const { mainIn, cornerIn } = dims;
+      if (mainIn > 0) {
+        bethakTotalInches += mainIn;
+        if (!isLining) tekoTotalInches += mainIn;
       }
-      if (cornerFt > 0 && !isLining) {
-        tekoTotalInches += round2(cornerFt * 12);
+      if (cornerIn > 0 && !isLining) {
+        tekoTotalInches += cornerIn;
       }
       return;
     }
 
     if (sec.type === 'lounger') {
-      const seatFt = Math.max(0, num(sec.seatFt));
-      if (seatFt > 0) {
+      const { seatIn } = dims;
+      if (seatIn > 0) {
         const { len: cornerLenIn } = resolveSectionLoungerCorner(
           sec,
           loungerCornerLenInches,
           0
         );
-        const seatIn = round2(seatFt * 12);
         bethakTotalInches += seatIn;
         if (!isLining) {
           tekoTotalInches += Math.max(0, round2(seatIn - cornerLenIn));
@@ -932,9 +1070,8 @@ export function calculateFoam1Inch(sections, handleCount, options = {}) {
       return;
     }
 
-    const seatFt = Math.max(0, num(sec.seatFt));
-    if (seatFt > 0) {
-      const seatIn = round2(seatFt * 12);
+    const { seatIn } = dims;
+    if (seatIn > 0) {
       bethakTotalInches += seatIn;
       if (!isLining) tekoTotalInches += seatIn;
     }
@@ -1010,11 +1147,11 @@ export function calculateStanzo(sections, options = {}) {
   const pieces = [];
   (sections || []).forEach((sec, idx) => {
     const label = sec.label || `સોફો ${idx + 1}`;
+    const dims = resolveSectionDims(sec);
     if (sec.type === 'l_corner') {
-      const mainFt = Math.max(0, num(sec.mainFt));
-      const cornerFt = Math.max(0, num(sec.cornerFt));
-      if (mainFt > 0) {
-        const baseIn = round2(mainFt * 12);
+      const { mainIn, mainFt, cornerIn, cornerFt } = dims;
+      if (mainIn > 0) {
+        const baseIn = mainIn;
         pieces.push({
           id: `${sec.id}-sm`,
           label: `${label} - મોટો ભાગ (${mainFt}')`,
@@ -1023,28 +1160,28 @@ export function calculateStanzo(sections, options = {}) {
           totalInches: round2(baseIn + STANZO_ALLOWANCE_INCHES),
         });
       }
-      if (cornerFt > 0) {
-        const cornerIn = round2(cornerFt * 12);
+      if (cornerIn > 0) {
+        const baseIn = cornerIn;
         pieces.push({
           id: `${sec.id}-sc`,
           label: `${label} - ખૂણિયો (${cornerFt}')`,
-          baseInches: cornerIn,
+          baseInches: baseIn,
           allowance: STANZO_ALLOWANCE_INCHES,
-          totalInches: round2(cornerIn + STANZO_ALLOWANCE_INCHES),
+          totalInches: round2(baseIn + STANZO_ALLOWANCE_INCHES),
         });
       }
       return;
     }
 
     if (sec.type === 'lounger') {
-      const seatFt = Math.max(0, num(sec.seatFt));
-      if (seatFt > 0) {
+      const { seatIn } = dims;
+      if (seatIn > 0) {
         const { len: cornerLenIn } = resolveSectionLoungerCorner(
           sec,
           loungerCornerLenInches,
           0
         );
-        const baseIn = Math.max(0, round2(seatFt * 12 - cornerLenIn));
+        const baseIn = Math.max(0, round2(seatIn - cornerLenIn));
         pieces.push({
           id: `${sec.id}-sl`,
           label: `${label} (ખૂણા વગર)`,
@@ -1056,9 +1193,9 @@ export function calculateStanzo(sections, options = {}) {
       return;
     }
 
-    const seatFt = Math.max(0, num(sec.seatFt));
-    if (seatFt > 0) {
-      const baseIn = round2(seatFt * 12);
+    const { seatIn, seatFt } = dims;
+    if (seatIn > 0) {
+      const baseIn = seatIn;
       pieces.push({
         id: `${sec.id}-ss`,
         label: `${label} (${seatFt}')`,
@@ -1130,16 +1267,16 @@ export function calculateMadarpat(sections, handleCount, options = {}) {
     )
   );
 
-  const seatRunningFeet = round2(
+  const seatRunningInches = round2(
     (sections || []).reduce((sum, sec) => {
+      const dims = resolveSectionDims(sec);
       if (sec.type === 'l_corner') {
-        return sum + Math.max(0, num(sec.mainFt)) + Math.max(0, num(sec.cornerFt));
+        return sum + dims.mainIn + dims.cornerIn;
       }
-      return sum + Math.max(0, num(sec.seatFt));
+      return sum + dims.seatIn;
     }, 0)
   );
-
-  const seatRunningInches = round2(seatRunningFeet * 12);
+  const seatRunningFeet = round2(seatRunningInches / 12);
   const handles = Math.max(0, num(handleCount));
   const handleTotalInches = round2(handles * handleInches);
   const totalInches = round2(seatRunningInches + handleTotalInches);
@@ -1172,16 +1309,16 @@ export function calculateMadarpat(sections, handleCount, options = {}) {
  * - Rounded up to nearest 0.25m step
  */
 export function calculateRecron(sections) {
-  const bethakFeet = round2(
+  const bethakInches = round2(
     (sections || []).reduce((sum, sec) => {
+      const dims = resolveSectionDims(sec);
       if (sec.type === 'l_corner') {
-        return sum + Math.max(0, num(sec.mainFt));
+        return sum + dims.mainIn;
       }
-      return sum + Math.max(0, num(sec.seatFt));
+      return sum + dims.seatIn;
     }, 0)
   );
-
-  const bethakInches = round2(bethakFeet * 12);
+  const bethakFeet = round2(bethakInches / 12);
   const lineInches = round2(bethakInches / RECRON_LINES);
   const exactMeters = round2(lineInches / INCHES_PER_METER);
   const meters =

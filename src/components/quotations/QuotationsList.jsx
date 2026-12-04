@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { fmt, fmtCurtain } from '../../utils/formatters';
 import {
   normalizeQuotationSummaries,
@@ -7,6 +7,7 @@ import {
 import { ORDER_STATUSES, getStatusMeta } from '../../constants/orderStatus';
 import { exportCurtainPDF } from '../../utils/pdfExport';
 import { exportBackupData, parseBackupFile } from '../../utils/storage';
+import ConfirmModal from '../common/ConfirmModal';
 import {
   SearchIcon,
   PlusIcon,
@@ -31,32 +32,37 @@ export default function QuotationsList({
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState('all'); // 'all' | 'sofa' | 'curtains'
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'confirmed' | 'done'
+  const [pendingDeleteCurtainId, setPendingDeleteCurtainId] = useState(null);
   const fileInputRef = useRef(null);
 
-  const combined = normalizeQuotationSummaries(
-    quotations,
-    curtainQuotations,
-    filterType
+  const combined = useMemo(
+    () => normalizeQuotationSummaries(quotations, curtainQuotations, filterType),
+    [quotations, curtainQuotations, filterType]
   );
 
-  const filtered = combined.filter((q) => {
-    if (statusFilter !== 'all' && q._status !== statusFilter) return false;
-    if (!searchQuery.trim()) return true;
-    const term = searchQuery.toLowerCase();
-    return (
-      q._name.toLowerCase().includes(term) ||
-      q._phone.toLowerCase().includes(term) ||
-      q._service.toLowerCase().includes(term)
-    );
-  });
+  const filtered = useMemo(
+    () =>
+      combined.filter((q) => {
+        if (statusFilter !== 'all' && q._status !== statusFilter) return false;
+        if (!searchQuery.trim()) return true;
+        const term = searchQuery.toLowerCase();
+        return (
+          q._name.toLowerCase().includes(term) ||
+          q._phone.toLowerCase().includes(term) ||
+          q._service.toLowerCase().includes(term)
+        );
+      }),
+    [combined, statusFilter, searchQuery]
+  );
 
-  const receivables = computeReceivablesSummary(filtered);
+  const receivables = useMemo(
+    () => computeReceivablesSummary(filtered),
+    [filtered]
+  );
 
   const handleDeleteCurtain = (e, id) => {
     e.stopPropagation();
-    if (window.confirm('આ પડદા કોટેશન ડિલીટ કરવું છે?')) {
-      onDeleteCurtainQuote(id);
-    }
+    setPendingDeleteCurtainId(id);
   };
 
   const handleCurtainPDF = (e, item) => {
@@ -94,7 +100,7 @@ export default function QuotationsList({
     <div>
       <div className="list-header-row">
         <div>
-          <h2 className="page-title">બધા કોટેશન (All Quotations)</h2>
+          <h2 className="page-title">બધા કોટેશન</h2>
           <p className="page-sub" style={{ marginBottom: 0 }}>
             કુલ {(quotations || []).length} સોફા અને {(curtainQuotations || []).length} પડદા કોટેશન સેવ છે
           </p>
@@ -172,6 +178,17 @@ export default function QuotationsList({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
+          {searchQuery && (
+            <button
+              type="button"
+              className="search-clear-btn"
+              onClick={() => setSearchQuery('')}
+              aria-label="શોધ સાફ કરો"
+              title="શોધ સાફ કરો"
+            >
+              ✕
+            </button>
+          )}
         </div>
       </div>
 
@@ -211,7 +228,7 @@ export default function QuotationsList({
             <strong className="recv-val">₹ {fmt(receivables.advance)}</strong>
           </div>
           <div className={`recv-card ${receivables.balance > 0 ? 'balance' : 'settled'}`}>
-            <span className="recv-label">કુલ બાકી લેણું</span>
+            <span className="recv-label">કુલ બાકી ઉઘરાણી</span>
             <strong className="recv-val">₹ {fmt(receivables.balance)}</strong>
           </div>
         </div>
@@ -228,42 +245,45 @@ export default function QuotationsList({
               <div
                 key={`${q._kind}-${q.id}`}
                 className={`quote-item ${isCurtain ? 'curtain-clickable' : ''}`}
-                onClick={() => {
-                  if (isCurtain) onViewCurtainQuote(q);
-                  else onViewQuote(q);
-                }}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
+              >
+                <button
+                  type="button"
+                  className="quote-item-main"
+                  onClick={() => {
                     if (isCurtain) onViewCurtainQuote(q);
                     else onViewQuote(q);
-                  }
-                }}
-              >
-                <div className={`quote-avatar ${isCurtain ? 'curtain' : ''}`}>
-                  {isCurtain ? <CurtainIcon size={20} /> : avatarChar}
-                </div>
-
-                <div className="quote-info">
-                  <div className="quote-name">
-                    {q._name}
-                    {q._phone && (
-                      <span className="quote-phone-pill">{q._phone}</span>
-                    )}
+                  }}
+                >
+                  <div className={`quote-avatar ${isCurtain ? 'curtain' : ''}`}>
+                    {isCurtain ? <CurtainIcon size={20} /> : avatarChar}
                   </div>
-                  <div className="quote-meta">
-                    <span>{q._date || '—'}</span>
-                    <span className={`quote-badge ${isCurtain ? 'maroon' : ''}`}>
-                      {q._service}
-                    </span>
-                    <span className={`status-pill status-${statusMeta.id}`}>
-                      {statusMeta.label}
-                    </span>
-                  </div>
-                </div>
 
-                <div className="quote-right-col">
+                  <div className="quote-info">
+                    <div className="quote-name">
+                      {q._name}
+                      {q._phone && (
+                        <span className="quote-phone-pill">{q._phone}</span>
+                      )}
+                    </div>
+                    <div className="quote-meta">
+                      <span>{q._date || '—'}</span>
+                      <span className={`quote-badge ${isCurtain ? 'maroon' : ''}`}>
+                        {q._service}
+                      </span>
+                      <span className={`status-pill status-${statusMeta.id}`}>
+                        {statusMeta.label}
+                      </span>
+                    </div>
+                  </div>
+                </button>
+
+                <div
+                  className="quote-right-col"
+                  onClick={() => {
+                    if (isCurtain) onViewCurtainQuote(q);
+                    else onViewQuote(q);
+                  }}
+                >
                   <div className={`quote-total ${isCurtain ? 'curtain' : ''}`}>
                     {isCurtain ? fmtCurtain(q._amount) : `₹ ${fmt(q._amount)}`}
                   </div>
@@ -303,11 +323,24 @@ export default function QuotationsList({
               <QuotesIcon size={32} />
             </div>
             <p>
-              {searchQuery
-                ? 'શોધ પરિણામ મળ્યું નથી (No results found).'
+              {searchQuery || filterType !== 'all' || statusFilter !== 'all'
+                ? 'આ શોધ કે ફિલ્ટર મુજબ કોઈ કોટેશન મળ્યું નથી.'
                 : 'હજુ સુધી કોઈ કોટેશન સેવ થયેલ નથી.'}
             </p>
-            {!searchQuery && (
+            {searchQuery || filterType !== 'all' || statusFilter !== 'all' ? (
+              <button
+                type="button"
+                className="btn btn-outline"
+                style={{ marginTop: '14px' }}
+                onClick={() => {
+                  setSearchQuery('');
+                  setFilterType('all');
+                  setStatusFilter('all');
+                }}
+              >
+                <span>બધા કોટેશન બતાવો</span>
+              </button>
+            ) : (
               <button
                 type="button"
                 className="btn btn-primary"
@@ -321,6 +354,21 @@ export default function QuotationsList({
           </div>
         )}
       </div>
+
+      <ConfirmModal
+        open={pendingDeleteCurtainId !== null}
+        title="પડદા કોટેશન ડિલીટ કરવું છે?"
+        message="આ પડદા કોટેશન કાયમ માટે દૂર થઈ જશે."
+        confirmLabel="હા, ડિલીટ કરો"
+        cancelLabel="રદ કરો"
+        danger
+        onConfirm={() => {
+          const targetId = pendingDeleteCurtainId;
+          setPendingDeleteCurtainId(null);
+          if (targetId !== null) onDeleteCurtainQuote(targetId);
+        }}
+        onCancel={() => setPendingDeleteCurtainId(null)}
+      />
     </div>
   );
 }

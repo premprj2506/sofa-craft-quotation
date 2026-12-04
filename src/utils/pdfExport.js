@@ -2,6 +2,29 @@ import { fmt, fmtCurtain, num } from './formatters.js';
 import { buildKarigarSheetData } from './karigarSheet.js';
 import { formatMattressWarrantyLabel } from './settings.js';
 
+function splitGraphemes(str) {
+  if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+    const seg = new Intl.Segmenter('gu', { granularity: 'grapheme' });
+    return Array.from(seg.segment(str), (s) => s.segment);
+  }
+  return Array.from(str);
+}
+
+function truncateCanvasText(ctx, text, maxWidth) {
+  const str = String(text || '');
+  if (!str || ctx.measureText(str).width <= maxWidth) return str;
+  const graphemes = splitGraphemes(str);
+  let out = '';
+  for (let i = 0; i < graphemes.length; i += 1) {
+    const next = out + graphemes[i];
+    if (ctx.measureText(`${next}…`).width > maxWidth) {
+      return out ? `${out}…` : graphemes[0];
+    }
+    out = next;
+  }
+  return out;
+}
+
 function wrapCanvasText(ctx, text, maxWidth) {
   const str = String(text || '');
   if (!str) return [''];
@@ -14,7 +37,23 @@ function wrapCanvasText(ctx, text, maxWidth) {
       cur = candidate;
     } else {
       if (cur) lines.push(cur);
-      cur = word;
+      if (ctx.measureText(word).width <= maxWidth) {
+        cur = word;
+      } else {
+        // Wrap overly long unspaced token at grapheme boundaries
+        const graphemes = splitGraphemes(word);
+        let chunk = '';
+        graphemes.forEach((g) => {
+          const next = chunk + g;
+          if (ctx.measureText(next).width <= maxWidth) {
+            chunk = next;
+          } else {
+            if (chunk) lines.push(chunk);
+            chunk = g;
+          }
+        });
+        cur = chunk;
+      }
     }
   });
   if (cur) lines.push(cur);
@@ -72,7 +111,7 @@ async function renderInvoiceToPDF({
     const MARGIN_X = 80;
     const CONTENT_W = W - MARGIN_X * 2;
     const FONT_SANS = '"Noto Sans Gujarati", "DM Sans", sans-serif';
-    const FONT_SERIF = '"Noto Serif Gujarati", "DM Serif Display", serif';
+    const FONT_SERIF = FONT_SANS;
 
     const pages = [];
     let canvas = document.createElement('canvas');
@@ -142,7 +181,7 @@ async function renderInvoiceToPDF({
         ctx.fillText(left.label, MARGIN_X, y);
         ctx.fillStyle = '#1a1917';
         ctx.font = `600 22px ${FONT_SANS}`;
-        ctx.fillText(String(left.value || '—').slice(0, 42), MARGIN_X, y + 28);
+        ctx.fillText(truncateCanvasText(ctx, left.value || '—', colW - 20), MARGIN_X, y + 28);
       }
 
       if (right) {
@@ -152,7 +191,7 @@ async function renderInvoiceToPDF({
         ctx.fillStyle = '#1a1917';
         ctx.font = `600 22px ${FONT_SANS}`;
         ctx.fillText(
-          String(right.value || '—').slice(0, 42),
+          truncateCanvasText(ctx, right.value || '—', colW - 20),
           MARGIN_X + colW + 20,
           y + 28
         );
@@ -187,19 +226,19 @@ async function renderInvoiceToPDF({
       }
 
       if (row.header) {
-        ctx.fillStyle = '#fdf6ec';
+        ctx.fillStyle = '#ecfdf5';
         ctx.fillRect(MARGIN_X, y - 4, CONTENT_W, 40);
         ctx.fillStyle = accentHex;
         ctx.font = `700 20px ${FONT_SANS}`;
         ctx.textAlign = 'left';
-        ctx.fillText(String(row.label || ''), MARGIN_X + 16, y + 24);
+        ctx.fillText(truncateCanvasText(ctx, row.label || '', CONTENT_W - 32), MARGIN_X + 16, y + 24);
         y += 46;
         return;
       }
 
       ctx.font = '400 19px ' + FONT_SANS;
       const detailsText = String(row.details || '');
-      const detailLines = wrapCanvasText(ctx, detailsText, 500);
+      const detailLines = wrapCanvasText(ctx, detailsText, 480);
       const rowHeight = Math.max(46, detailLines.length * 26 + 20);
 
       if (y + rowHeight > H - 220) {
@@ -210,7 +249,7 @@ async function renderInvoiceToPDF({
       ctx.fillStyle = row.info ? '#8a857e' : '#1a1917';
       ctx.font = `${row.info ? '400' : '500'} 20px ${FONT_SANS}`;
       ctx.textAlign = 'left';
-      ctx.fillText(String(row.label || '').slice(0, 34), MARGIN_X + 16, y + 24);
+      ctx.fillText(truncateCanvasText(ctx, row.label || '', 398), MARGIN_X + 16, y + 24);
 
       ctx.fillStyle = '#6b6760';
       ctx.font = `400 19px ${FONT_SANS}`;
@@ -266,7 +305,7 @@ async function renderInvoiceToPDF({
 
     // Grand Total Bar
     y += 6;
-    ctx.fillStyle = '#fdf6ec';
+    ctx.fillStyle = '#ecfdf5';
     ctx.fillRect(totalsBoxX - 20, y - 28, totalsBoxW + 20, 62);
     ctx.strokeStyle = accentHex;
     ctx.lineWidth = 2;
@@ -287,7 +326,7 @@ async function renderInvoiceToPDF({
       ctx.fillStyle = '#8a857e';
       ctx.font = `400 17px ${FONT_SANS}`;
       ctx.textAlign = 'center';
-      ctx.fillText(footerNote.slice(0, 95), W / 2, H - 64);
+      ctx.fillText(truncateCanvasText(ctx, footerNote, CONTENT_W), W / 2, H - 64);
     }
 
     pages.push(canvas);
@@ -295,8 +334,8 @@ async function renderInvoiceToPDF({
     const doc = new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
     pages.forEach((pgCanvas, idx) => {
       if (idx > 0) doc.addPage();
-      const imgData = pgCanvas.toDataURL('image/png');
-      doc.addImage(imgData, 'PNG', 0, 0, 210, 297);
+      const imgData = pgCanvas.toDataURL('image/jpeg', 0.92);
+      doc.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
     });
 
     doc.save(fileName);
@@ -444,9 +483,15 @@ export function exportCurtainPDF(quote, showToast, settings) {
 
   const totalLines = [
     ['પેટા-કુલ (Subtotal)', fmtCurtain(quote.subtotal)],
-    ['+ કમિશન (Commission)', fmtCurtain(quote.commissionAmt)],
-    ['+ જીએસટી (GST)', fmtCurtain(quote.gstAmt)],
-    ['− ડિસ્કાઉન્ટ (Discount)', fmtCurtain(quote.discount)],
+    [
+      `+ કમિશન (Commission${quote.adjustments?.commission != null ? ` ${quote.adjustments.commission}%` : ''})`,
+      fmtCurtain(quote.commissionAmt),
+    ],
+    ['− ડિસ્કાઉન્ટ (Discount)', `- ${fmtCurtain(quote.discount)}`],
+    [
+      `+ જીએસટી (GST${quote.adjustments?.gst != null ? ` ${quote.adjustments.gst}%` : ''})`,
+      fmtCurtain(quote.gstAmt),
+    ],
   ];
 
   const adv = num(quote.advance);
@@ -475,7 +520,7 @@ export function exportCurtainPDF(quote, showToast, settings) {
     totalLines,
     grandTotalLabel: curtainFinalLabel,
     grandTotalValue: curtainFinalValue,
-    accentHex: '#7a2e3b',
+    accentHex: '#059669',
     footerNote: settings?.quoteNote || 'આ કોમ્પ્યુટર દ્વારા જનરેટ કરેલ કોટેશન છે.',
     fileName: `curtain_${custSanitized}_${quote.id || Date.now()}.pdf`,
     showToast,

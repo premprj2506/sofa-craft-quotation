@@ -3,6 +3,7 @@ import {
   loadCurtainQuotations,
   loadQuoteDraft,
 } from './storage.js';
+import { getLocalDateStr } from './formatters.js';
 
 export const VALID_PAGES = new Set([
   'home',
@@ -47,7 +48,7 @@ export function resolveInitialBootState() {
   const initialQuotes = loadSofaQuotations();
   const initialCurtains = loadCurtainQuotations();
   const draft = loadQuoteDraft();
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getLocalDateStr();
 
   const parsed =
     typeof window !== 'undefined'

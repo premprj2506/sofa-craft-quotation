@@ -5,7 +5,9 @@ import {
   calculateBedMaterial,
   calculateBedbackMaterial,
   calculateCombinedBedMaterial,
+  round2,
 } from '../../utils/bedMaterialCalculator';
+import { feetToInches, num } from '../../utils/formatters';
 import { exportBedMaterialPDF } from '../../utils/pdfExport';
 import {
   buildBedMaterialWhatsAppMessage,
@@ -13,6 +15,7 @@ import {
 } from '../../utils/whatsappShare';
 import {
   ArrowLeftIcon,
+  ArrowRightIcon,
   BedIcon,
   PrintIcon,
   RestoreIcon,
@@ -70,7 +73,7 @@ function renderFoam2SheetsGrid(foam2) {
   );
 }
 
-function renderFoam2DetailCard(foam2, count = 1, title = '2" ફોમ (0.5 શીટ રાઉન્ડ)') {
+function renderFoam2DetailCard(foam2, count = 1, title = '2" ફોમ શીટ') {
   return (
     <div className="foam-summary-box">
       <div className="mat-sub-header" style={{ marginBottom: '6px' }}>
@@ -93,14 +96,19 @@ function renderFoam2DetailCard(foam2, count = 1, title = '2" ફોમ (0.5 શ�
 
 export default function BedMaterialCalculator({
   onBackToHome,
+  onSwitchCalculator,
+  onTransferToQuote,
   settings,
   showToast,
 }) {
   const [workType, setWorkType] = useState('bed'); // 'bed' | 'bedback' | 'combine'
 
   // Bed state
+  const [bedUnit, setBedUnit] = useState('ft'); // 'ft' | 'in'
   const [lengthFt, setLengthFt] = useState('6');
   const [widthFt, setWidthFt] = useState('5');
+  const [lengthInches, setLengthInches] = useState('72');
+  const [widthInches, setWidthInches] = useState('60');
   const [pattaHeightInches, setPattaHeightInches] = useState('13');
   const [designType, setDesignType] = useState('simple');
   const [bedCount, setBedCount] = useState('1');
@@ -114,17 +122,52 @@ export default function BedMaterialCalculator({
     setBedbackState((prev) => ({ ...prev, [field]: value }));
   };
 
-  const bedResult = useMemo(
-    () =>
-      calculateBedMaterial({
-        lengthFt,
-        widthFt,
-        pattaHeightInches,
-        designType,
-        bedCount,
-      }),
-    [lengthFt, widthFt, pattaHeightInches, designType, bedCount]
+  const handleBedUnitChange = (nextUnit) => {
+    if (nextUnit === bedUnit) return;
+    setBedUnit(nextUnit);
+    if (nextUnit === 'in') {
+      setLengthInches(lengthFt === '' ? '' : String(feetToInches(lengthFt)));
+      setWidthInches(widthFt === '' ? '' : String(feetToInches(widthFt)));
+    } else {
+      setLengthFt(lengthInches === '' ? '' : String(round2(num(lengthInches) / 12)));
+      setWidthFt(widthInches === '' ? '' : String(round2(num(widthInches) / 12)));
+    }
+  };
+
+  const handleBedLengthChange = (val) => {
+    if (bedUnit === 'in') {
+      setLengthInches(val);
+      setLengthFt(val === '' ? '' : String(round2(num(val) / 12)));
+    } else {
+      setLengthFt(val);
+      setLengthInches(val === '' ? '' : String(feetToInches(val)));
+    }
+  };
+
+  const handleBedWidthChange = (val) => {
+    if (bedUnit === 'in') {
+      setWidthInches(val);
+      setWidthFt(val === '' ? '' : String(round2(num(val) / 12)));
+    } else {
+      setWidthFt(val);
+      setWidthInches(val === '' ? '' : String(feetToInches(val)));
+    }
+  };
+
+  const bedParams = useMemo(
+    () => ({
+      lengthFt,
+      widthFt,
+      lengthInches: bedUnit === 'in' ? lengthInches : undefined,
+      widthInches: bedUnit === 'in' ? widthInches : undefined,
+      pattaHeightInches,
+      designType,
+      bedCount,
+    }),
+    [bedUnit, lengthFt, widthFt, lengthInches, widthInches, pattaHeightInches, designType, bedCount]
   );
+
+  const bedResult = useMemo(() => calculateBedMaterial(bedParams), [bedParams]);
 
   const bedbackResult = useMemo(
     () => calculateBedbackMaterial(bedbackState),
@@ -134,21 +177,18 @@ export default function BedMaterialCalculator({
   const combineResult = useMemo(
     () =>
       calculateCombinedBedMaterial({
-        bedParams: {
-          lengthFt,
-          widthFt,
-          pattaHeightInches,
-          designType,
-          bedCount,
-        },
+        bedParams,
         bedbackParams: bedbackState,
       }),
-    [lengthFt, widthFt, pattaHeightInches, designType, bedCount, bedbackState]
+    [bedParams, bedbackState]
   );
 
   const handleReset = () => {
+    setBedUnit('ft');
     setLengthFt('6');
     setWidthFt('5');
+    setLengthInches('72');
+    setWidthInches('60');
     setPattaHeightInches('13');
     setDesignType('simple');
     setBedCount('1');
@@ -173,6 +213,51 @@ export default function BedMaterialCalculator({
 
   const handlePDF = () => {
     exportBedMaterialPDF(activeExportPayload, settings, showToast);
+  };
+
+  const handleTransferToQuote = () => {
+    if (!onTransferToQuote) return;
+    if (workType === 'bed') {
+      onTransferToQuote('bed', bedResult.kapadMeters, undefined, {
+        workType: 'bed',
+        materialType: 'kapad',
+        foam1Qty: bedResult.foam1Sheets,
+        foam2Qty: 0,
+        foam2SheetSize: '3x6',
+        fevicolQty: bedResult.fevicolLiters,
+        staplerQty: bedResult.staplerBoxes,
+        sizeSummary:
+          bedUnit === 'in'
+            ? `${bedResult.lengthInches}"×${bedResult.widthInches}" · પટ્ટો ${bedResult.pattaHeightInches}" (${bedResult.designLabel}) · ${bedResult.bedCount} બેડ`
+            : `${bedResult.lengthFt}×${bedResult.widthFt} ફૂટ · પટ્ટો ${bedResult.pattaHeightInches}" (${bedResult.designLabel}) · ${bedResult.bedCount} બેડ`,
+      });
+      return;
+    }
+
+    if (workType === 'bedback') {
+      onTransferToQuote('bed', bedbackResult.kapadMeters, undefined, {
+        workType: 'bedback',
+        materialType: bedbackResult.materialType,
+        foam1Qty: 0,
+        foam2Qty: bedbackResult.foam2.bestSheet?.sheetsNeeded ?? 0,
+        foam2SheetSize: bedbackResult.foam2.bestSheet?.id || '3x6',
+        fevicolQty: bedbackResult.fevicolLiters,
+        staplerQty: bedbackResult.staplerBoxes,
+        sizeSummary: `${bedbackResult.widthInches}"×${bedbackResult.heightInches}" · ${bedbackResult.typeLabel} · ${bedbackResult.bedbackCount} નંગ`,
+      });
+      return;
+    }
+
+    onTransferToQuote('bed', combineResult.combinedKapadMeters, undefined, {
+      workType: 'combine',
+      materialType: combineResult.materialType,
+      foam1Qty: combineResult.foam1Sheets,
+      foam2Qty: combineResult.foam2.bestSheet?.sheetsNeeded ?? 0,
+      foam2SheetSize: combineResult.foam2.bestSheet?.id || '3x6',
+      fevicolQty: combineResult.fevicolLiters,
+      staplerQty: combineResult.staplerBoxes,
+      sizeSummary: `બેડ ${combineResult.bed.lengthFt}×${combineResult.bed.widthFt}' + ટેકો ${combineResult.bedback.widthInches}"×${combineResult.bedback.heightInches}" (${combineResult.bedback.typeLabel})`,
+    });
   };
 
   const heroMeters =
@@ -208,7 +293,7 @@ export default function BedMaterialCalculator({
         <div>
           <h2 className="form-title">બેડ અને હેડબોર્ડ મટિરિયલ</h2>
           <p className="calc-subtitle">
-            બેડ, બેડ-બેક અને કમ્બાઇન માટે કાપડ, ૧"/૨" સ્પંચ શીટ, ફેવિકોલ અને સ્ટેપલર પિન
+            બેડ અને હેડબોર્ડ (ટેકા) માટે કાપડ/લેધર, સ્પંચ શીટ, ફેવિકોલ અને પિનની ગણતરી
           </p>
         </div>
         <span className="form-badge">
@@ -217,29 +302,46 @@ export default function BedMaterialCalculator({
         </span>
       </div>
 
-      {/* Top Work-Type Tabs */}
-      <div className="tab-group calc-purpose-tabs no-print">
-        <button
-          type="button"
-          className={`tab ${workType === 'bed' ? 'active' : ''}`}
-          onClick={() => setWorkType('bed')}
-        >
-          બેડ (Bed)
-        </button>
-        <button
-          type="button"
-          className={`tab ${workType === 'bedback' ? 'active' : ''}`}
-          onClick={() => setWorkType('bedback')}
-        >
-          બેડ-બેક (Bedback)
-        </button>
-        <button
-          type="button"
-          className={`tab ${workType === 'combine' ? 'active' : ''}`}
-          onClick={() => setWorkType('combine')}
-        >
-          બેડ + બેડ-બેક (કમ્બાઇન)
-        </button>
+      {/* Top Material Switcher + Work-Type Tabs */}
+      <div className="calc-top-bars no-print">
+        {onSwitchCalculator && (
+          <div className="tab-group calc-tool-switcher" role="navigation" aria-label="મટિરિયલ કેલ્ક્યુલેટર પસંદગી">
+            <button
+              type="button"
+              className="tab"
+              onClick={() => onSwitchCalculator('material')}
+            >
+              ← સોફા મટિરિયલ
+            </button>
+            <button type="button" className="tab active">
+              બેડ / હેડબોર્ડ મટિરિયલ
+            </button>
+          </div>
+        )}
+
+        <div className="tab-group calc-purpose-tabs">
+          <button
+            type="button"
+            className={`tab ${workType === 'bed' ? 'active' : ''}`}
+            onClick={() => setWorkType('bed')}
+          >
+            ફક્ત બેડ
+          </button>
+          <button
+            type="button"
+            className={`tab ${workType === 'bedback' ? 'active' : ''}`}
+            onClick={() => setWorkType('bedback')}
+          >
+            ફક્ત બેડ-બેક (ટેકો)
+          </button>
+          <button
+            type="button"
+            className={`tab ${workType === 'combine' ? 'active' : ''}`}
+            onClick={() => setWorkType('combine')}
+          >
+            બેડ + બેડ-બેક (બંને સાથે)
+          </button>
+        </div>
       </div>
 
       <div className="workspace-grid">
@@ -247,10 +349,12 @@ export default function BedMaterialCalculator({
         <div className="workspace-main">
           {workType === 'bed' && (
             <BedSectionForm
-              lengthFt={lengthFt}
-              setLengthFt={setLengthFt}
-              widthFt={widthFt}
-              setWidthFt={setWidthFt}
+              bedUnit={bedUnit}
+              onChangeBedUnit={handleBedUnitChange}
+              lengthValue={bedUnit === 'in' ? lengthInches : lengthFt}
+              onChangeLength={handleBedLengthChange}
+              widthValue={bedUnit === 'in' ? widthInches : widthFt}
+              onChangeWidth={handleBedWidthChange}
               pattaHeightInches={pattaHeightInches}
               setPattaHeightInches={setPattaHeightInches}
               designType={designType}
@@ -276,7 +380,7 @@ export default function BedMaterialCalculator({
             <>
               <div className="form-card no-print">
                 <div className="form-section-title">
-                  ૧. કાપડ / લેધર પસંદગી (એકસાથે 54" પનો કટિંગ)
+                  ૧. કાપડ કે લેધર પસંદ કરો (54" પનો)
                 </div>
                 <div className="tab-group" style={{ marginBottom: '6px' }}>
                   <button
@@ -300,10 +404,12 @@ export default function BedMaterialCalculator({
               </div>
 
               <BedSectionForm
-                lengthFt={lengthFt}
-                setLengthFt={setLengthFt}
-                widthFt={widthFt}
-                setWidthFt={setWidthFt}
+                bedUnit={bedUnit}
+                onChangeBedUnit={handleBedUnitChange}
+                lengthValue={bedUnit === 'in' ? lengthInches : lengthFt}
+                onChangeLength={handleBedLengthChange}
+                widthValue={bedUnit === 'in' ? widthInches : widthFt}
+                onChangeWidth={handleBedWidthChange}
                 pattaHeightInches={pattaHeightInches}
                 setPattaHeightInches={setPattaHeightInches}
                 designType={designType}
@@ -339,10 +445,14 @@ export default function BedMaterialCalculator({
                 </div>
                 <span className="calc-meta-pill">
                   {workType === 'bed'
-                    ? `${bedResult.lengthFt}×${bedResult.widthFt} ફૂટ · ${bedResult.bedCount} બેડ`
+                    ? `${
+                        bedUnit === 'in'
+                          ? `${bedResult.lengthInches}"×${bedResult.widthInches}"`
+                          : `${bedResult.lengthFt}×${bedResult.widthFt} ફૂટ`
+                      } · ${bedResult.bedCount} બેડ`
                     : workType === 'bedback'
                     ? `${bedbackResult.typeLabel} · ${bedbackResult.materialType === 'leather' ? 'લેધર' : 'કાપડ'}`
-                    : `કમ્બાઇન · ${bedbackResult.materialType === 'leather' ? 'લેધર' : 'કાપડ'}`}
+                    : `બેડ + ટેકો · ${bedbackResult.materialType === 'leather' ? 'લેધર' : 'કાપડ'}`}
                 </span>
               </div>
 
@@ -380,7 +490,7 @@ export default function BedMaterialCalculator({
                   {workType === 'combine' && (
                     <>
                       <span>
-                        અલગ: {combineResult.separateKapadMeters.toFixed(2)} મી. → સાથે:{' '}
+                        અલગ ગણતરી: {combineResult.separateKapadMeters.toFixed(2)} મી. → સાથે કટિંગ:{' '}
                         {combineResult.combinedKapadMeters.toFixed(2)} મી.
                       </span>
                       {combineResult.savedMeters > 0 && (
@@ -439,7 +549,7 @@ export default function BedMaterialCalculator({
                         {activeBestFoam2?.sheetsNeeded ?? 0} શીટ
                       </div>
                       <div className="mat-kpi-note">
-                        {bedbackResult.foam2.totalFoamSqft} ચો.ફૂટ (0.5 રાઉન્ડ)
+                        {bedbackResult.foam2.totalFoamSqft} ચો.ફૂટ
                       </div>
                     </div>
                     <div className="mat-kpi-tile">
@@ -477,7 +587,7 @@ export default function BedMaterialCalculator({
                       <div className="mat-kpi-label">૧" સ્પંચ (બેડ · 3×6)</div>
                       <div className="mat-kpi-val">{combineResult.foam1Sheets} શીટ</div>
                       <div className="mat-kpi-note">
-                        {combineResult.bed.totalFoamSqIn} sq.in (0.5 રાઉન્ડ)
+                        {combineResult.bed.totalFoamSqIn} ચો.ઇંચ
                       </div>
                     </div>
                     <div className="mat-kpi-tile">
@@ -507,7 +617,15 @@ export default function BedMaterialCalculator({
               )}
 
               <div className="side-actions no-print" style={{ marginTop: '14px' }}>
-                <div className="calc-util-row">
+                <button
+                  type="button"
+                  className="btn btn-primary btn-full"
+                  onClick={handleTransferToQuote}
+                >
+                  <span>બેડ કોટેશનમાં ઉમેરો</span>
+                  <ArrowRightIcon size={17} />
+                </button>
+                <div className="calc-util-row" style={{ marginTop: '10px' }}>
                   <button
                     type="button"
                     className="btn btn-whatsapp"
@@ -650,12 +768,12 @@ export default function BedMaterialCalculator({
                     )}
 
                     <div className="calc-detail-section-label" style={{ marginTop: '12px' }}>
-                      ૨) ૨" ફોમ શીટ ગણતરી ({bedbackResult.foam2.totalFoamSqIn} sq.in)
+                      ૨) ૨" ફોમ શીટ ગણતરી ({bedbackResult.foam2.totalFoamSqIn} ચો.ઇંચ)
                     </div>
                     {renderFoam2DetailCard(
                       bedbackResult.foam2,
                       bedbackResult.bedbackCount,
-                      '2" ફોમ (0.5 શીટ રાઉન્ડ)'
+                      '2" ફોમ શીટ'
                     )}
                   </>
                 )}
@@ -704,7 +822,7 @@ export default function BedMaterialCalculator({
                     {renderFoam2DetailCard(
                       combineResult.foam2,
                       combineResult.bedback.bedbackCount,
-                      'બેડ-બેક 2" ફોમ (0.5 શીટ રાઉન્ડ)'
+                      'બેડ-બેક 2" ફોમ શીટ'
                     )}
                   </>
                 )}
@@ -716,40 +834,41 @@ export default function BedMaterialCalculator({
 
       <MobileStickyBar
         label={
-          workType === 'bed'
-            ? 'કાપડ · સ્પંચ'
-            : workType === 'bedback'
-            ? 'કાપડ · ૨" ફોમ'
-            : 'કમ્બાઇન કુલ'
+          bedbackState.materialType === 'leather' && workType !== 'bed'
+            ? 'કુલ લેધર'
+            : 'કુલ કાપડ'
         }
-        value={
-          workType === 'bed'
-            ? `${bedResult.kapadMeters.toFixed(2)} m · ${bedResult.foam1Sheets} શીટ`
-            : workType === 'bedback'
-            ? `${bedbackResult.kapadMeters.toFixed(2)} m · ${activeBestFoam2?.sheetsNeeded ?? 0} શીટ`
-            : `${combineResult.combinedKapadMeters.toFixed(2)} m`
-        }
+        value={`${heroMeters.toFixed(2)} મીટર`}
         subItems={
           workType === 'bed'
             ? [
-                { label: 'ફેવિકોલ', value: `${bedResult.fevicolLiters}L` },
-                { label: 'પિન', value: `${bedResult.staplerBoxes} બોક્સ` },
+                { label: '1" સ્પંચ', value: bedResult.foam1Sheets },
+                { label: 'ફેવિ', value: `${bedResult.fevicolLiters}L` },
+                { label: 'પિન', value: bedResult.staplerBoxes },
               ]
             : workType === 'bedback'
             ? [
-                { label: 'ફેવિકોલ', value: `${bedbackResult.fevicolLiters}L` },
-                { label: 'પિન', value: `${bedbackResult.staplerBoxes} બોક્સ` },
+                {
+                  label: `2" (${activeBestFoam2?.label || '3×6'})`,
+                  value: activeBestFoam2?.sheetsNeeded ?? 0,
+                },
+                { label: 'ફેવિ', value: `${bedbackResult.fevicolLiters}L` },
+                { label: 'પિન', value: bedbackResult.staplerBoxes },
               ]
             : [
-                { label: '૧" સ્પંચ', value: `${combineResult.foam1Sheets}` },
-                { label: '૨" ફોમ', value: `${activeBestFoam2?.sheetsNeeded ?? 0}` },
-                { label: 'ફેવિકોલ', value: `${combineResult.fevicolLiters}L` },
+                { label: '1" સ્પંચ', value: combineResult.foam1Sheets },
+                {
+                  label: `2" (${activeBestFoam2?.label || '3×6'})`,
+                  value: activeBestFoam2?.sheetsNeeded ?? 0,
+                },
+                { label: 'ફેવિ', value: `${combineResult.fevicolLiters}L` },
+                { label: 'પિન', value: combineResult.staplerBoxes },
               ]
         }
-        actionLabel="મટિરિયલ →"
-        onAction={handleWhatsApp}
+        actionLabel="બેડ કોટેશન →"
+        onAction={handleTransferToQuote}
         targetSideId="bed-material-summary"
-        variant="accent"
+        variant="teal"
       />
     </div>
   );

@@ -1,9 +1,12 @@
-const CACHE_NAME = 'sofa-craft-v4';
+const CACHE_NAME = 'sofa-craft-v5';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
+  '/icon-192.png',
   '/icon-192.png?v=4',
+  '/icon-512.png',
+  '/icon-maskable-512.png',
   '/favicon.svg?v=4',
 ];
 

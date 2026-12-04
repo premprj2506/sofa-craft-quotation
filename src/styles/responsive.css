@@ -312,7 +312,7 @@
     padding: 12px 12px 88px;
   }
   .main.has-mobile-sticky-bar {
-    padding-bottom: 176px;
+    padding-bottom: 212px;
   }
   .form-row.three.compact-three label.dim-label-arrow {
     white-space: normal;
@@ -463,10 +463,26 @@
     padding-top: 7px;
   }
   .toast {
-    bottom: 138px;
-    right: 16px;
-    left: 16px;
+    top: 68px;
+    bottom: auto;
+    right: 14px;
+    left: 14px;
     text-align: center;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22);
+  }
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .actions > .btn:first-child,
+  .actions > .btn:last-child:nth-child(even) {
+    grid-column: 1 / -1;
+  }
+  .actions > .btn {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 13px;
   }
 }
 

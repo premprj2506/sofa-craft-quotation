@@ -392,7 +392,7 @@
 
 .search-input-wrap input {
   width: 100%;
-  padding: 10px 14px 10px 38px;
+  padding: 10px 36px 10px 38px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -400,6 +400,31 @@
   font-size: 14px;
   outline: none;
   transition: all 0.15s;
+}
+
+.search-clear-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  background: var(--surface2);
+  color: var(--text3);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.search-clear-btn:hover {
+  background: var(--border2);
+  color: var(--text);
 }
 
 .search-input-wrap input:focus {
@@ -431,6 +456,21 @@
   background: #f8fafc;
   box-shadow: var(--shadow);
   transform: translateY(-1px);
+}
+
+.quote-item-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  padding: 0;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
 }
 
 .quote-item.curtain-row {

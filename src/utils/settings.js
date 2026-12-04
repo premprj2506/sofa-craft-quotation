@@ -122,6 +122,17 @@ export const DEFAULT_SETTINGS = {
       recron_rate: DEFAULTS.reupholstery.recron_rate,
       stapler_rate: DEFAULTS.reupholstery.stapler_rate,
     },
+    bed: {
+      kapad_rate: DEFAULTS.bed.kapad_rate,
+      leather_rate: 550,
+      foam2_3x6_rate: 1200,
+      foam2_6x5_rate: 1900,
+      foam2_6x6_rate: 2300,
+      foam1_rate: DEFAULTS.bed.foam1_rate,
+      fevicol_rate: DEFAULTS.bed.fevicol_rate,
+      stapler_rate: DEFAULTS.bed.stapler_rate,
+      labour: DEFAULTS.bed.labour,
+    },
     mattress: {
       '4inch_10year': MATTRESS_RATES['4inch']['10year'],
       '4inch_15year': MATTRESS_RATES['4inch']['15year'],
@@ -197,6 +208,10 @@ export function normalizeSettings(parsed) {
         ...DEFAULT_SETTINGS.rates.reupholstery,
         ...(parsed.rates?.reupholstery || {}),
       },
+      bed: {
+        ...DEFAULT_SETTINGS.rates.bed,
+        ...(parsed.rates?.bed || {}),
+      },
       mattress: {
         ...DEFAULT_SETTINGS.rates.mattress,
         ...(parsed.rates?.mattress || {}),
@@ -262,6 +277,18 @@ export function getServiceDefaultsFromSettings(
       ...r.reupholstery,
     };
   }
+  if (serviceId === 'bed') {
+    const bedRates = getBedRatePresetsFromSettings(s);
+    return {
+      ...DEFAULTS.bed,
+      kapad_rate: bedRates.kapad_rate,
+      foam2_rate: bedRates.foam2_3x6_rate,
+      foam1_rate: bedRates.foam1_rate,
+      fevicol_rate: bedRates.fevicol_rate,
+      stapler_rate: bedRates.stapler_rate,
+      labour: bedRates.labour,
+    };
+  }
   if (serviceId === 'cover') {
     if (subType === 'sponge') {
       return {
@@ -279,6 +306,14 @@ export function getServiceDefaultsFromSettings(
     };
   }
   return {};
+}
+
+export function getBedRatePresetsFromSettings(settings) {
+  const r = settings?.rates?.bed || DEFAULT_SETTINGS.rates.bed;
+  return {
+    ...DEFAULT_SETTINGS.rates.bed,
+    ...r,
+  };
 }
 
 export function getSofaCompanies(settings) {

@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import Header from './components/common/Header';
 import MobileNav from './components/common/MobileNav';
 import Toast from './components/common/Toast';
+import ErrorBoundary from './components/common/ErrorBoundary';
 import CustomerForm from './components/common/CustomerForm';
 import MobileStickyBar from './components/common/MobileStickyBar';
 import {
@@ -54,6 +55,15 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState('');
   const [pendingTransfer, setPendingTransfer] = useState(null);
   const toastTimerRef = useRef(null);
+
+  useEffect(() => {
+    if (!pendingTransfer) return undefined;
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setPendingTransfer(null);
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [pendingTransfer]);
 
   useEffect(() => {
     return () => {
@@ -241,7 +251,11 @@ export default function App() {
   const handleNavigate = (targetPage) => {
     if (targetPage === 'home') {
       goToPage('home');
-      builder.resetQuoteBuilder();
+      if (builder.cartItems.length > 0) {
+        builder.exitActiveServiceKeepCart();
+      } else {
+        builder.resetQuoteBuilder();
+      }
     } else if (targetPage === 'curtains') {
       quotes.setEditingCurtainState(null);
       goToPage('curtains');
@@ -286,7 +300,7 @@ export default function App() {
                     style={{ padding: '7px 14px', fontSize: '13px' }}
                     onClick={() => goToPage('summary')}
                   >
-                    Preview ({builder.cartItems.length}) →
+                    કોટેશન પ્રિવ્યૂ ({builder.cartItems.length}) →
                   </button>
                   <button
                     type="button"
@@ -315,7 +329,8 @@ export default function App() {
           </>
         )}
 
-        <Suspense fallback={<PageLoader />}>
+        <ErrorBoundary key={page} onGoHome={() => handleNavigate('home')}>
+          <Suspense fallback={<PageLoader />}>
           {page === 'curtains' && (
             <CurtainCalculator
               key={quotes.editingCurtainState?.quote?.id || 'new-curtain'}
@@ -341,6 +356,7 @@ export default function App() {
           {page === 'material' && (
             <MaterialCalculator
               onBackToHome={() => handleNavigate('home')}
+              onSwitchCalculator={(target) => handleNavigate(target)}
               onTransferToQuote={requestMaterialTransfer}
               settings={quotes.settings}
               onUpdateMaterialDefaults={quotes.handleUpdateMaterialDefaults}
@@ -351,6 +367,8 @@ export default function App() {
           {page === 'bedMaterial' && (
             <BedMaterialCalculator
               onBackToHome={() => handleNavigate('home')}
+              onSwitchCalculator={(target) => handleNavigate(target)}
+              onTransferToQuote={requestMaterialTransfer}
               settings={quotes.settings}
               showToast={showToast}
             />
@@ -414,7 +432,7 @@ export default function App() {
 
           {page === 'view' && (
             <QuotationDetail
-              key={quotes.viewQuote?.id || 'view'}
+              key={`${quotes.viewQuote?.id || 'view'}-${quotes.viewQuote?.advance ?? 0}`}
               quote={quotes.viewQuote}
               settings={quotes.settings}
               onBack={() => goToPage('quotes')}
@@ -428,7 +446,7 @@ export default function App() {
 
           {page === 'viewCurtain' && (
             <CurtainDetail
-              key={quotes.viewCurtainQuote?.id || 'view-curtain'}
+              key={`${quotes.viewCurtainQuote?.id || 'view-curtain'}-${quotes.viewCurtainQuote?.advance ?? 0}`}
               quote={quotes.viewCurtainQuote}
               settings={quotes.settings}
               onBack={() => goToPage('quotes')}
@@ -439,7 +457,8 @@ export default function App() {
               showToast={showToast}
             />
           )}
-        </Suspense>
+          </Suspense>
+        </ErrorBoundary>
 
         {page === 'form' && builder.activeServiceObj && (
           <div>
@@ -523,6 +542,7 @@ export default function App() {
                       setSofaType={builder.handleSofaTypeChange}
                       formData={builder.formData}
                       onChangeField={builder.handleChangeField}
+                      onPatchFields={builder.handlePatchFields}
                       settings={quotes.settings}
                     />
                   )}
@@ -540,6 +560,8 @@ export default function App() {
                       setBedType={builder.setBedType}
                       formData={builder.formData}
                       onChangeField={builder.handleChangeField}
+                      onPatchFields={builder.handlePatchFields}
+                      settings={quotes.settings}
                     />
                   )}
 
@@ -609,7 +631,7 @@ export default function App() {
                         className="btn btn-primary btn-full"
                         onClick={() => goToPage('summary')}
                       >
-                        <span>Preview Quotation</span>
+                        <span>કોટેશન પ્રિવ્યૂ</span>
                         <ArrowRightIcon size={17} />
                       </button>
                       <button
@@ -618,14 +640,20 @@ export default function App() {
                         onClick={builder.handleAddAnotherService}
                       >
                         <CartPlusIcon size={17} />
-                        <span>+ બીજી સેવા ઉમેરો</span>
+                        <span>બીજી સેવા ઉમેરો</span>
                       </button>
                       <button
                         type="button"
                         className="btn btn-secondary btn-full"
-                        onClick={() => handleNavigate('home')}
+                        onClick={() => {
+                          if (builder.cartItems.length > 0) {
+                            builder.cancelCart();
+                          } else {
+                            handleNavigate('home');
+                          }
+                        }}
                       >
-                        Cancel (રદ કરો)
+                        રદ કરો
                       </button>
                     </div>
                   </div>
@@ -649,7 +677,7 @@ export default function App() {
                     ? `${builder.cartItems.length + 1} સેવાઓ`
                     : undefined
                 }
-                actionLabel="Preview →"
+                actionLabel="પ્રિવ્યૂ →"
                 onAction={() => goToPage('summary')}
                 targetSideId="sofa-summary-side"
                 variant="accent"
@@ -671,6 +699,9 @@ export default function App() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="cart-transfer-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) resolvePendingTransfer('cancel');
+          }}
         >
           <div className="cart-confirm-modal">
             <h3 id="cart-transfer-title">

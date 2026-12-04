@@ -1,4 +1,9 @@
-import { num, fmt } from '../../utils/formatters';
+import {
+  feetToInches,
+  fmt,
+  formatDimHint,
+  num,
+} from '../../utils/formatters';
 import { getSofaCompanies, getSofaCompany } from '../../utils/settings';
 
 export default function StandardServiceForm({
@@ -9,6 +14,7 @@ export default function StandardServiceForm({
   setSofaType,
   formData,
   onChangeField,
+  onPatchFields,
   settings,
 }) {
   const fd = formData || {};
@@ -24,11 +30,96 @@ export default function StandardServiceForm({
   const upholsteryRate = activeCompany?.upholsteryRate ?? 1250;
   const defaultRate = activeType === 'structure' ? structureRate : upholsteryRate;
   const currentRate = fd.rate !== undefined && fd.rate !== '' ? fd.rate : defaultRate;
-  const total = num(fd.feet) * num(currentRate);
+
+  const measureUnit = fd.measureUnit === 'in' ? 'in' : 'ft';
+  const billingFeet =
+    measureUnit === 'in' && fd.inches !== undefined && fd.inches !== ''
+      ? num(fd.inches) / 12
+      : num(fd.feet);
+  const total = Math.round(billingFeet * num(currentRate) * 100) / 100;
+
+  const patch = (next) => {
+    if (onPatchFields) {
+      onPatchFields(next);
+      return;
+    }
+    Object.entries(next).forEach(([k, v]) => onChangeField(k, v));
+  };
+
+  const handleUnitChange = (nextUnit) => {
+    if (nextUnit === measureUnit) return;
+    if (nextUnit === 'in') {
+      const nextIn =
+        fd.feet === '' || fd.feet === undefined ? '' : feetToInches(fd.feet);
+      patch({ measureUnit: 'in', inches: nextIn });
+    } else {
+      const nextFt =
+        fd.inches === '' || fd.inches === undefined
+          ? ''
+          : Math.round((num(fd.inches) / 12) * 100) / 100;
+      patch({ measureUnit: 'ft', feet: nextFt });
+    }
+  };
+
+  const handleMeasureChange = (val) => {
+    const parsed = val === '' ? '' : Number(val);
+    if (measureUnit === 'in') {
+      const nextFt =
+        parsed === '' || isNaN(parsed)
+          ? ''
+          : Math.round((parsed / 12) * 10000) / 10000;
+      patch({
+        measureUnit: 'in',
+        inches: isNaN(parsed) ? '' : parsed,
+        feet: nextFt,
+      });
+      return;
+    }
+
+    const nextIn =
+      parsed === '' || isNaN(parsed) ? '' : feetToInches(parsed);
+    patch({
+      measureUnit: 'ft',
+      feet: isNaN(parsed) ? '' : parsed,
+      inches: nextIn,
+    });
+  };
+
+  const activeMeasureValue =
+    measureUnit === 'in'
+      ? fd.inches !== undefined
+        ? fd.inches
+        : ''
+      : fd.feet !== undefined
+      ? fd.feet
+      : '';
 
   return (
     <div className="form-card">
-      <div className="form-section-title">કંપની અને માપ</div>
+      <div className="calc-card-head-row" style={{ marginBottom: '12px' }}>
+        <div
+          className="form-section-title"
+          style={{ marginBottom: 0, paddingBottom: 0, borderBottom: 'none' }}
+        >
+          કંપની અને માપ
+        </div>
+        <div className="tab-group calc-mode-pills">
+          <button
+            type="button"
+            className={`tab ${measureUnit === 'ft' ? 'active' : ''}`}
+            onClick={() => handleUnitChange('ft')}
+          >
+            ફૂટ
+          </button>
+          <button
+            type="button"
+            className={`tab ${measureUnit === 'in' ? 'active' : ''}`}
+            onClick={() => handleUnitChange('in')}
+          >
+            ઇંચ
+          </button>
+        </div>
+      </div>
 
       {setSofaCompany && (
         <div style={{ marginBottom: '12px' }}>
@@ -77,14 +168,14 @@ export default function StandardServiceForm({
               className={`tab ${activeType === 'structure' ? 'active' : ''}`}
               onClick={() => setSofaType('structure')}
             >
-              સ્ટ્રક્ચર સાથે (₹{structureRate}/ft)
+              સ્ટ્રક્ચર સાથે (₹{structureRate}/ફૂટ)
             </button>
             <button
               type="button"
               className={`tab ${activeType === 'upholstery' ? 'active' : ''}`}
               onClick={() => setSofaType('upholstery')}
             >
-              માલસામાન સાથે (₹{upholsteryRate}/ft)
+              માલસામાન સાથે (₹{upholsteryRate}/ફૂટ)
             </button>
           </div>
         </div>
@@ -92,25 +183,34 @@ export default function StandardServiceForm({
 
       <div className="form-row">
         <div className="form-group">
-          <label>સોફાનું માપ (ફૂટ)</label>
+          <label htmlFor="sofa-feet-input">
+            સોફાનું માપ ({measureUnit === 'in' ? 'ઇંચ' : 'ફૂટ'})
+          </label>
           <input
+            id="sofa-feet-input"
             type="number"
             inputMode="decimal"
             min="0"
-            step="0.5"
-            value={fd.feet !== undefined ? fd.feet : ''}
-            placeholder="દા.ત. 7"
-            onChange={(e) => onChangeField('feet', e.target.value)}
+            step={measureUnit === 'in' ? '1' : '0.5'}
+            value={activeMeasureValue}
+            placeholder={measureUnit === 'in' ? 'દા.ત. 84' : 'દા.ત. 7'}
+            onChange={(e) => handleMeasureChange(e.target.value)}
           />
+          {formatDimHint(activeMeasureValue, measureUnit) && (
+            <div className="dim-hint-text">
+              {formatDimHint(activeMeasureValue, measureUnit)}
+            </div>
+          )}
         </div>
         <div className="form-group">
-          <label>
+          <label htmlFor="sofa-rate-input">
             દર પ્રતિ ફૂટ (₹){' '}
             <span style={{ color: 'var(--text3)', fontSize: '11px' }}>
-              ડિફોલ્ટ ₹{defaultRate} ({activeCompany?.name || 'Kurlon'})
+              સામાન્ય ₹{defaultRate} ({activeCompany?.name || 'Kurlon'})
             </span>
           </label>
           <input
+            id="sofa-rate-input"
             type="number"
             inputMode="decimal"
             min="0"

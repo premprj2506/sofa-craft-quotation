@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   generatePresetSections,
   calculateAllMaterials,
@@ -8,12 +8,21 @@ import {
   DEFAULT_LOUNGER_CORNER_LEN_INCHES,
   DEFAULT_LOUNGER_CORNER_WIDTH_INCHES,
   DEFAULT_TEKO_HEIGHT_INCHES,
+  detectMatchingPresetShape,
   FOAM1_TEKO_WIDTH_DEFAULT,
   MADARPAT_PANO_DEFAULT,
   MADARPAT_HANDLE_INCHES_DEFAULT,
+  PRESET_DEFAULT_HANDLES,
+  resolveSectionDims,
+  round2,
+  syncSectionLabelForType,
 } from '../../utils/sofaMaterialCalculator';
 import { generateId } from '../../utils/id';
-import { num } from '../../utils/formatters';
+import {
+  feetToInches,
+  formatDimHint,
+  num,
+} from '../../utils/formatters';
 import {
   buildKarigarWhatsAppMessage,
   shareOnWhatsApp,
@@ -45,6 +54,7 @@ const SHAPES = [
 
 export default function MaterialCalculator({
   onBackToHome,
+  onSwitchCalculator,
   onTransferToQuote,
   settings,
   onUpdateMaterialDefaults,
@@ -54,7 +64,9 @@ export default function MaterialCalculator({
 
   const [purpose, setPurpose] = useState('full_sofa');
   const [mode, setMode] = useState('total');
+  const [dimUnit, setDimUnit] = useState('ft'); // 'ft' | 'in'
   const [totalFeet, setTotalFeet] = useState(16);
+  const [totalInches, setTotalInches] = useState(192);
   const [shape, setShape] = useState('straight');
 
   // Full Sofa options (initialized from saved settings)
@@ -97,13 +109,52 @@ export default function MaterialCalculator({
   const [sections, setSections] = useState(initialPreset.sections);
   const [handleCount, setHandleCount] = useState(initialPreset.handleCount);
 
-  const handleTotalFeetChange = (val) => {
+  const handleDimUnitChange = (nextUnit) => {
+    if (nextUnit === dimUnit) return;
+    setDimUnit(nextUnit);
+    if (nextUnit === 'in') {
+      setTotalInches(totalFeet === '' ? '' : feetToInches(totalFeet));
+      setSections((prev) =>
+        prev.map((sec) => {
+          const d = resolveSectionDims(sec);
+          return {
+            ...sec,
+            seatIn: sec.seatFt === '' ? '' : d.seatIn,
+            mainIn: sec.mainFt === '' ? '' : d.mainIn,
+            cornerIn: sec.cornerFt === '' ? '' : d.cornerIn,
+          };
+        })
+      );
+    } else {
+      setTotalFeet(
+        totalInches === '' ? '' : round2(Math.max(0, num(totalInches)) / 12)
+      );
+    }
+  };
+
+  const handleTotalMeasureChange = (val) => {
     const parsed = val === '' ? '' : Number(val);
+    if (dimUnit === 'in') {
+      setTotalInches(parsed);
+      if (parsed !== '' && !isNaN(parsed)) {
+        const targetShape = shape || 'straight';
+        if (!shape) setShape(targetShape);
+        const preset = generatePresetSections(parsed, targetShape, 'in');
+        setSections(preset.sections);
+        setHandleCount(preset.handleCount);
+        setTotalFeet(round2(Math.max(0, parsed) / 12));
+      }
+      return;
+    }
+
     setTotalFeet(parsed);
     if (parsed !== '' && !isNaN(parsed)) {
-      const preset = generatePresetSections(parsed, shape);
+      const targetShape = shape || 'straight';
+      if (!shape) setShape(targetShape);
+      const preset = generatePresetSections(parsed, targetShape, 'ft');
       setSections(preset.sections);
       setHandleCount(preset.handleCount);
+      setTotalInches(feetToInches(parsed));
     }
   };
 
@@ -111,9 +162,24 @@ export default function MaterialCalculator({
     setShape(newShape);
     const defaultFeet =
       newShape === 'c_shape' ? 23 : newShape === 'single_straight' ? 10 : 16;
+    if (dimUnit === 'in') {
+      const inches = num(totalInches) || feetToInches(defaultFeet);
+      if (!totalInches) {
+        setTotalInches(inches);
+        setTotalFeet(round2(inches / 12));
+      }
+      const preset = generatePresetSections(inches, newShape, 'in');
+      setSections(preset.sections);
+      setHandleCount(preset.handleCount);
+      return;
+    }
+
     const feet = num(totalFeet) || defaultFeet;
-    if (!totalFeet) setTotalFeet(feet);
-    const preset = generatePresetSections(feet, newShape);
+    if (!totalFeet) {
+      setTotalFeet(feet);
+      setTotalInches(feetToInches(feet));
+    }
+    const preset = generatePresetSections(feet, newShape, 'ft');
     setSections(preset.sections);
     setHandleCount(preset.handleCount);
   };
@@ -133,7 +199,9 @@ export default function MaterialCalculator({
 
   const handleReset = () => {
     setMode('total');
+    setDimUnit('ft');
     setTotalFeet(16);
+    setTotalInches(192);
     setShape('straight');
     const preset = generatePresetSections(16, 'straight');
     setSections(preset.sections);
@@ -141,44 +209,126 @@ export default function MaterialCalculator({
     setTekoMode('normal');
   };
 
-  const handleSectionUpdate = (id, key, val) => {
+  const syncSectionsMeta = (
+    nextSections,
+    { switchTotalToManual = false, fallbackHandles = num(handleCount) } = {}
+  ) => {
+    const matchedShape = detectMatchingPresetShape(nextSections);
+    const seatInSum = nextSections.reduce((sum, s) => {
+      const d = resolveSectionDims(s);
+      if (s.type === 'l_corner') return sum + d.mainIn + d.cornerIn;
+      return sum + d.seatIn;
+    }, 0);
+
+    let nextHandles = fallbackHandles;
+    if (matchedShape) {
+      setShape(matchedShape);
+      nextHandles = PRESET_DEFAULT_HANDLES[matchedShape];
+    } else {
+      setShape('');
+      if (switchTotalToManual && mode === 'total') {
+        setMode('manual');
+      }
+    }
+    const nextTotalIn = round2(seatInSum + nextHandles * 12);
+    setHandleCount(nextHandles);
+    setTotalInches(nextTotalIn);
+    setTotalFeet(round2(nextTotalIn / 12));
+  };
+
+  const handleSectionDimChange = (id, baseKey, val) => {
     const parsed = val === '' ? '' : Number(val);
-    setSections((prev) =>
-      prev.map((sec) => {
-        if (sec.id !== id) return sec;
-        if (key === 'type') {
-          if (val === 'l_corner') {
-            return {
-              id: sec.id,
-              type: 'l_corner',
-              label: sec.label,
-              mainFt: sec.seatFt || 6,
-              cornerFt: 2.5,
-            };
-          }
-          if (val === 'lounger') {
-            return {
-              id: sec.id,
-              type: 'lounger',
-              label: sec.label,
-              seatFt: sec.mainFt || sec.seatFt || 5.5,
-              cornerLenInches: num(loungerCornerLenInches),
-              cornerWidthInches: num(loungerCornerWidthInches),
-            };
-          }
-          return {
-            id: sec.id,
-            type: 'straight',
-            label: sec.label,
-            seatFt: sec.mainFt || sec.seatFt || 6,
-          };
-        }
+    const nextSections = sections.map((sec) => {
+      if (sec.id !== id) return sec;
+      if (dimUnit === 'in') {
+        const cleanIn = isNaN(parsed) ? 0 : parsed;
         return {
           ...sec,
-          [key]: key === 'label' ? val : isNaN(parsed) ? 0 : parsed,
+          [`${baseKey}In`]: cleanIn,
+          [`${baseKey}Ft`]: cleanIn === '' ? '' : round2(cleanIn / 12),
         };
-      })
-    );
+      }
+      const cleanFt = isNaN(parsed) ? 0 : parsed;
+      return {
+        ...sec,
+        [`${baseKey}Ft`]: cleanFt,
+        [`${baseKey}In`]: cleanFt === '' ? '' : feetToInches(cleanFt),
+      };
+    });
+    setSections(nextSections);
+  };
+
+  const getSecDimValue = (sec, baseKey) => {
+    if (dimUnit === 'in') {
+      if (sec[`${baseKey}In`] !== undefined) return sec[`${baseKey}In`];
+      return sec[`${baseKey}Ft`] === '' ? '' : feetToInches(sec[`${baseKey}Ft`]);
+    }
+    return sec[`${baseKey}Ft`];
+  };
+
+  const handleSectionUpdate = (id, key, val) => {
+    const parsed = val === '' ? '' : Number(val);
+    const prevSec = sections.find((s) => s.id === id);
+    const nextSections = sections.map((sec) => {
+      if (sec.id !== id) return sec;
+      if (key === 'type') {
+        const nextLabel = syncSectionLabelForType(sec.label, val);
+        const dims = resolveSectionDims(sec);
+        if (val === 'l_corner') {
+          const mainFtVal = sec.seatFt || sec.mainFt || 6;
+          const mainInVal = dims.seatIn || dims.mainIn || 72;
+          const cornerFtVal = sec.cornerFt || 2.5;
+          const cornerInVal = dims.cornerIn || 30;
+          return {
+            id: sec.id,
+            type: 'l_corner',
+            label: nextLabel,
+            mainFt: mainFtVal,
+            mainIn: mainInVal,
+            cornerFt: cornerFtVal,
+            cornerIn: cornerInVal,
+          };
+        }
+        if (val === 'lounger') {
+          const seatFtVal = sec.mainFt || sec.seatFt || 5.5;
+          const seatInVal = dims.mainIn || dims.seatIn || 66;
+          return {
+            id: sec.id,
+            type: 'lounger',
+            label: nextLabel,
+            seatFt: seatFtVal,
+            seatIn: seatInVal,
+            cornerLenInches: num(loungerCornerLenInches),
+            cornerWidthInches: num(loungerCornerWidthInches),
+          };
+        }
+        const seatFtVal = sec.mainFt || sec.seatFt || 6;
+        const seatInVal = dims.mainIn || dims.seatIn || 72;
+        return {
+          id: sec.id,
+          type: 'straight',
+          label: nextLabel,
+          seatFt: seatFtVal,
+          seatIn: seatInVal,
+        };
+      }
+      return {
+        ...sec,
+        [key]: key === 'label' ? val : isNaN(parsed) ? 0 : parsed,
+      };
+    });
+
+    setSections(nextSections);
+
+    if (key === 'type') {
+      let fallbackHandles = num(handleCount);
+      if (prevSec?.type !== 'lounger' && val === 'lounger') {
+        fallbackHandles = Math.max(0, fallbackHandles - 1);
+      } else if (prevSec?.type === 'lounger' && val !== 'lounger') {
+        fallbackHandles += 1;
+      }
+      syncSectionsMeta(nextSections, { switchTotalToManual: true, fallbackHandles });
+    }
   };
 
   const addManualSection = (type) => {
@@ -190,7 +340,9 @@ export default function MaterialCalculator({
         type: 'l_corner',
         label: `L-સોફો ${nextIdx}`,
         mainFt: 6,
+        mainIn: 72,
         cornerFt: 2.5,
+        cornerIn: 30,
       };
     } else if (type === 'lounger') {
       newSec = {
@@ -198,6 +350,7 @@ export default function MaterialCalculator({
         type: 'lounger',
         label: `લોન્જર ${nextIdx}`,
         seatFt: 5.5,
+        seatIn: 66,
         cornerLenInches: num(loungerCornerLenInches),
         cornerWidthInches: num(loungerCornerWidthInches),
       };
@@ -207,28 +360,51 @@ export default function MaterialCalculator({
         type: 'straight',
         label: `સોફો ${nextIdx}`,
         seatFt: 6,
+        seatIn: 72,
       };
     }
-    setSections((prev) => [...prev, newSec]);
+    const nextSections = [...sections, newSec];
+    setSections(nextSections);
+    syncSectionsMeta(nextSections);
   };
 
   const removeSection = (id) => {
-    setSections((prev) => prev.filter((s) => s.id !== id));
+    const nextSections = sections.filter((s) => s.id !== id);
+    setSections(nextSections);
+    syncSectionsMeta(nextSections);
   };
 
-  const result = calculateAllMaterials(sections, handleCount, {
-    tekoMode,
-    coverSubType,
-    coverSeatCase,
-    handleInches,
-    seatDepthInches,
-    loungerCornerLenInches,
-    loungerCornerWidthInches,
-    tekoHeightInches,
-    foam1TekoWidthInches,
-    madarpatPano,
-    madarpatHandleInches,
-  });
+  const result = useMemo(
+    () =>
+      calculateAllMaterials(sections, handleCount, {
+        tekoMode,
+        coverSubType,
+        coverSeatCase,
+        handleInches,
+        seatDepthInches,
+        loungerCornerLenInches,
+        loungerCornerWidthInches,
+        tekoHeightInches,
+        foam1TekoWidthInches,
+        madarpatPano,
+        madarpatHandleInches,
+      }),
+    [
+      sections,
+      handleCount,
+      tekoMode,
+      coverSubType,
+      coverSeatCase,
+      handleInches,
+      seatDepthInches,
+      loungerCornerLenInches,
+      loungerCornerWidthInches,
+      tekoHeightInches,
+      foam1TekoWidthInches,
+      madarpatPano,
+      madarpatHandleInches,
+    ]
+  );
 
   const {
     kapad,
@@ -318,22 +494,39 @@ export default function MaterialCalculator({
         </span>
       </div>
 
-      {/* Compact Top Work-Type Switcher */}
-      <div className="tab-group calc-purpose-tabs no-print">
-        <button
-          type="button"
-          className={`tab ${purpose === 'full_sofa' ? 'active' : ''}`}
-          onClick={() => setPurpose('full_sofa')}
-        >
-          આખો સોફો બનાવવા માટે
-        </button>
-        <button
-          type="button"
-          className={`tab ${purpose === 'sofa_cover' ? 'active' : ''}`}
-          onClick={() => setPurpose('sofa_cover')}
-        >
-          સોફાના કવર માટે
-        </button>
+      {/* Top Material Calculator Switcher + Work-Type Tabs */}
+      <div className="calc-top-bars no-print">
+        {onSwitchCalculator && (
+          <div className="tab-group calc-tool-switcher" role="navigation" aria-label="મટિરિયલ કેલ્ક્યુલેટર પસંદગી">
+            <button type="button" className="tab active">
+              સોફા મટિરિયલ
+            </button>
+            <button
+              type="button"
+              className="tab"
+              onClick={() => onSwitchCalculator('bedMaterial')}
+            >
+              બેડ / હેડબોર્ડ મટિરિયલ →
+            </button>
+          </div>
+        )}
+
+        <div className="tab-group calc-purpose-tabs">
+          <button
+            type="button"
+            className={`tab ${purpose === 'full_sofa' ? 'active' : ''}`}
+            onClick={() => setPurpose('full_sofa')}
+          >
+            આખો સોફો બનાવવા માટે
+          </button>
+          <button
+            type="button"
+            className={`tab ${purpose === 'sofa_cover' ? 'active' : ''}`}
+            onClick={() => setPurpose('sofa_cover')}
+          >
+            સોફાના કવર માટે
+          </button>
+        </div>
       </div>
 
       <div className="workspace-grid">
@@ -345,21 +538,50 @@ export default function MaterialCalculator({
               <div className="form-section-title" style={{ marginBottom: 0, paddingBottom: 0, borderBottom: 'none' }}>
                 ૧. સોફાનું માપ અને આકાર
               </div>
-              <div className="tab-group calc-mode-pills">
-                <button
-                  type="button"
-                  className={`tab ${mode === 'total' ? 'active' : ''}`}
-                  onClick={() => setMode('total')}
-                >
-                  કુલ ફૂટથી
-                </button>
-                <button
-                  type="button"
-                  className={`tab ${mode === 'manual' ? 'active' : ''}`}
-                  onClick={() => setMode('manual')}
-                >
-                  અલગ ભાગ
-                </button>
+              <div className="calc-header-pills-wrap">
+                <div className="tab-group calc-mode-pills">
+                  <button
+                    type="button"
+                    className={`tab ${dimUnit === 'ft' ? 'active' : ''}`}
+                    onClick={() => handleDimUnitChange('ft')}
+                  >
+                    ફૂટ
+                  </button>
+                  <button
+                    type="button"
+                    className={`tab ${dimUnit === 'in' ? 'active' : ''}`}
+                    onClick={() => handleDimUnitChange('in')}
+                  >
+                    ઇંચ
+                  </button>
+                </div>
+                <div className="tab-group calc-mode-pills">
+                  <button
+                    type="button"
+                    className={`tab ${mode === 'total' ? 'active' : ''}`}
+                    onClick={() => {
+                      setMode('total');
+                      const matched = detectMatchingPresetShape(sections);
+                      if (matched) {
+                        setShape(matched);
+                      } else if (!shape) {
+                        const preset = generatePresetSections(num(totalFeet) || 16, 'straight');
+                        setShape('straight');
+                        setSections(preset.sections);
+                        setHandleCount(preset.handleCount);
+                      }
+                    }}
+                  >
+                    {dimUnit === 'in' ? 'તૈયાર આકાર (ઇંચ)' : 'તૈયાર આકાર'}
+                  </button>
+                  <button
+                    type="button"
+                    className={`tab ${mode === 'manual' ? 'active' : ''}`}
+                    onClick={() => setMode('manual')}
+                  >
+                    જાતે ભાગ ઉમેરો
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -367,20 +589,27 @@ export default function MaterialCalculator({
               <>
                 <div className="calc-feet-bar">
                   <div className="form-group" style={{ marginBottom: 0 }}>
-                    <label>કુલ સોફા ફૂટ (બેઠક + હેન્ડલ)</label>
+                    <label>
+                      {dimUnit === 'in'
+                        ? 'સોફાનું કુલ માપ (ઇંચ · બેઠક + હેન્ડલ)'
+                        : 'સોફાનું કુલ માપ (ફૂટ · બેઠક + હેન્ડલ)'}
+                    </label>
                     <input
                       type="number"
+                      inputMode="decimal"
                       min="0"
-                      step="0.5"
-                      value={totalFeet}
-                      placeholder="દા.ત. 16"
-                      onChange={(e) => handleTotalFeetChange(e.target.value)}
+                      step={dimUnit === 'in' ? '1' : '0.5'}
+                      value={dimUnit === 'in' ? totalInches : totalFeet}
+                      placeholder={dimUnit === 'in' ? 'દા.ત. 192' : 'દા.ત. 16'}
+                      onChange={(e) => handleTotalMeasureChange(e.target.value)}
                     />
                   </div>
                   <div className="calc-feet-summary">
                     <span>સોફાનો સારાંશ</span>
                     <strong>
-                      {seatFeetOnly}' બેઠક + {num(handleCount)} હેન્ડલ = {totalSofaFeet}'
+                      {dimUnit === 'in'
+                        ? `${round2(seatFeetOnly * 12)}" બેઠક + ${num(handleCount) * 12}" હેન્ડલ = ${round2(totalSofaFeet * 12)}" (${totalSofaFeet}')`
+                        : `${seatFeetOnly}' બેઠક + ${num(handleCount)} હેન્ડલ = ${totalSofaFeet}' (${round2(totalSofaFeet * 12)}")`}
                     </strong>
                   </div>
                 </div>
@@ -408,7 +637,7 @@ export default function MaterialCalculator({
 
             <div className="calc-section-bar">
               <span className="sub-label" style={{ marginBottom: 0 }}>
-                ભાગ મુજબ માપ ({sections.length} ભાગ)
+                દરેક ભાગનું માપ ({sections.length} ભાગ)
               </span>
               {mode === 'manual' && (
                 <div className="calc-add-pills">
@@ -495,44 +724,70 @@ export default function MaterialCalculator({
                   {sec.type === 'l_corner' ? (
                     <div className="form-row" style={{ marginBottom: 0 }}>
                       <div className="form-group">
-                        <label>મોટો ભાગ (ફૂટ)</label>
+                        <label>મોટો ભાગ ({dimUnit === 'in' ? 'ઇંચ' : 'ફૂટ'})</label>
                         <input
                           type="number"
+                          inputMode="decimal"
                           min="0"
-                          step="0.5"
-                          value={sec.mainFt}
+                          step={dimUnit === 'in' ? '1' : '0.5'}
+                          value={getSecDimValue(sec, 'main')}
                           onChange={(e) =>
-                            handleSectionUpdate(sec.id, 'mainFt', e.target.value)
+                            handleSectionDimChange(sec.id, 'main', e.target.value)
                           }
                         />
+                        {formatDimHint(getSecDimValue(sec, 'main'), dimUnit) && (
+                          <div className="dim-hint-text">
+                            {formatDimHint(getSecDimValue(sec, 'main'), dimUnit)}
+                          </div>
+                        )}
                       </div>
                       <div className="form-group">
-                        <label>ખૂણિયો (ફૂટ · સામાન્ય 2.5')</label>
+                        <label>
+                          {dimUnit === 'in'
+                            ? 'ખૂણિયો (ઇંચ · સામાન્ય 30")'
+                            : "ખૂણિયો (ફૂટ · સામાન્ય 2.5')"}
+                        </label>
                         <input
                           type="number"
+                          inputMode="decimal"
                           min="0"
-                          step="0.5"
-                          value={sec.cornerFt}
+                          step={dimUnit === 'in' ? '1' : '0.5'}
+                          value={getSecDimValue(sec, 'corner')}
                           onChange={(e) =>
-                            handleSectionUpdate(sec.id, 'cornerFt', e.target.value)
+                            handleSectionDimChange(sec.id, 'corner', e.target.value)
                           }
                         />
+                        {formatDimHint(getSecDimValue(sec, 'corner'), dimUnit) && (
+                          <div className="dim-hint-text">
+                            {formatDimHint(getSecDimValue(sec, 'corner'), dimUnit)}
+                          </div>
+                        )}
                       </div>
                     </div>
                   ) : sec.type === 'lounger' ? (
                     <>
                       <div className="form-row single" style={{ marginBottom: 0 }}>
                         <div className="form-group">
-                          <label>લોન્જર લંબાઈ (ફૂટ · સામાન્ય 5.5&apos;)</label>
+                          <label>
+                            {dimUnit === 'in'
+                              ? 'લોન્જર લંબાઈ (ઇંચ · સામાન્ય 66")'
+                              : "લોન્જર લંબાઈ (ફૂટ · સામાન્ય 5.5')"}
+                          </label>
                           <input
                             type="number"
+                            inputMode="decimal"
                             min="0"
-                            step="0.5"
-                            value={sec.seatFt}
+                            step={dimUnit === 'in' ? '1' : '0.5'}
+                            value={getSecDimValue(sec, 'seat')}
                             onChange={(e) =>
-                              handleSectionUpdate(sec.id, 'seatFt', e.target.value)
+                              handleSectionDimChange(sec.id, 'seat', e.target.value)
                             }
                           />
+                          {formatDimHint(getSecDimValue(sec, 'seat'), dimUnit) && (
+                            <div className="dim-hint-text">
+                              {formatDimHint(getSecDimValue(sec, 'seat'), dimUnit)}
+                            </div>
+                          )}
                         </div>
                       </div>
                       {purpose === 'full_sofa' && (
@@ -546,6 +801,7 @@ export default function MaterialCalculator({
                             </label>
                             <input
                               type="number"
+                              inputMode="decimal"
                               min="0"
                               step="1"
                               value={sec.cornerLenInches ?? loungerCornerLenInches}
@@ -564,6 +820,7 @@ export default function MaterialCalculator({
                             </label>
                             <input
                               type="number"
+                              inputMode="decimal"
                               min="0"
                               step="1"
                               value={sec.cornerWidthInches ?? loungerCornerWidthInches}
@@ -582,16 +839,22 @@ export default function MaterialCalculator({
                   ) : (
                     <div className="form-row single" style={{ marginBottom: 0 }}>
                       <div className="form-group">
-                        <label>બેઠક લંબાઈ (ફૂટ)</label>
+                        <label>બેઠક લંબાઈ ({dimUnit === 'in' ? 'ઇંચ' : 'ફૂટ'})</label>
                         <input
                           type="number"
+                          inputMode="decimal"
                           min="0"
-                          step="0.5"
-                          value={sec.seatFt}
+                          step={dimUnit === 'in' ? '1' : '0.5'}
+                          value={getSecDimValue(sec, 'seat')}
                           onChange={(e) =>
-                            handleSectionUpdate(sec.id, 'seatFt', e.target.value)
+                            handleSectionDimChange(sec.id, 'seat', e.target.value)
                           }
                         />
+                        {formatDimHint(getSecDimValue(sec, 'seat'), dimUnit) && (
+                          <div className="dim-hint-text">
+                            {formatDimHint(getSecDimValue(sec, 'seat'), dimUnit)}
+                          </div>
+                        )}
                       </div>
                     </div>
                   )}
@@ -605,6 +868,7 @@ export default function MaterialCalculator({
                 <label>હેન્ડલની સંખ્યા (નંગ)</label>
                 <input
                   type="number"
+                  inputMode="numeric"
                   min="0"
                   step="1"
                   value={handleCount}
@@ -619,7 +883,12 @@ export default function MaterialCalculator({
                     ? '1 હેન્ડલ = 1 મી. કાપડ + 0.5 નંગ (1" સીટ)'
                     : '54" પનામાં 2 હેન્ડલ સાથે નીકળે'}
                 </span>
-                <strong>કુલ સોફા માપ: {totalSofaFeet} ફૂટ</strong>
+                <strong>
+                  કુલ સોફા માપ:{' '}
+                  {dimUnit === 'in'
+                    ? `${round2(totalSofaFeet * 12)}" (${totalSofaFeet} ફૂટ)`
+                    : `${totalSofaFeet} ફૂટ (${round2(totalSofaFeet * 12)}")`}
+                </strong>
               </div>
             </div>
           </div>
@@ -695,7 +964,7 @@ export default function MaterialCalculator({
                         className="calc-reset-link"
                         onClick={resetCustomSizes}
                       >
-                        ડિફોલ્ટ કરો
+                        સામાન્ય માપ રાખો
                       </button>
                     )}
                   </div>
@@ -709,6 +978,7 @@ export default function MaterialCalculator({
                           </label>
                           <input
                             type="number"
+                            inputMode="decimal"
                             min="0"
                             step="1"
                             value={seatDepthInches}
@@ -723,10 +993,11 @@ export default function MaterialCalculator({
                         </div>
                         <div className="form-group">
                           <label>
-                            2" ટેકો ઊંચાઈ (ઇંચ · ડિફોલ્ટ {DEFAULT_TEKO_HEIGHT_INCHES}")
+                            2" ટેકો ઊંચાઈ (ઇંચ · સામાન્ય {DEFAULT_TEKO_HEIGHT_INCHES}")
                           </label>
                           <input
                             type="number"
+                            inputMode="decimal"
                             min="0"
                             step="1"
                             value={tekoHeightInches}
@@ -744,10 +1015,11 @@ export default function MaterialCalculator({
                       <div className="form-row" style={{ marginBottom: 0 }}>
                         <div className="form-group">
                           <label>
-                            માદરપાટ · હેન્ડલ માપ (ઇંચ · ડિફોલ્ટ {MADARPAT_HANDLE_INCHES_DEFAULT}")
+                            માદરપાટ · હેન્ડલ માપ (ઇંચ · સામાન્ય {MADARPAT_HANDLE_INCHES_DEFAULT}")
                           </label>
                           <input
                             type="number"
+                            inputMode="decimal"
                             min="0"
                             step="1"
                             value={madarpatHandleInches}
@@ -763,10 +1035,11 @@ export default function MaterialCalculator({
                         {tekoMode !== 'lining12mm' ? (
                           <div className="form-group">
                             <label>
-                              1" ટેકો પટ્ટો પહોળાઈ (ઇંચ · ડિફોલ્ટ {FOAM1_TEKO_WIDTH_DEFAULT}")
+                              1" ટેકો પટ્ટો પહોળાઈ (ઇંચ · સામાન્ય {FOAM1_TEKO_WIDTH_DEFAULT}")
                             </label>
                             <input
                               type="number"
+                              inputMode="decimal"
                               min="0"
                               step="1"
                               value={foam1TekoWidthInches}
@@ -781,7 +1054,7 @@ export default function MaterialCalculator({
                           </div>
                         ) : (
                           <div className="calc-fixed-note">
-                            <span>1" બેઠક પહોળાઈ (ફિક્સ)</span>
+                            <span>1" બેઠક પહોળાઈ (નક્કી માપ)</span>
                             <strong>36" (પૂરી સીટ)</strong>
                           </div>
                         )}
@@ -789,7 +1062,7 @@ export default function MaterialCalculator({
 
                       {tekoMode !== 'lining12mm' && (
                         <div className="calc-fixed-note">
-                          <span>1" બેઠક પહોળાઈ (ફિક્સ)</span>
+                          <span>1" બેઠક પહોળાઈ (નક્કી માપ)</span>
                           <strong>36" (પૂરી સીટ)</strong>
                         </div>
                       )}
@@ -849,10 +1122,11 @@ export default function MaterialCalculator({
                 <div className="calc-handles-row" style={{ marginTop: 0, borderTop: 'none', paddingTop: 0 }}>
                   <div className="form-group" style={{ marginBottom: 0 }}>
                     <label>
-                      હેન્ડલ લંબાઈ (ઇંચ · ડિફોલ્ટ {COVER_DEFAULT_HANDLE_INCHES}")
+                      હેન્ડલ લંબાઈ (ઇંચ · સામાન્ય {COVER_DEFAULT_HANDLE_INCHES}")
                     </label>
                     <input
                       type="number"
+                      inputMode="decimal"
                       min="0"
                       step="1"
                       value={handleInches}
@@ -875,10 +1149,9 @@ export default function MaterialCalculator({
           </div>
 
           <SofaLayoutDiagram
-            mode={mode}
-            shape={shape}
             sections={sections}
             handleCount={num(handleCount)}
+            dimUnit={dimUnit}
           />
         </div>
 

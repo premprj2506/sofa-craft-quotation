@@ -5,8 +5,11 @@ import { formatMattressWarrantyLabel } from './settings.js';
 
 function cleanWhatsAppPhone(rawPhone) {
   if (!rawPhone) return '';
-  const digits = String(rawPhone).replace(/\D/g, '');
+  let digits = String(rawPhone).replace(/\D/g, '');
   if (!digits) return '';
+  if (digits.length === 11 && digits.startsWith('0')) {
+    digits = digits.slice(1);
+  }
   if (digits.length === 10) return '91' + digits;
   return digits;
 }
@@ -131,6 +134,9 @@ export function buildCurtainWhatsAppMessage(quote, settings) {
     lines.push(`📋 સ્ટેટસ: ${getStatusMeta(quote.status).label}`);
   }
 
+  if (settings?.quoteNote) {
+    lines.push('', `_${settings.quoteNote}_`);
+  }
   if (settings?.shopPhone) {
     lines.push(`\n📞 ${settings.shopPhone}`);
   }

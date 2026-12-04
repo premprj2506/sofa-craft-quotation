@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react';
-import { SERVICES } from '../constants/services';
+import { useEffect, useRef, useState } from 'react';
+import { BED_FOAM2_SHEET_SIZES, SERVICES } from '../constants/services';
 import {
   calcSubtotal,
   calcTotals,
   calcBreakdown,
 } from '../utils/calculations';
 import { generateId } from '../utils/id';
+import { getLocalDateStr } from '../utils/formatters';
 import { saveQuoteDraft, clearQuoteDraft } from '../utils/storage';
 import {
+  getBedRatePresetsFromSettings,
   getServiceDefaultsFromSettings,
   getMattressCompanies,
   getMattressCompany,
@@ -72,8 +74,15 @@ export function useQuoteBuilder({
   const [advance, setAdvance] = useState(d.advance || 0);
   const [status, setStatus] = useState(d.status || 'pending');
 
-  // Auto-persist active quotation draft across accidental refreshes
+  const draftTimerRef = useRef(null);
+
+  // Auto-persist active quotation draft across accidental refreshes (debounced)
   useEffect(() => {
+    if (draftTimerRef.current) {
+      clearTimeout(draftTimerRef.current);
+      draftTimerRef.current = null;
+    }
+
     const hasActiveDraft =
       Boolean(selectedService) ||
       cartItems.length > 0 ||
@@ -82,10 +91,10 @@ export function useQuoteBuilder({
 
     if (!hasActiveDraft) {
       clearQuoteDraft();
-      return;
+      return undefined;
     }
 
-    saveQuoteDraft({
+    const payload = {
       selectedService,
       sofaType,
       sofaCompany,
@@ -106,7 +115,30 @@ export function useQuoteBuilder({
       status,
       cartItems,
       editingQuoteId,
-    });
+    };
+
+    const flush = () => {
+      if (draftTimerRef.current) {
+        clearTimeout(draftTimerRef.current);
+        draftTimerRef.current = null;
+      }
+      saveQuoteDraft(payload);
+    };
+
+    draftTimerRef.current = setTimeout(flush, 250);
+    if (typeof window !== 'undefined') {
+      window.addEventListener('beforeunload', flush);
+    }
+
+    return () => {
+      if (draftTimerRef.current) {
+        clearTimeout(draftTimerRef.current);
+        draftTimerRef.current = null;
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('beforeunload', flush);
+      }
+    };
   }, [
     selectedService,
     sofaType,
@@ -137,7 +169,7 @@ export function useQuoteBuilder({
     setFormData({});
     setCustomerName('');
     setCustomerPhone('');
-    setQuotationDate(new Date().toISOString().split('T')[0]);
+    setQuotationDate(getLocalDateStr());
     setCommission(0);
     setGst(0);
     setDiscount(0);
@@ -195,7 +227,7 @@ export function useQuoteBuilder({
       setFormData(getServiceDefaultsFromSettings('cover', settings, 'simple'));
     } else if (id === 'bed') {
       setBedType('bed');
-      setFormData({ pricingMode: 'none' });
+      setFormData(getServiceDefaultsFromSettings('bed', settings));
     } else {
       setFormData(getServiceDefaultsFromSettings(id, settings));
     }
@@ -205,11 +237,12 @@ export function useQuoteBuilder({
   };
 
   const handleChangeField = (key, value) => {
-    if (key === 'pricingMode' || key === 'height' || key === 'width') {
-      if (selectedService === 'bed') {
-        setFormData((prev) => ({ ...prev, [key]: value }));
-        return;
-      }
+    if (
+      selectedService === 'bed' &&
+      ['pricingMode', 'height', 'width', 'sizeSummary', 'workType', 'materialType', 'foam2SheetSize'].includes(key)
+    ) {
+      setFormData((prev) => ({ ...prev, [key]: value }));
+      return;
     }
     const parsed = value === '' ? '' : Number(value);
     setFormData((prev) => ({
@@ -218,16 +251,31 @@ export function useQuoteBuilder({
     }));
   };
 
+  const handlePatchFields = (patch) => {
+    setFormData((prev) => ({
+      ...prev,
+      ...(patch || {}),
+    }));
+  };
+
   const handleChangeAdjustment = (key, value) => {
     if (key === 'status') {
       setStatus(value || 'pending');
       return;
     }
-    const val = value === '' ? '' : Number(value);
-    if (key === 'commission') setCommission(isNaN(val) ? 0 : val);
-    if (key === 'gst') setGst(isNaN(val) ? 0 : val);
-    if (key === 'discount') setDiscount(isNaN(val) ? 0 : val);
-    if (key === 'advance') setAdvance(isNaN(val) ? 0 : val);
+    if (value === '') {
+      if (key === 'commission') setCommission('');
+      if (key === 'gst') setGst('');
+      if (key === 'discount') setDiscount('');
+      if (key === 'advance') setAdvance('');
+      return;
+    }
+    const parsed = Number(value);
+    if (isNaN(parsed)) return;
+    if (key === 'commission') setCommission(Math.min(100, Math.max(0, parsed)));
+    if (key === 'gst') setGst(Math.min(100, Math.max(0, parsed)));
+    if (key === 'discount') setDiscount(Math.max(0, parsed));
+    if (key === 'advance') setAdvance(Math.max(0, parsed));
   };
 
   const handleCoverTypeChange = (type) => {
@@ -507,7 +555,7 @@ export function useQuoteBuilder({
     setCustomerName(quote.customerName === 'Unknown' ? '' : quote.customerName || '');
     setCustomerPhone(quote.customerPhone || '');
     setQuotationDate(
-      isEditMode ? quote.date : new Date().toISOString().split('T')[0]
+      isEditMode ? quote.date : getLocalDateStr()
     );
     setCommission(quote.commission || 0);
     setGst(quote.gst || 0);
@@ -660,6 +708,10 @@ export function useQuoteBuilder({
       typeof extraMaterial === 'object' ? extraMaterial?.recronQty || 0 : 0;
     const staplerQty =
       typeof extraMaterial === 'object' ? extraMaterial?.staplerQty || 0 : 0;
+    const foam2Qty =
+      typeof extraMaterial === 'object' ? extraMaterial?.foam2Qty || 0 : 0;
+    const foam1Qty =
+      typeof extraMaterial === 'object' ? extraMaterial?.foam1Qty || 0 : 0;
 
     if (targetService === 'reupholstery') {
       const defaults = getServiceDefaultsFromSettings('reupholstery', settings);
@@ -673,6 +725,35 @@ export function useQuoteBuilder({
         fevicol_qty: fevicolQty > 0 ? fevicolQty : defaults.fevicol_qty,
         madarpate_qty: madarpateQty > 0 ? madarpateQty : defaults.madarpate_qty,
         recron_qty: recronQty > 0 ? recronQty : defaults.recron_qty,
+        stapler_qty: staplerQty > 0 ? staplerQty : defaults.stapler_qty,
+      });
+    } else if (targetService === 'bed') {
+      const defaults = getServiceDefaultsFromSettings('bed', settings);
+      const bedRates = getBedRatePresetsFromSettings(settings);
+      const nextWorkType = extraMaterial?.workType || 'bed';
+      const nextMaterialType =
+        extraMaterial?.materialType === 'leather' ? 'leather' : 'kapad';
+      const nextSheetSize = extraMaterial?.foam2SheetSize || '3x6';
+      const sheetObj =
+        BED_FOAM2_SHEET_SIZES.find((sh) => sh.id === nextSheetSize) ||
+        BED_FOAM2_SHEET_SIZES[0];
+
+      setBedType(nextWorkType === 'bedback' ? 'bedback' : 'bed');
+      setFormData({
+        ...defaults,
+        workType: nextWorkType,
+        sizeSummary: extraMaterial?.sizeSummary || '',
+        materialType: nextMaterialType,
+        foam2SheetSize: sheetObj.id,
+        kapad_rate:
+          nextMaterialType === 'leather'
+            ? bedRates.leather_rate
+            : bedRates.kapad_rate,
+        kapad_qty: kapadMeters > 0 ? kapadMeters : defaults.kapad_qty,
+        foam2_rate: bedRates[sheetObj.rateKey] ?? bedRates.foam2_3x6_rate,
+        foam2_qty: foam2Qty > 0 ? foam2Qty : defaults.foam2_qty,
+        foam1_qty: foam1Qty > 0 ? foam1Qty : defaults.foam1_qty,
+        fevicol_qty: fevicolQty > 0 ? fevicolQty : defaults.fevicol_qty,
         stapler_qty: staplerQty > 0 ? staplerQty : defaults.stapler_qty,
       });
     } else if (targetService === 'cover') {
@@ -690,14 +771,17 @@ export function useQuoteBuilder({
     const extraParts = [];
     if (sponge4Sqft > 0) extraParts.push(`4" (${sponge4Sqft} ft)`);
     if (sponge2Qty > 0) extraParts.push(`2" (${sponge2Qty} નંગ)`);
+    if (foam2Qty > 0) extraParts.push(`2" (${foam2Qty} શીટ)`);
     if (sponge1Qty > 0) extraParts.push(`1" (${sponge1Qty} સીટ)`);
+    if (foam1Qty > 0) extraParts.push(`1" (${foam1Qty} શીટ)`);
     if (stanzoMeters > 0) extraParts.push(`સ્ટેન્ઝો (${stanzoMeters.toFixed(2)} m)`);
     if (fevicolQty > 0) extraParts.push(`ફેવિકોલ (${fevicolQty} લિ.)`);
     if (madarpateQty > 0) extraParts.push(`માદરપાટ (${madarpateQty} m)`);
     if (recronQty > 0) extraParts.push(`રેકરોન (${recronQty} m)`);
     if (staplerQty > 0) extraParts.push(`સ્ટેપલર પિન (${staplerQty} નંગ)`);
     const toastExtra =
-      targetService === 'reupholstery' && extraParts.length > 0
+      (targetService === 'reupholstery' || targetService === 'bed') &&
+      extraParts.length > 0
         ? ` + ${extraParts.join(' + ')}`
         : '';
     showToast(`કાપડ (${kapadMeters.toFixed(2)} મીટર)${toastExtra} કોટેશનમાં ઉમેરાયું!`);
@@ -708,6 +792,17 @@ export function useQuoteBuilder({
   const cancelCart = () => {
     setCartItems([]);
     clearQuoteDraft();
+    resetQuoteBuilder();
+    goToPage('home');
+  };
+
+  const exitActiveServiceKeepCart = () => {
+    setSelectedService(null);
+    setFormData({});
+    setMattressCompany(null);
+    setMattressThickness(null);
+    setMattressWarranty(null);
+    setMattressStep(1);
   };
 
   const showStickySidebar =
@@ -724,6 +819,7 @@ export function useQuoteBuilder({
     formData,
     coverType,
     bedType,
+    setBedType,
     cartItems,
     editingQuoteId,
     mattressStep,
@@ -750,6 +846,7 @@ export function useQuoteBuilder({
     handleSofaTypeChange,
     handleSofaCompanyChange,
     handleChangeField,
+    handlePatchFields,
     handleChangeAdjustment,
     handleCoverTypeChange,
     handleCustomerChange,
@@ -762,5 +859,6 @@ export function useQuoteBuilder({
     handleAddCurtainToMainQuote,
     handleTransferMaterialToQuote,
     cancelCart,
+    exitActiveServiceKeepCart,
   };
 }

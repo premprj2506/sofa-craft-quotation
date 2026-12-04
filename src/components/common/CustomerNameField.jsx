@@ -5,12 +5,13 @@ import {
 } from '../../utils/customers';
 
 export default function CustomerNameField({
+  inputId,
   value,
   phoneValue,
   onChangeName,
   onChangePhone,
   savedCustomers = [],
-  placeholder = 'e.g. રમેશભાઈ પટેલ',
+  placeholder = 'દા.ત. રમેશભાઈ પટેલ',
 }) {
   const [open, setOpen] = useState(false);
 
@@ -41,6 +42,7 @@ export default function CustomerNameField({
   return (
     <div className="autocomplete-wrap">
       <input
+        id={inputId}
         type="text"
         value={value || ''}
         placeholder={placeholder}
@@ -54,7 +56,7 @@ export default function CustomerNameField({
       />
       {showDropdown && (
         <div className="autocomplete-menu" role="listbox">
-          <div className="autocomplete-hint">અગાઉના ગ્રાહકો (Quick Fill)</div>
+          <div className="autocomplete-hint">અગાઉના ગ્રાહકો (ટચ કરીને ભરો)</div>
           {suggestions.map((cust) => (
             <button
               key={cust.key}

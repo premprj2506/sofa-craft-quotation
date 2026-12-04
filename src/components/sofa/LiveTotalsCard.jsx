@@ -1,4 +1,4 @@
-import { fmt, num } from '../../utils/formatters';
+import TotalsSummaryRows from '../common/TotalsSummaryRows';
 
 export default function LiveTotalsCard({
   totals,
@@ -7,44 +7,20 @@ export default function LiveTotalsCard({
   advance = 0,
 }) {
   const t = totals || {};
-  const adv = num(advance);
-  const balance = Math.max(0, num(t.grand) - adv);
 
   return (
     <div className="totals-card">
       <div className="form-section-title">કુલ હિસાબ</div>
-      <div className="total-row">
-        <span>પેટા-કુલ</span>
-        <span>₹ {fmt(t.sub)}</span>
-      </div>
-      <div className="total-row">
-        <span>+ કમિશન ({commission}%)</span>
-        <span>₹ {fmt(t.commission)}</span>
-      </div>
-      <div className="total-row">
-        <span>− ડિસ્કાઉન્ટ</span>
-        <span>- ₹ {fmt(t.disc)}</span>
-      </div>
-      <div className="total-row">
-        <span>+ જીએસટી ({gst}%)</span>
-        <span>₹ {fmt(t.gstAmt)}</span>
-      </div>
-      <div className="total-row grand">
-        <span>કુલ રકમ</span>
-        <span>₹ {fmt(t.grand)}</span>
-      </div>
-      {adv > 0 && (
-        <>
-          <div className="total-row" style={{ marginTop: '6px' }}>
-            <span>એડવાન્સ / બાનું</span>
-            <span>- ₹ {fmt(adv)}</span>
-          </div>
-          <div className="total-row balance-due">
-            <span>બાકી રકમ</span>
-            <span>₹ {fmt(balance)}</span>
-          </div>
-        </>
-      )}
+      <TotalsSummaryRows
+        sub={t.sub}
+        commissionPct={commission}
+        commissionAmt={t.commission}
+        discountAmt={t.disc}
+        gstPct={gst}
+        gstAmt={t.gstAmt}
+        grand={t.grand}
+        advance={advance}
+      />
     </div>
   );
 }

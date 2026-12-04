@@ -2,6 +2,8 @@ import { Fragment, useState } from 'react';
 import { fmtCurtain, num } from '../../utils/formatters';
 import { ORDER_STATUSES, getStatusMeta } from '../../constants/orderStatus';
 import { exportCurtainPDF } from '../../utils/pdfExport';
+import TotalsSummaryRows from '../common/TotalsSummaryRows';
+import ConfirmModal from '../common/ConfirmModal';
 import {
   buildCurtainWhatsAppMessage,
   shareOnWhatsApp,
@@ -31,6 +33,7 @@ export default function CurtainDetail({
   const [draftAdvance, setDraftAdvance] = useState(() =>
     quote?.advance > 0 ? String(quote.advance) : ''
   );
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   if (!quote) {
     return (
@@ -46,13 +49,10 @@ export default function CurtainDetail({
 
   const isMulti = Array.isArray(quote.windows) && quote.windows.length > 0;
   const adv = Math.max(0, num(quote.advance));
-  const balance = Math.max(0, num(quote.grandTotal) - adv);
   const statusMeta = getStatusMeta(quote.status);
 
   const handleDelete = () => {
-    if (window.confirm('આ પડદા કોટેશન ખરેખર ડિલીટ કરવું છે?')) {
-      onDelete(quote.id);
-    }
+    setConfirmDeleteOpen(true);
   };
 
   const handleWhatsApp = () => {
@@ -79,7 +79,14 @@ export default function CurtainDetail({
             <div className="logo-text">
               {settings?.shopName || 'Sofa Craft'}
             </div>
-            <div className="sub">પડદા એસ્ટિમેટ · #{quote.id}</div>
+            <div className="sub">
+              {settings?.shopTagline || 'પડદા એસ્ટિમેટ'} · #{quote.id}
+            </div>
+            {(settings?.shopPhone || settings?.shopAddress) && (
+              <div className="sub" style={{ marginTop: '4px' }}>
+                {[settings.shopPhone, settings.shopAddress].filter(Boolean).join(' · ')}
+              </div>
+            )}
           </div>
 
           <div className="quote-meta-grid">
@@ -118,14 +125,14 @@ export default function CurtainDetail({
                   </div>
                 </div>
                 <div className="meta-item">
-                  <div className="label">ચપટી (Fullness)</div>
+                  <div className="label">ચપટી</div>
                   <div className="value">{quote.measurements.fullness || '—'}</div>
                 </div>
               </>
             )}
           </div>
 
-          <div className="form-section-title">વિગતવાર ખર્ચ (Breakdown)</div>
+          <div className="form-section-title">વિગતવાર ખર્ચ</div>
           <table className="breakdown-table">
             <thead>
               <tr>
@@ -169,37 +176,22 @@ export default function CurtainDetail({
           <div className="form-section-title" style={{ marginTop: '20px' }}>
             કુલ રકમ
           </div>
-          <div className="total-row">
-            <span>પેટા-કુલ</span>
-            <span>{fmtCurtain(quote.subtotal)}</span>
-          </div>
-          <div className="total-row">
-            <span>+ કમિશન</span>
-            <span>{fmtCurtain(quote.commissionAmt)}</span>
-          </div>
-          <div className="total-row">
-            <span>+ જીએસટી</span>
-            <span>{fmtCurtain(quote.gstAmt)}</span>
-          </div>
-          <div className="total-row">
-            <span>− ડિસ્કાઉન્ટ</span>
-            <span>{fmtCurtain(quote.discount)}</span>
-          </div>
-          <div className="total-row grand curtain">
-            <span>કુલ રકમ</span>
-            <span>{fmtCurtain(quote.grandTotal)}</span>
-          </div>
-          {adv > 0 && (
-            <>
-              <div className="total-row">
-                <span>એડવાન્સ / બાનું</span>
-                <span>- {fmtCurtain(adv)}</span>
-              </div>
-              <div className="total-row balance-due">
-                <span>બાકી રકમ</span>
-                <span>{fmtCurtain(balance)}</span>
-              </div>
-            </>
+          <TotalsSummaryRows
+            sub={quote.subtotal}
+            commissionPct={quote.adjustments?.commission}
+            commissionAmt={quote.commissionAmt}
+            discountAmt={quote.discount}
+            gstPct={quote.adjustments?.gst}
+            gstAmt={quote.gstAmt}
+            grand={quote.grandTotal}
+            advance={adv}
+            showPctLabels={quote.adjustments?.commission != null || quote.adjustments?.gst != null}
+            grandClassName="curtain"
+            formatter={fmtCurtain}
+          />
+
+          {settings?.quoteNote && (
+            <div className="quote-footer-note">{settings.quoteNote}</div>
           )}
         </div>
       </div>
@@ -263,37 +255,51 @@ export default function CurtainDetail({
           onClick={() => exportCurtainPDF(quote, showToast, settings)}
         >
           <DownloadIcon size={17} />
-          <span>Download PDF</span>
+          <span>PDF ડાઉનલોડ</span>
         </button>
         <button type="button" className="btn btn-whatsapp" onClick={handleWhatsApp}>
           <WhatsAppIcon size={17} />
-          <span>WhatsApp</span>
+          <span>WhatsApp મોકલો</span>
         </button>
         <button type="button" className="btn btn-secondary" onClick={() => window.print()}>
           <PrintIcon size={17} />
-          <span>Print</span>
+          <span>પ્રિન્ટ</span>
         </button>
         {onEdit && (
           <button type="button" className="btn btn-secondary" onClick={() => onEdit(quote)}>
             <EditIcon size={17} />
-            <span>Edit (સુધારો)</span>
+            <span>સુધારો</span>
           </button>
         )}
         {onDuplicate && (
           <button type="button" className="btn btn-secondary" onClick={() => onDuplicate(quote)}>
             <CopyIcon size={17} />
-            <span>નકલ (Duplicate)</span>
+            <span>નકલ</span>
           </button>
         )}
         <button type="button" className="btn btn-danger" onClick={handleDelete}>
           <TrashIcon size={17} />
-          <span>Delete</span>
+          <span>ડિલીટ</span>
         </button>
         <button type="button" className="btn btn-outline" onClick={onBack}>
           <ArrowLeftIcon size={17} />
-          <span>Back</span>
+          <span>પાછા જાઓ</span>
         </button>
       </div>
+
+      <ConfirmModal
+        open={confirmDeleteOpen}
+        title="પડદા કોટેશન ડિલીટ કરવું છે?"
+        message="આ પડદા કોટેશન કાયમ માટે દૂર થઈ જશે."
+        confirmLabel="હા, ડિલીટ કરો"
+        cancelLabel="રદ કરો"
+        danger
+        onConfirm={() => {
+          setConfirmDeleteOpen(false);
+          onDelete(quote.id);
+        }}
+        onCancel={() => setConfirmDeleteOpen(false)}
+      />
     </div>
   );
 }

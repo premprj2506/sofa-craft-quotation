@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { extractSavedCustomers } from '../utils/customers';
+import { getLocalDateStr } from '../utils/formatters';
 import {
   saveSofaQuotations,
   saveCurtainQuotations,
@@ -127,7 +128,7 @@ export function useQuotations({
             ...quote,
             customer: {
               ...quote.customer,
-              date: new Date().toISOString().split('T')[0],
+              date: getLocalDateStr(),
             },
           },
       isEditing: isEditMode,
@@ -173,23 +174,31 @@ export function useQuotations({
     const mergedSofa = mergeById(quotations, backup.sofaQuotations);
     const mergedCurtain = mergeById(curtainQuotations, backup.curtainQuotations);
 
-    setQuotations(mergedSofa);
-    const okSofa = saveSofaQuotations(mergedSofa);
+    const prevSofa = quotations;
+    const prevCurtain = curtainQuotations;
+    const prevSettings = settings;
 
-    setCurtainQuotations(mergedCurtain);
-    const okCurtain = saveCurtainQuotations(mergedCurtain);
+    const okSofa = saveSofaQuotations(mergedSofa);
+    const okCurtain = okSofa ? saveCurtainQuotations(mergedCurtain) : false;
 
     let okSettings = true;
-    if (backup.settings) {
-      const safeSettings = normalizeSettings(backup.settings);
-      setSettings(safeSettings);
-      okSettings = saveSettings(safeSettings);
+    let nextSettings = null;
+    if (okSofa && okCurtain && backup.settings) {
+      nextSettings = normalizeSettings(backup.settings);
+      okSettings = saveSettings(nextSettings);
     }
 
     if (!okSofa || !okCurtain || !okSettings) {
-      showToast('ડેટા લોડ થયો, પરંતુ ડિવાઇસ સ્ટોરેજ ભરાયેલું હોવાથી બધું સેવ ન થયું!');
+      saveSofaQuotations(prevSofa);
+      saveCurtainQuotations(prevCurtain);
+      saveSettings(prevSettings);
+      showToast('રિસ્ટોર નિષ્ફળ ગયું — ડિવાઇસ સ્ટોરેજ ભરાયેલું હોવાથી કોઈ ફેરફાર સેવ ન થયો!');
       return;
     }
+
+    setQuotations(mergedSofa);
+    setCurtainQuotations(mergedCurtain);
+    if (nextSettings) setSettings(nextSettings);
 
     showToast(
       `રિસ્ટોર પૂર્ણ: ${mergedSofa.length} સોફા + ${mergedCurtain.length} પડદા કોટેશન!`

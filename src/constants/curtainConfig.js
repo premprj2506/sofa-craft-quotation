@@ -1,3 +1,37 @@
+function calcCurtainWindow(v, meta) {
+  const width = Number(v.width) || 0;
+  const height = Number(v.height) || 0;
+  const fullness = Number(v.fullness) || meta.defaultFullness;
+  const Wft = width / 12;
+
+  const rodCost = Wft * (Number(v[meta.rodRateKey]) || 0);
+  const hardwareCost =
+    (Number(v[meta.hwRateKey]) || 0) * (Number(v[meta.hwQtyKey]) || 0);
+  const beltFeet = Wft * fullness;
+  const beltCost = beltFeet * (Number(v.beltRate) || 0);
+  const pano = Number(v.panoWidth) || 54;
+  const panels = Math.ceil((width * fullness) / pano);
+  const meter = pano > 0 ? (panels * height) / 39.37 : 0;
+  const fabricCost = meter * (Number(v.fabricRate) || 0);
+  const sewingFeet = Wft * 1.5;
+  const sewingCost = sewingFeet * (Number(v.sewingRate) || 0);
+  const fittingCost = Number(v.fittingCost) || 0;
+
+  return [
+    { label: meta.rodLabel, value: rodCost },
+    { label: meta.hwLabel, value: hardwareCost },
+    { label: meta.beltLabel, value: beltCost },
+    {
+      label: `કાપડ ખર્ચ (${meter.toFixed(2)} મીટર, ${panels} પાટ)`,
+      value: fabricCost,
+      meter,
+      panels,
+    },
+    { label: meta.sewingLabel, value: sewingCost },
+    { label: meta.fittingLabel, value: fittingCost },
+  ];
+}
+
 export const CURTAIN_CONFIG = {
   eyelet: {
     id: 'eyelet',
@@ -14,33 +48,18 @@ export const CURTAIN_CONFIG = {
       { key: 'sewingRate', label: 'સિલાઈ કરવાની મજૂરી (₹/ફૂટ)', def: 60 },
       { key: 'fittingCost', label: 'પડદા લાગવાની મજૂરી (₹)', def: 200 },
     ],
-    calc: function (v) {
-      const Wft = (v.width || 0) / 12;
-      const pipeCost = Wft * (v.pipeRate || 0);
-      const socketCost = (v.socketRate || 0) * (v.socketQty || 0);
-      const beltFeet = Wft * (v.fullness || 2);
-      const beltCost = beltFeet * (v.beltRate || 0);
-      const pano = v.panoWidth || 54;
-      const panels = Math.ceil(((v.width || 0) * (v.fullness || 2)) / pano);
-      const meter = pano > 0 ? (panels * (v.height || 0)) / 39.37 : 0;
-      const fabricCost = meter * (v.fabricRate || 0);
-      const sewingFeet = Wft * 1.5;
-      const sewingCost = sewingFeet * (v.sewingRate || 0);
-      const fittingCost = v.fittingCost || 0;
-      return [
-        { label: 'પાઇપ ખર્ચ', value: pipeCost },
-        { label: 'શોકેટ ખર્ચ', value: socketCost },
-        { label: 'બેલ્ટ મજૂરી', value: beltCost },
-        {
-          label: `કાપડ ખર્ચ (${meter.toFixed(2)} મીટર, ${panels} પાટ)`,
-          value: fabricCost,
-          meter,
-          panels,
-        },
-        { label: 'સિલાઈ મજૂરી', value: sewingCost },
-        { label: 'પડદા લાગવાની મજૂરી', value: fittingCost },
-      ];
-    },
+    calc: (v) =>
+      calcCurtainWindow(v, {
+        defaultFullness: 2,
+        rodRateKey: 'pipeRate',
+        hwRateKey: 'socketRate',
+        hwQtyKey: 'socketQty',
+        rodLabel: 'પાઇપ ખર્ચ',
+        hwLabel: 'શોકેટ ખર્ચ',
+        beltLabel: 'બેલ્ટ મજૂરી',
+        sewingLabel: 'સિલાઈ મજૂરી',
+        fittingLabel: 'પડદા લાગવાની મજૂરી',
+      }),
   },
   arabian: {
     id: 'arabian',
@@ -57,33 +76,18 @@ export const CURTAIN_CONFIG = {
       { key: 'sewingRate', label: 'સિલાઈ કરવાની મજૂરી (₹/ફૂટ)', def: 60 },
       { key: 'fittingCost', label: 'પડદા લાગવાની મજૂરી (₹)', def: 200 },
     ],
-    calc: function (v) {
-      const Wft = (v.width || 0) / 12;
-      const channelCost = Wft * (v.channelRate || 0);
-      const clampCost = (v.clampRate || 0) * (v.clampQty || 0);
-      const beltFeet = Wft * (v.fullness || 2);
-      const beltCost = beltFeet * (v.beltRate || 0);
-      const pano = v.panoWidth || 54;
-      const panels = Math.ceil(((v.width || 0) * (v.fullness || 2)) / pano);
-      const meter = pano > 0 ? (panels * (v.height || 0)) / 39.37 : 0;
-      const fabricCost = meter * (v.fabricRate || 0);
-      const sewingFeet = Wft * 1.5;
-      const sewingCost = sewingFeet * (v.sewingRate || 0);
-      const fittingCost = v.fittingCost || 0;
-      return [
-        { label: 'ચેનલ ખર્ચ', value: channelCost },
-        { label: 'કલેમ્પ ખર્ચ', value: clampCost },
-        { label: 'બેલ્ટ મજૂરી', value: beltCost },
-        {
-          label: `કાપડ ખર્ચ (${meter.toFixed(2)} મીટર, ${panels} પાટ)`,
-          value: fabricCost,
-          meter,
-          panels,
-        },
-        { label: 'સિલાઈ મજૂરી', value: sewingCost },
-        { label: 'પડદા લાગવાની મજૂરી', value: fittingCost },
-      ];
-    },
+    calc: (v) =>
+      calcCurtainWindow(v, {
+        defaultFullness: 2,
+        rodRateKey: 'channelRate',
+        hwRateKey: 'clampRate',
+        hwQtyKey: 'clampQty',
+        rodLabel: 'ચેનલ ખર્ચ',
+        hwLabel: 'કલેમ્પ ખર્ચ',
+        beltLabel: 'બેલ્ટ મજૂરી',
+        sewingLabel: 'સિલાઈ મજૂરી',
+        fittingLabel: 'પડદા લાગવાની મજૂરી',
+      }),
   },
   flatPleat: {
     id: 'flatPleat',
@@ -100,32 +104,17 @@ export const CURTAIN_CONFIG = {
       { key: 'sewingRate', label: 'પ્રીમિયમ સિલાઈ મજૂરી (₹/ફૂટ)', def: 25 },
       { key: 'fittingCost', label: 'ઇન્સ્ટોલેશન મજૂરી (₹)', def: 250 },
     ],
-    calc: function (v) {
-      const Wft = (v.width || 0) / 12;
-      const channelCost = Wft * (v.channelRate || 0);
-      const runnerCost = (v.runnerRate || 0) * (v.runnerQty || 0);
-      const beltFeet = Wft * (v.fullness || 2.25);
-      const beltCost = beltFeet * (v.beltRate || 0);
-      const pano = v.panoWidth || 54;
-      const panels = Math.ceil(((v.width || 0) * (v.fullness || 2.25)) / pano);
-      const meter = pano > 0 ? (panels * (v.height || 0)) / 39.37 : 0;
-      const fabricCost = meter * (v.fabricRate || 0);
-      const sewingFeet = Wft * 1.5;
-      const sewingCost = sewingFeet * (v.sewingRate || 0);
-      const fittingCost = v.fittingCost || 0;
-      return [
-        { label: 'હેવી ડ્યુટી ચેનલ ખર્ચ', value: channelCost },
-        { label: 'રનર/કલેમ્પ ખર્ચ', value: runnerCost },
-        { label: 'સ્પેશિયલ બેલ્ટ મજૂરી', value: beltCost },
-        {
-          label: `કાપડ ખર્ચ (${meter.toFixed(2)} મીટર, ${panels} પાટ)`,
-          value: fabricCost,
-          meter,
-          panels,
-        },
-        { label: 'પ્રીમિયમ સિલાઈ મજૂરી', value: sewingCost },
-        { label: 'ઇન્સ્ટોલેશન મજૂરી', value: fittingCost },
-      ];
-    },
+    calc: (v) =>
+      calcCurtainWindow(v, {
+        defaultFullness: 2.25,
+        rodRateKey: 'channelRate',
+        hwRateKey: 'runnerRate',
+        hwQtyKey: 'runnerQty',
+        rodLabel: 'હેવી ડ્યુટી ચેનલ ખર્ચ',
+        hwLabel: 'રનર/કલેમ્પ ખર્ચ',
+        beltLabel: 'સ્પેશિયલ બેલ્ટ મજૂરી',
+        sewingLabel: 'પ્રીમિયમ સિલાઈ મજૂરી',
+        fittingLabel: 'ઇન્સ્ટોલેશન મજૂરી',
+      }),
   },
 };

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CURTAIN_CONFIG } from '../../constants/curtainConfig';
-import { num, fmtCurtain } from '../../utils/formatters';
+import { num, fmtCurtain, getLocalDateStr } from '../../utils/formatters';
+import { calcTotals } from '../../utils/calculations';
 import { generateId } from '../../utils/id';
 import {
   loadCurtainQuotations,
@@ -13,9 +14,10 @@ import {
 } from '../../utils/whatsappShare';
 import { ORDER_STATUSES, getStatusMeta } from '../../constants/orderStatus';
 import CurtainList from './CurtainList';
-import CustomerNameField from '../common/CustomerNameField';
+import CustomerForm from '../common/CustomerForm';
 import CollapsibleCard from '../common/CollapsibleCard';
 import MobileStickyBar from '../common/MobileStickyBar';
+import TotalsSummaryRows from '../common/TotalsSummaryRows';
 import {
   ArrowLeftIcon,
   CurtainIcon,
@@ -88,7 +90,7 @@ export default function CurtainCalculator({
       : {
           name: '',
           phone: '',
-          date: new Date().toISOString().split('T')[0],
+          date: getLocalDateStr(),
         }
   );
 
@@ -178,11 +180,29 @@ export default function CurtainCalculator({
   );
   const subtotal = addedSubtotal + (includeActiveInTotal ? activeSubtotal : 0);
 
-  const commissionAmt = (subtotal * num(adjustments.commission)) / 100;
-  const afterCommission = subtotal + commissionAmt;
-  const gstAmt = (afterCommission * num(adjustments.gst)) / 100;
-  const afterGst = afterCommission + gstAmt;
-  const grandTotal = Math.max(0, afterGst - num(adjustments.discount));
+  const curtainTotals = calcTotals({
+    subtotal,
+    commission: adjustments.commission,
+    gst: adjustments.gst,
+    discount: adjustments.discount,
+  });
+  const commissionAmt = curtainTotals.commission;
+  const gstAmt = curtainTotals.gstAmt;
+  const grandTotal = curtainTotals.grand;
+
+  const handleAdjustmentChange = (key, value) => {
+    if (value === '') {
+      setAdjustments((prev) => ({ ...prev, [key]: '' }));
+      return;
+    }
+    const parsed = Number(value);
+    if (isNaN(parsed)) return;
+    const clamped =
+      key === 'commission' || key === 'gst'
+        ? Math.min(100, Math.max(0, parsed))
+        : Math.max(0, parsed);
+    setAdjustments((prev) => ({ ...prev, [key]: clamped }));
+  };
 
   const handleAddWindow = () => {
     if (!hasActiveDimensions) {
@@ -382,6 +402,7 @@ export default function CurtainCalculator({
     return (
       <CurtainList
         quotations={savedQuotes}
+        settings={settings}
         onBack={() => setViewMode('calculator')}
         onDelete={handleDeleteQuotation}
         showToast={showToast}
@@ -402,12 +423,12 @@ export default function CurtainCalculator({
         </button>
         <div>
           <h2 className="form-title">
-            {isEditing ? 'પડદા કોટેશન સુધારો' : 'પડદા એસ્ટિમેટ (Curtain Estimation)'}
+            {isEditing ? 'પડદા કોટેશન સુધારો' : 'પડદા એસ્ટિમેટ'}
           </h2>
         </div>
         <span className="form-badge maroon">
           <CurtainIcon size={14} />
-          <span>{cfg.englishName}</span>
+          <span>{cfg.name}</span>
         </span>
         <div style={{ marginLeft: 'auto' }}>
           <button
@@ -417,7 +438,7 @@ export default function CurtainCalculator({
             onClick={() => setViewMode('list')}
           >
             <QuotesIcon size={16} />
-            <span>સેવ કરેલા ({savedQuotes.length})</span>
+            <span>પડદા કોટેશન ({savedQuotes.length})</span>
           </button>
         </div>
       </div>
@@ -425,50 +446,27 @@ export default function CurtainCalculator({
       <div className="workspace-grid">
         {/* Left Column: Inputs */}
         <div className="workspace-main">
-          <div className="form-card">
-            <div className="form-section-title">ગ્રાહક ની વિગત</div>
-            <div className="form-row three customer-grid" style={{ marginBottom: 0 }}>
-              <div className="form-group customer-name-col">
-                <label>ગ્રાહકનું નામ</label>
-                <CustomerNameField
-                  value={customer.name}
-                  phoneValue={customer.phone}
-                  savedCustomers={savedCustomers}
-                  placeholder="e.g. નરેશભાઈ"
-                  onChangeName={(val) =>
-                    setCustomer((prev) => ({ ...prev, name: val }))
-                  }
-                  onChangePhone={(val) =>
-                    setCustomer((prev) => ({ ...prev, phone: val }))
-                  }
-                />
-              </div>
-              <div className="form-group">
-                <label>ફોન નંબર</label>
-                <input
-                  type="text"
-                  value={customer.phone}
-                  placeholder="e.g. 9876543210"
-                  onChange={(e) =>
-                    setCustomer((prev) => ({ ...prev, phone: e.target.value }))
-                  }
-                />
-              </div>
-              <div className="form-group">
-                <label>તારીખ</label>
-                <input
-                  type="date"
-                  value={customer.date}
-                  onChange={(e) =>
-                    setCustomer((prev) => ({ ...prev, date: e.target.value }))
-                  }
-                />
-              </div>
-            </div>
-          </div>
+          <CustomerForm
+            title="ગ્રાહકની વિગતો"
+            customerName={customer.name}
+            customerPhone={customer.phone}
+            quotationDate={customer.date}
+            savedCustomers={savedCustomers}
+            namePlaceholder="દા.ત. નરેશભાઈ"
+            phonePlaceholder="દા.ત. 9876543210"
+            onChange={(field, val) => {
+              if (field === 'customerName') {
+                setCustomer((prev) => ({ ...prev, name: val }));
+              } else if (field === 'customerPhone') {
+                setCustomer((prev) => ({ ...prev, phone: val }));
+              } else if (field === 'quotationDate') {
+                setCustomer((prev) => ({ ...prev, date: val }));
+              }
+            }}
+          />
 
           <div className="form-card no-print">
-            <div className="form-section-title">પડદા નો પ્રકાર અને રૂમ/બારી</div>
+            <div className="form-section-title">પડદાનો પ્રકાર અને રૂમ/બારી</div>
             <div className="tab-group curtain-type-tabs" style={{ marginBottom: '14px' }}>
               {Object.keys(CURTAIN_CONFIG).map((key) => {
                 const item = CURTAIN_CONFIG[key];
@@ -477,9 +475,10 @@ export default function CurtainCalculator({
                     key={key}
                     type="button"
                     className={`tab maroon ${currentType === key ? 'active' : ''}`}
+                    title={item.englishName}
                     onClick={() => handleSelectType(key)}
                   >
-                    {item.name} ({item.englishName})
+                    {item.name}
                   </button>
                 );
               })}
@@ -502,45 +501,51 @@ export default function CurtainCalculator({
             <div className="form-section-title">માપ અને પ્લીટિંગ ({roomName || 'બારી'})</div>
             <div className="form-row three curtain-dims-row" style={{ marginBottom: 0 }}>
               <div className="form-group">
-                <label className="dim-label-arrow">
+                <label className="dim-label-arrow" htmlFor="curtain-height">
                   <span className="dim-arrow-badge">
                     <ArrowVerticalIcon size={13} />
                   </span>
                   <span>ઊંચાઈ (ઇંચ)</span>
                 </label>
                 <input
+                  id="curtain-height"
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   step="0.5"
                   value={measurements.height}
-                  placeholder="e.g. 84"
+                  placeholder="દા.ત. 84"
                   onChange={(e) =>
                     setMeasurements((prev) => ({ ...prev, height: e.target.value }))
                   }
                 />
               </div>
               <div className="form-group">
-                <label className="dim-label-arrow">
+                <label className="dim-label-arrow" htmlFor="curtain-width">
                   <span className="dim-arrow-badge">
                     <ArrowHorizontalIcon size={13} />
                   </span>
                   <span>લંબાઈ / પહોળાઈ (ઇંચ)</span>
                 </label>
                 <input
+                  id="curtain-width"
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   step="0.5"
                   value={measurements.width}
-                  placeholder="e.g. 60"
+                  placeholder="દા.ત. 60"
                   onChange={(e) =>
                     setMeasurements((prev) => ({ ...prev, width: e.target.value }))
                   }
                 />
               </div>
               <div className="form-group curtain-fullness-col">
-                <label>ચપટી / Fullness</label>
+                <label htmlFor="curtain-fullness">ચપટી</label>
                 <input
+                  id="curtain-fullness"
                   type="number"
+                  inputMode="decimal"
                   step="0.05"
                   min="1"
                   value={measurements.fullness}
@@ -567,9 +572,11 @@ export default function CurtainCalculator({
                     : f.def;
                 return (
                   <div key={f.key} className="form-group">
-                    <label>{f.label}</label>
+                    <label htmlFor={`curtain-dyn-${f.key}`}>{f.label}</label>
                     <input
+                      id={`curtain-dyn-${f.key}`}
                       type="number"
+                      inputMode="decimal"
                       min="0"
                       step="0.5"
                       value={currentVal}
@@ -597,63 +604,54 @@ export default function CurtainCalculator({
           >
             <div className="form-row three compact-three">
               <div className="form-group">
-                <label>કમિશન (%)</label>
+                <label htmlFor="curtain-adj-commission">કમિશન (%)</label>
                 <input
+                  id="curtain-adj-commission"
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   max="100"
                   step="0.5"
                   value={adjustments.commission}
-                  onChange={(e) =>
-                    setAdjustments((prev) => ({
-                      ...prev,
-                      commission: e.target.value,
-                    }))
-                  }
+                  onChange={(e) => handleAdjustmentChange('commission', e.target.value)}
                 />
               </div>
               <div className="form-group">
-                <label>જીએસટી (%)</label>
+                <label htmlFor="curtain-adj-gst">જીએસટી (%)</label>
                 <input
+                  id="curtain-adj-gst"
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   max="100"
                   step="0.5"
                   value={adjustments.gst}
-                  onChange={(e) =>
-                    setAdjustments((prev) => ({ ...prev, gst: e.target.value }))
-                  }
+                  onChange={(e) => handleAdjustmentChange('gst', e.target.value)}
                 />
               </div>
               <div className="form-group">
-                <label>ડિસ્કાઉન્ટ (₹)</label>
+                <label htmlFor="curtain-adj-discount">ડિસ્કાઉન્ટ (₹)</label>
                 <input
+                  id="curtain-adj-discount"
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   value={adjustments.discount}
-                  onChange={(e) =>
-                    setAdjustments((prev) => ({
-                      ...prev,
-                      discount: e.target.value,
-                    }))
-                  }
+                  onChange={(e) => handleAdjustmentChange('discount', e.target.value)}
                 />
               </div>
             </div>
 
             <div className="form-row mobile-stack" style={{ marginBottom: 0, alignItems: 'end' }}>
               <div className="form-group">
-                <label>એડવાન્સ / બાનું (₹)</label>
+                <label htmlFor="curtain-adj-advance">એડવાન્સ / બાનું (₹)</label>
                 <input
+                  id="curtain-adj-advance"
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   value={adjustments.advance}
-                  onChange={(e) =>
-                    setAdjustments((prev) => ({
-                      ...prev,
-                      advance: e.target.value,
-                    }))
-                  }
+                  onChange={(e) => handleAdjustmentChange('advance', e.target.value)}
                 />
               </div>
               <div className="form-group">
@@ -744,40 +742,18 @@ export default function CurtainCalculator({
                     <span>{fmtCurtain(addedSubtotal)}</span>
                   </div>
                 )}
-                <div className="total-row">
-                  <span>પેટા-કુલ (Subtotal)</span>
-                  <span>{fmtCurtain(subtotal)}</span>
-                </div>
-                <div className="total-row">
-                  <span>+ કમિશન ({adjustments.commission}%)</span>
-                  <span>{fmtCurtain(commissionAmt)}</span>
-                </div>
-                <div className="total-row">
-                  <span>+ જીએસટી (GST {adjustments.gst}%)</span>
-                  <span>{fmtCurtain(gstAmt)}</span>
-                </div>
-                <div className="total-row">
-                  <span>− ડિસ્કાઉન્ટ (Discount)</span>
-                  <span>{fmtCurtain(num(adjustments.discount))}</span>
-                </div>
-                <div className="total-row grand curtain">
-                  <span>કુલ રકમ (Grand Total)</span>
-                  <span>{fmtCurtain(grandTotal)}</span>
-                </div>
-                {num(adjustments.advance) > 0 && (
-                  <>
-                    <div className="total-row" style={{ marginTop: '6px' }}>
-                      <span>એડવાન્સ / બાનું (Advance)</span>
-                      <span>− {fmtCurtain(num(adjustments.advance))}</span>
-                    </div>
-                    <div className="total-row balance-due">
-                      <span>બાકી રકમ (Balance Due)</span>
-                      <span>
-                        {fmtCurtain(Math.max(0, grandTotal - num(adjustments.advance)))}
-                      </span>
-                    </div>
-                  </>
-                )}
+                <TotalsSummaryRows
+                  sub={subtotal}
+                  commissionPct={adjustments.commission}
+                  commissionAmt={commissionAmt}
+                  discountAmt={num(adjustments.discount)}
+                  gstPct={adjustments.gst}
+                  gstAmt={gstAmt}
+                  grand={grandTotal}
+                  advance={adjustments.advance}
+                  grandClassName="curtain"
+                  formatter={fmtCurtain}
+                />
               </div>
 
               <div className="side-actions no-print">
@@ -796,7 +772,7 @@ export default function CurtainCalculator({
                     onClick={handleTransferToCombinedQuote}
                   >
                     <CartPlusIcon size={17} />
-                    <span>મુખ્ય કોટેશનમાં ઉમેરો (Sofa + પડદા)</span>
+                    <span>મુખ્ય કોટેશનમાં ઉમેરો (સોફા + પડદા)</span>
                   </button>
                 )}
                 <button
@@ -805,7 +781,7 @@ export default function CurtainCalculator({
                   onClick={handleSaveQuotation}
                 >
                   <CheckIcon size={17} />
-                  <span>{isEditing ? 'અપડેટ કરો (Update)' : 'સેવ કરો (Save Quote)'}</span>
+                  <span>{isEditing ? 'કોટેશન અપડેટ કરો' : 'કોટેશન સેવ કરો'}</span>
                 </button>
                 <button
                   type="button"
@@ -813,7 +789,7 @@ export default function CurtainCalculator({
                   onClick={handleWhatsApp}
                 >
                   <WhatsAppIcon size={17} />
-                  <span>WhatsApp પર મોકલો</span>
+                  <span>WhatsApp મોકલો</span>
                 </button>
                 <button
                   type="button"

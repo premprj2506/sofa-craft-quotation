@@ -185,13 +185,13 @@ export default function MaterialSummaryPanel({
               <div className="mat-kpi-tile">
                 <div className="mat-kpi-label">માદરપાટ ({madarpat.pano}" પનો)</div>
                 <div className="mat-kpi-val">{madarpat.meters} મીટર</div>
-                <div className="mat-kpi-note">{madarpat.lines} લાઈન · ૦.૫m રાઉન્ડ</div>
+                <div className="mat-kpi-note">{madarpat.lines} લાઈન · 0.5 મી. મુજબ</div>
               </div>
 
               <div className="mat-kpi-tile">
                 <div className="mat-kpi-label">રેકરોન (ફક્ત બેઠક)</div>
                 <div className="mat-kpi-val">{recron.meters} મીટર</div>
-                <div className="mat-kpi-note">{recron.lines} લાઈન · ૦.૨૫m રાઉન્ડ</div>
+                <div className="mat-kpi-note">{recron.lines} લાઈન · 0.25 મી. મુજબ</div>
               </div>
 
               <div className="mat-kpi-tile">
@@ -280,7 +280,7 @@ export default function MaterialSummaryPanel({
               <span className="calc-details-tag">1 મી. = {INCHES_PER_METER}"</span>
             </span>
             <span className="calc-details-action">
-              {showDetails ? 'બંધ કરો ▲' : 'જુઓ ▼'}
+              {showDetails ? 'બંધ કરો ▲' : 'વિગત જુઓ ▼'}
             </span>
           </button>
 

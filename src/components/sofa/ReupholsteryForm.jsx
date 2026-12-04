@@ -10,13 +10,13 @@ export default function ReupholsteryForm({ formData, onChangeField }) {
 
   return (
     <div className="form-card">
-      <div className="form-section-title">Materials & Costs (સામગ્રી અને ખર્ચ)</div>
+      <div className="form-section-title">સામગ્રી અને ખર્ચ</div>
 
       <div className="reup-col-headers">
-        <div>Item (સામગ્રી)</div>
-        <div>Rate (₹)</div>
-        <div>Qty / માપ</div>
-        <div style={{ textAlign: 'right' }}>Amount</div>
+        <div>સામગ્રી</div>
+        <div>દર (₹)</div>
+        <div>માપ / જથ્થો</div>
+        <div style={{ textAlign: 'right' }}>રકમ</div>
       </div>
 
       {REUPHOLSTERY_ITEMS.map((item) => {
@@ -72,9 +72,9 @@ export default function ReupholsteryForm({ formData, onChangeField }) {
       <div className="labour-highlight">
         <div className="labour-row">
           <div className="item-label labour-title-cell" style={{ color: 'var(--accent)', fontWeight: 600, padding: 0 }}>
-            Labour (મજૂરી)
+            મજૂરી
             <div style={{ fontSize: '11px', fontWeight: 400, color: 'var(--text3)', marginTop: '2px' }}>
-              flat rate (default: 0)
+              નક્કી મજૂરી (સામાન્ય: ₹0)
             </div>
           </div>
           <div className="form-group labour-input-cell" style={{ margin: 0 }}>

@@ -447,19 +447,27 @@ export function packRectanglesIntoPano(
 export function calculateBedMaterial({
   lengthFt = 6,
   widthFt = 5,
+  lengthInches: rawLengthInches,
+  widthInches: rawWidthInches,
   pattaHeightInches = 13,
   designType = 'simple',
   bedCount = 1,
   panoInches = BED_PANO_INCHES,
 } = {}) {
-  const L = Math.max(0, num(lengthFt));
-  const W = Math.max(0, num(widthFt));
+  const hasExplicitL = rawLengthInches !== undefined && rawLengthInches !== '';
+  const hasExplicitW = rawWidthInches !== undefined && rawWidthInches !== '';
+  const lengthInches = hasExplicitL
+    ? Math.max(0, round2(num(rawLengthInches)))
+    : round2(Math.max(0, num(lengthFt)) * 12);
+  const widthInches = hasExplicitW
+    ? Math.max(0, round2(num(rawWidthInches)))
+    : round2(Math.max(0, num(widthFt)) * 12);
+  const L = round2(lengthInches / 12);
+  const W = round2(widthInches / 12);
   const H = Math.max(0, num(pattaHeightInches));
   const count = Math.max(0, Math.floor(num(bedCount)));
   const pano = Math.max(12, num(panoInches) || BED_PANO_INCHES);
 
-  const lengthInches = round2(L * 12);
-  const widthInches = round2(W * 12);
   const isLining = designType === 'lining';
   const kapadAllowance = isLining ? BED_ALLOWANCE_LINING : BED_ALLOWANCE_SIMPLE;
 
@@ -467,7 +475,7 @@ export function calculateBedMaterial({
   const linesPerPano =
     stripWidthInches > 0 ? Math.max(1, Math.floor(pano / stripWidthInches)) : 0;
 
-  const hasValidBed = count > 0 && H > 0 && (L > 0 || W > 0);
+  const hasValidBed = count > 0 && H > 0 && (lengthInches > 0 || widthInches > 0);
 
   if (!hasValidBed) {
     return {

@@ -1,17 +1,30 @@
-import { PlusIcon, TrashIcon } from '../common/Icons';
+import {
+  ArrowHorizontalIcon,
+  ArrowVerticalIcon,
+  PlusIcon,
+  TrashIcon,
+} from '../common/Icons';
+
+function DimArrowLabel({ axis, children }) {
+  return (
+    <label className="dim-label-arrow">
+      <span className="dim-arrow-badge">
+        {axis === 'h' ? (
+          <ArrowHorizontalIcon size={13} />
+        ) : (
+          <ArrowVerticalIcon size={13} />
+        )}
+      </span>
+      <span>{children}</span>
+    </label>
+  );
+}
 
 const BEDBACK_TYPES = [
   { id: 'sidho', label: '૧. સીધો ટેકો' },
   { id: 'bhag', label: '૨. ભાગ વાળો' },
   { id: 'tanka', label: '૩. ટાંકા વાળો' },
   { id: 'custom', label: '૪. કસ્ટમ' },
-];
-
-const BEDBACK_PRESETS = [
-  { id: '100x36', label: '100" × 36"', w: '100', h: '36' },
-  { id: '72x26', label: '72" × 26" (6 ફૂટ)', w: '72', h: '26' },
-  { id: '60x30', label: '60" × 30" (5 ફૂટ)', w: '60', h: '30' },
-  { id: '36x26', label: '36" × 26"', w: '36', h: '26' },
 ];
 
 const UNTOUCHED_DEFAULTS = new Set(['100x36', '72x26', '36x26']);
@@ -230,7 +243,7 @@ export default function BedbackSectionForm({
 
   return (
     <div className="form-card no-print">
-      <div className="form-section-title">{stepLabel} બેડ-બેક (Headboard) વિગત</div>
+      <div className="form-section-title">{stepLabel} બેડ-બેક (ટેકા) ની વિગત</div>
 
       {/* Bedback Type Tabs */}
       <div style={{ marginBottom: '14px' }}>
@@ -271,7 +284,7 @@ export default function BedbackSectionForm({
               marginBottom: '6px',
             }}
           >
-            કાપડ / લેધર પસંદગી (54" પનો કટિંગ નિયમ):
+            કાપડ કે લેધર પસંદ કરો (54" પનો):
           </label>
           <div className="tab-group" style={{ marginBottom: 0 }}>
             <button
@@ -292,28 +305,10 @@ export default function BedbackSectionForm({
         </div>
       )}
 
-      {/* Quick Dimensions Presets */}
-      <div className="quick-examples-row" style={{ marginBottom: '12px' }}>
-        <span className="quick-ex-label">ઝડપી માપ:</span>
-        {BEDBACK_PRESETS.map((preset) => (
-          <button
-            key={preset.id}
-            type="button"
-            className="btn-chip"
-            onClick={() => {
-              onChangeField('widthInches', preset.w);
-              onChangeField('heightInches', preset.h);
-            }}
-          >
-            {preset.label}
-          </button>
-        ))}
-      </div>
-
       {/* Overall Dimensions + Count */}
       <div className="form-row three">
         <div className="form-group">
-          <label>કુલ પહોળાઈ (ઇંચ)</label>
+          <DimArrowLabel axis="h">કુલ પહોળાઈ (ઇંચ)</DimArrowLabel>
           <input
             type="number"
             inputMode="decimal"
@@ -326,7 +321,7 @@ export default function BedbackSectionForm({
           />
         </div>
         <div className="form-group">
-          <label>કુલ ઊંચાઈ (ઇંચ)</label>
+          <DimArrowLabel axis="v">કુલ ઊંચાઈ (ઇંચ)</DimArrowLabel>
           <input
             type="number"
             inputMode="decimal"
@@ -357,7 +352,7 @@ export default function BedbackSectionForm({
         <div className="bedback-subpanel">
           <div className="calc-card-head-row" style={{ marginBottom: '10px' }}>
             <span style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--text)' }}>
-              સીધો ટેકો — ભાગની ગોઠવણ (+4" કટિંગ · +5" ૨" ફોમ)
+              સીધો ટેકો — ભાગની ગોઠવણ
             </span>
             <div className="tab-group calc-mode-pills" style={{ marginBottom: 0 }}>
               <button
@@ -390,7 +385,7 @@ export default function BedbackSectionForm({
                 <div key={part.id} className="bedback-part-row">
                   <span className="sec-num">{idx + 1}</span>
                   <div className="form-group" style={{ marginBottom: 0, flex: 1 }}>
-                    <label>ભાગ {idx + 1} પહોળાઈ (ઇંચ)</label>
+                    <DimArrowLabel axis="h">ભાગ {idx + 1} પહોળાઈ (ઇંચ)</DimArrowLabel>
                     <input
                       type="number"
                       inputMode="decimal"
@@ -405,7 +400,7 @@ export default function BedbackSectionForm({
                     />
                   </div>
                   <div className="form-group" style={{ marginBottom: 0, flex: 1 }}>
-                    <label>ઊંચાઈ (ઇંચ)</label>
+                    <DimArrowLabel axis="v">ઊંચાઈ (ઇંચ)</DimArrowLabel>
                     <input
                       type="number"
                       inputMode="decimal"
@@ -447,7 +442,7 @@ export default function BedbackSectionForm({
                   onClick={addSidhoPart}
                 >
                   <PlusIcon size={14} />
-                  <span>+ બીજો ભાગ ઉમેરો</span>
+                  <span>બીજો ભાગ ઉમેરો</span>
                 </button>
               </div>
             </div>
@@ -483,7 +478,7 @@ export default function BedbackSectionForm({
           {bhagMode === 'equal' ? (
             <div className="form-row three" style={{ marginBottom: 0 }}>
               <div className="form-group">
-                <label>ભાગ પહોળાઈ (ઇંચ)</label>
+                <DimArrowLabel axis="h">ભાગ પહોળાઈ (ઇંચ)</DimArrowLabel>
                 <input
                   type="number"
                   inputMode="decimal"
@@ -501,7 +496,7 @@ export default function BedbackSectionForm({
                 />
               </div>
               <div className="form-group">
-                <label>ભાગ ઊંચાઈ (ઇંચ)</label>
+                <DimArrowLabel axis="v">ભાગ ઊંચાઈ (ઇંચ)</DimArrowLabel>
                 <input
                   type="number"
                   inputMode="decimal"
@@ -563,7 +558,7 @@ export default function BedbackSectionForm({
                     />
                   </div>
                   <div className="form-group" style={{ marginBottom: 0, flex: 1 }}>
-                    <label>પહોળાઈ (ઇંચ)</label>
+                    <DimArrowLabel axis="h">પહોળાઈ (ઇંચ)</DimArrowLabel>
                     <input
                       type="number"
                       inputMode="decimal"
@@ -578,7 +573,7 @@ export default function BedbackSectionForm({
                     />
                   </div>
                   <div className="form-group" style={{ marginBottom: 0, flex: 1 }}>
-                    <label>ઊંચાઈ (ઇંચ)</label>
+                    <DimArrowLabel axis="v">ઊંચાઈ (ઇંચ)</DimArrowLabel>
                     <input
                       type="number"
                       inputMode="decimal"
@@ -613,7 +608,7 @@ export default function BedbackSectionForm({
                   onClick={addBhagGroup}
                 >
                   <PlusIcon size={14} />
-                  <span>+ બીજો ગ્રુપ ઉમેરો</span>
+                  <span>નવું માપ ઉમેરો</span>
                 </button>
               </div>
             </div>
@@ -635,7 +630,7 @@ export default function BedbackSectionForm({
         <div className="bedback-subpanel">
           <div className="form-row">
             <div className="form-group">
-              <label>એક બોક્સ પહોળાઈ (ઇંચ)</label>
+              <DimArrowLabel axis="h">એક બોક્સ પહોળાઈ (ઇંચ)</DimArrowLabel>
               <input
                 type="number"
                 inputMode="decimal"
@@ -652,7 +647,7 @@ export default function BedbackSectionForm({
               />
             </div>
             <div className="form-group">
-              <label>એક બોક્સ ઊંચાઈ (ઇંચ)</label>
+              <DimArrowLabel axis="v">એક બોક્સ ઊંચાઈ (ઇંચ)</DimArrowLabel>
               <input
                 type="number"
                 inputMode="decimal"
@@ -704,7 +699,7 @@ export default function BedbackSectionForm({
               />
             </div>
             <div className="form-group">
-              <label>૨" ફોમ વધારો (અલાઉન્સ)</label>
+              <label>૨" ફોમ માટે વધારાનું માપ</label>
               <div className="tab-group" style={{ marginBottom: 0 }}>
                 <button
                   type="button"

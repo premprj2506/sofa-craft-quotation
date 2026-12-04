@@ -3,6 +3,8 @@ import { fmt, num } from '../../utils/formatters';
 import { ORDER_STATUSES, getStatusMeta } from '../../constants/orderStatus';
 import { formatMattressWarrantyLabel } from '../../utils/settings';
 import { exportSofaPDF } from '../../utils/pdfExport';
+import TotalsSummaryRows from '../common/TotalsSummaryRows';
+import ConfirmModal from '../common/ConfirmModal';
 import {
   buildSofaWhatsAppMessage,
   shareOnWhatsApp,
@@ -30,14 +32,15 @@ export default function QuotationDetail({
   const [draftAdvance, setDraftAdvance] = useState(() =>
     quote?.advance > 0 ? String(quote.advance) : ''
   );
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   if (!quote) {
     return (
       <div className="empty-state">
-        <p>Quotation not found.</p>
+        <p>કોટેશન મળ્યું નથી.</p>
         <button type="button" className="btn btn-secondary" onClick={onBack}>
           <ArrowLeftIcon size={17} />
-          <span>Back to All Quotations</span>
+          <span>બધા કોટેશન પર જાઓ</span>
         </button>
       </div>
     );
@@ -46,13 +49,10 @@ export default function QuotationDetail({
   const t = quote.totals || {};
   const isMatt = quote.serviceType === 'mattress';
   const adv = Math.max(0, num(quote.advance));
-  const balance = Math.max(0, num(t.grand) - adv);
   const statusMeta = getStatusMeta(quote.status);
 
   const handleDelete = () => {
-    if (window.confirm('આ કોટેશન ખરેખર ડિલીટ કરવું છે? (Are you sure you want to delete this quotation?)')) {
-      onDelete(quote.id);
-    }
+    setConfirmDeleteOpen(true);
   };
 
   const handleDownloadPDF = () => {
@@ -82,7 +82,7 @@ export default function QuotationDetail({
           <div className="quote-view-header">
             <div className="logo-text">{settings?.shopName || 'Sofa Craft'}</div>
             <div className="sub">
-              {settings?.shopTagline || 'Sofa & Curtain Estimation'} · #{quote.id}
+              {settings?.shopTagline || 'સોફા અને પડદા કોટેશન સિસ્ટમ'} · #{quote.id}
             </div>
             {(settings?.shopPhone || settings?.shopAddress) && (
               <div className="sub" style={{ marginTop: '4px' }}>
@@ -129,11 +129,11 @@ export default function QuotationDetail({
                 <div className="meta-item">
                   <div className="label">ગાદલાની જાડાઈ</div>
                   <div className="value">
-                    {quote.mattressThickness === '4inch' ? '4 Inch' : '6 Inch'}
+                    {quote.mattressThickness === '4inch' ? '4 ઇંચ' : '6 ઇંચ'}
                   </div>
                 </div>
                 <div className="meta-item">
-                  <div className="label">વોરંટી (Warranty)</div>
+                  <div className="label">વોરંટી</div>
                   <div className="value">
                     {quote.mattressWarrantyLabel ||
                       formatMattressWarrantyLabel(
@@ -147,13 +147,13 @@ export default function QuotationDetail({
             )}
           </div>
 
-          <div className="form-section-title">વિગતવાર ખર્ચ (Breakdown)</div>
+          <div className="form-section-title">વિગતવાર ખર્ચ</div>
           <table className="breakdown-table">
             <thead>
               <tr>
-                <th>વિગત (Item)</th>
-                <th>માપ / વિગત (Details)</th>
-                <th>રકમ (Amount)</th>
+                <th>વિગત</th>
+                <th>માપ / વિગત</th>
+                <th>રકમ</th>
               </tr>
             </thead>
             <tbody>
@@ -184,7 +184,7 @@ export default function QuotationDetail({
                     colSpan="3"
                     style={{ textAlign: 'center', color: 'var(--text3)', padding: '12px' }}
                   >
-                    No items
+                    કોઈ વિગત દાખલ નથી
                   </td>
                 </tr>
               )}
@@ -192,40 +192,18 @@ export default function QuotationDetail({
           </table>
 
           <div className="form-section-title" style={{ marginTop: '20px' }}>
-            કુલ રકમ
+            કુલ હિસાબ
           </div>
-          <div className="total-row">
-            <span>પેટા-કુલ</span>
-            <span>₹ {fmt(t.sub)}</span>
-          </div>
-          <div className="total-row">
-            <span>+ કમિશન ({quote.commission || 0}%)</span>
-            <span>₹ {fmt(t.commission)}</span>
-          </div>
-          <div className="total-row">
-            <span>− ડિસ્કાઉન્ટ</span>
-            <span>- ₹ {fmt(t.disc || t.discount || 0)}</span>
-          </div>
-          <div className="total-row">
-            <span>+ જીએસટી ({quote.gst || 0}%)</span>
-            <span>₹ {fmt(t.gstAmt)}</span>
-          </div>
-          <div className="total-row grand">
-            <span>કુલ રકમ</span>
-            <span>₹ {fmt(t.grand)}</span>
-          </div>
-          {adv > 0 && (
-            <>
-              <div className="total-row">
-                <span>એડવાન્સ / બાનું</span>
-                <span>- ₹ {fmt(adv)}</span>
-              </div>
-              <div className="total-row balance-due">
-                <span>બાકી રકમ</span>
-                <span>₹ {fmt(balance)}</span>
-              </div>
-            </>
-          )}
+          <TotalsSummaryRows
+            sub={t.sub}
+            commissionPct={quote.commission || 0}
+            commissionAmt={t.commission}
+            discountAmt={t.disc || t.discount || 0}
+            gstPct={quote.gst || 0}
+            gstAmt={t.gstAmt}
+            grand={t.grand}
+            advance={adv}
+          />
 
           {settings?.quoteNote && (
             <div className="quote-footer-note">{settings.quoteNote}</div>
@@ -288,37 +266,51 @@ export default function QuotationDetail({
       <div className="actions no-print">
         <button type="button" className="btn btn-primary" onClick={handleDownloadPDF}>
           <DownloadIcon size={17} />
-          <span>Download PDF</span>
+          <span>PDF ડાઉનલોડ</span>
         </button>
         <button type="button" className="btn btn-whatsapp" onClick={handleWhatsApp}>
           <WhatsAppIcon size={17} />
-          <span>WhatsApp</span>
+          <span>WhatsApp મોકલો</span>
         </button>
         <button type="button" className="btn btn-secondary" onClick={() => window.print()}>
           <PrintIcon size={17} />
-          <span>Print</span>
+          <span>પ્રિન્ટ</span>
         </button>
         {onEdit && (
           <button type="button" className="btn btn-secondary" onClick={() => onEdit(quote)}>
             <EditIcon size={17} />
-            <span>Edit (સુધારો)</span>
+            <span>સુધારો</span>
           </button>
         )}
         {onDuplicate && (
           <button type="button" className="btn btn-secondary" onClick={() => onDuplicate(quote)}>
             <CopyIcon size={17} />
-            <span>નકલ (Duplicate)</span>
+            <span>નકલ</span>
           </button>
         )}
         <button type="button" className="btn btn-danger" onClick={handleDelete}>
           <TrashIcon size={17} />
-          <span>Delete</span>
+          <span>ડિલીટ</span>
         </button>
         <button type="button" className="btn btn-outline" onClick={onBack}>
           <ArrowLeftIcon size={17} />
-          <span>Back</span>
+          <span>પાછા જાઓ</span>
         </button>
       </div>
+
+      <ConfirmModal
+        open={confirmDeleteOpen}
+        title="કોટેશન ડિલીટ કરવું છે?"
+        message="આ કોટેશન કાયમ માટે દૂર થઈ જશે."
+        confirmLabel="હા, ડિલીટ કરો"
+        cancelLabel="રદ કરો"
+        danger
+        onConfirm={() => {
+          setConfirmDeleteOpen(false);
+          onDelete(quote.id);
+        }}
+        onCancel={() => setConfirmDeleteOpen(false)}
+      />
     </div>
   );
 }

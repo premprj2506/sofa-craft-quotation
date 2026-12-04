@@ -455,6 +455,23 @@
   margin-top: 2px;
 }
 
+.calc-top-bars {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.calc-top-bars .tab-group {
+  margin-bottom: 0;
+}
+
+.calc-tool-switcher .tab {
+  font-size: 12.5px;
+}
+
 .calc-purpose-tabs {
   margin-bottom: 14px;
 }
