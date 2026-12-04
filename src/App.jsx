@@ -5,12 +5,20 @@ import Toast from './components/common/Toast';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import CustomerForm from './components/common/CustomerForm';
 import MobileStickyBar from './components/common/MobileStickyBar';
+import ActiveProjectBar from './components/common/ActiveProjectBar';
 import {
   ServiceIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
   CartPlusIcon,
+  CheckIcon,
+  EditIcon,
+  WhatsAppIcon,
 } from './components/common/Icons';
+import {
+  buildSofaWhatsAppMessage,
+  shareOnWhatsApp,
+} from './utils/whatsappShare';
 import ServiceGrid from './components/sofa/ServiceGrid';
 import StandardServiceForm from './components/sofa/StandardServiceForm';
 import ReupholsteryForm from './components/sofa/ReupholsteryForm';
@@ -54,6 +62,7 @@ export default function App() {
   const [page, setPage] = useState(boot.page);
   const [toastMessage, setToastMessage] = useState('');
   const [pendingTransfer, setPendingTransfer] = useState(null);
+  const [editingCurtainCartState, setEditingCurtainCartState] = useState(null);
   const toastTimerRef = useRef(null);
 
   useEffect(() => {
@@ -215,8 +224,9 @@ export default function App() {
     targetCoverType = 'simple',
     extraMaterial = 0
   ) => {
-    if (builder.cartItems.length > 0) {
+    if (builder.cartItems.length > 0 || builder.selectedService) {
       setPendingTransfer({
+        kind: 'single',
         targetService,
         kapadMeters,
         targetCoverType,
@@ -233,19 +243,47 @@ export default function App() {
     );
   };
 
+  const requestBatchMaterialTransfer = (items = []) => {
+    if (builder.cartItems.length > 0 || builder.selectedService) {
+      setPendingTransfer({
+        kind: 'batch',
+        items,
+      });
+      return;
+    }
+    builder.handleTransferBatchMaterialToQuote(items, 'replace');
+  };
+
   const resolvePendingTransfer = (cartMode) => {
     if (!pendingTransfer) return;
-    const { targetService, kapadMeters, targetCoverType, extraMaterial } =
-      pendingTransfer;
+    const tx = pendingTransfer;
     setPendingTransfer(null);
     if (cartMode === 'cancel') return;
+    if (tx.kind === 'batch') {
+      builder.handleTransferBatchMaterialToQuote(tx.items, cartMode);
+      return;
+    }
     builder.handleTransferMaterialToQuote(
-      targetService,
-      kapadMeters,
-      targetCoverType,
-      extraMaterial,
+      tx.targetService,
+      tx.kapadMeters,
+      tx.targetCoverType,
+      tx.extraMaterial,
       cartMode
     );
+  };
+
+  const handleOpenCartItemEditor = (item) => {
+    if (!item) return;
+    if (item.serviceType === 'curtains') {
+      setEditingCurtainCartState({
+        cartItemId: item.id,
+        quote: item.curtainRecord || null,
+      });
+      goToPage('curtains');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    builder.editCartItem(item.id);
   };
 
   const handleNavigate = (targetPage) => {
@@ -257,12 +295,50 @@ export default function App() {
         builder.resetQuoteBuilder();
       }
     } else if (targetPage === 'curtains') {
+      setEditingCurtainCartState(null);
       quotes.setEditingCurtainState(null);
       goToPage('curtains');
     } else {
       goToPage(targetPage);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const activeProjectBanner = (
+    <ActiveProjectBar
+      customerName={builder.customerName}
+      cartCount={builder.cartItems.length}
+      onPreview={() => goToPage('summary')}
+    />
+  );
+
+  const handleQuickWhatsAppEstimate = () => {
+    const mattMeta = builder.resolveMattressMeta();
+    const mockQuote = {
+      customerName: builder.customerName,
+      customerPhone: builder.customerPhone,
+      date: builder.quotationDate,
+      serviceType: builder.combinedMeta.serviceType || builder.selectedService,
+      serviceLabel: builder.combinedMeta.serviceLabel || builder.activeServiceLabel,
+      mattressCompany: mattMeta.mattressCompany,
+      mattressCompanyName: mattMeta.mattressCompanyName,
+      mattressThickness: builder.mattressThickness,
+      mattressWarranty: builder.mattressWarranty,
+      mattressWarrantyLabel: mattMeta.mattressWarrantyLabel,
+      commission: builder.commission,
+      gst: builder.gst,
+      discount: builder.discount,
+      advance: Number(builder.advance) || 0,
+      status: builder.status,
+      breakdown: builder.getCombinedBreakdown(),
+      totals: builder.liveTotals,
+    };
+    const msg = buildSofaWhatsAppMessage(mockQuote, quotes.settings);
+    shareOnWhatsApp({
+      phone: builder.customerPhone,
+      message: msg,
+      showToast,
+    });
   };
 
   const hasStickyMobileBar =
@@ -285,12 +361,31 @@ export default function App() {
           <>
             {builder.cartItems.length > 0 && (
               <div className="cart-banner no-print">
-                <div>
+                <div style={{ flex: 1, minWidth: 0 }}>
                   <strong>
                     મિશ્ર કોટેશન ચાલુ છે ({builder.cartItems.length} સેવા ઉમેરાયેલી છે)
+                    {builder.customerName ? ` · ${builder.customerName}` : ''}
                   </strong>
                   <div className="cart-banner-sub">
-                    બીજી સેવા પસંદ કરો અથવા સીધું પ્રિવ્યૂ જુઓ.
+                    બીજી સેવા પસંદ કરો, કોઈ આઇટમ સુધારો અથવા સીધું પ્રિવ્યૂ જુઓ.
+                  </div>
+                  <div className="home-cart-chips">
+                    {builder.cartItems.map((ci, idx) => (
+                      <span key={ci.id} className="home-cart-chip">
+                        <span>
+                          {idx + 1}. {ci.serviceLabel} (₹{fmt(ci.subtotal)})
+                        </span>
+                        <button
+                          type="button"
+                          className="home-cart-chip-btn"
+                          onClick={() => handleOpenCartItemEditor(ci)}
+                          title="સુધારો"
+                          aria-label={`${ci.serviceLabel} સુધારો`}
+                        >
+                          <EditIcon size={12} />
+                        </button>
+                      </span>
+                    ))}
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -333,18 +428,39 @@ export default function App() {
           <Suspense fallback={<PageLoader />}>
           {page === 'curtains' && (
             <CurtainCalculator
-              key={quotes.editingCurtainState?.quote?.id || 'new-curtain'}
-              showToast={showToast}
-              onBackToHome={() =>
-                quotes.editingCurtainState?.isEditing
-                  ? handleNavigate('quotes')
-                  : handleNavigate('home')
+              key={
+                editingCurtainCartState?.cartItemId ||
+                quotes.editingCurtainState?.quote?.id ||
+                'new-curtain'
               }
+              showToast={showToast}
+              onBackToHome={() => {
+                if (editingCurtainCartState) {
+                  setEditingCurtainCartState(null);
+                  goToPage(builder.selectedService ? 'form' : 'home');
+                } else if (quotes.editingCurtainState?.isEditing) {
+                  handleNavigate('quotes');
+                } else {
+                  handleNavigate('home');
+                }
+              }}
               onQuotesChange={quotes.setCurtainQuotations}
-              onAddToMainQuote={builder.handleAddCurtainToMainQuote}
+              onAddToMainQuote={(cartItem, cust, replaceId) => {
+                setEditingCurtainCartState(null);
+                builder.handleAddCurtainToMainQuote(cartItem, cust, replaceId);
+              }}
               savedCustomers={quotes.savedCustomers}
-              initialQuote={quotes.editingCurtainState?.quote || null}
+              initialQuote={
+                editingCurtainCartState?.quote ||
+                quotes.editingCurtainState?.quote ||
+                null
+              }
               isEditing={Boolean(quotes.editingCurtainState?.isEditing)}
+              editingCartItemId={editingCurtainCartState?.cartItemId || null}
+              activeCustomerName={builder.customerName}
+              activeCustomerPhone={builder.customerPhone}
+              activeQuotationDate={builder.quotationDate}
+              projectBanner={!editingCurtainCartState ? activeProjectBanner : null}
               settings={quotes.settings}
               onDoneEditing={() => {
                 quotes.setEditingCurtainState(null);
@@ -360,6 +476,8 @@ export default function App() {
               onTransferToQuote={requestMaterialTransfer}
               settings={quotes.settings}
               onUpdateMaterialDefaults={quotes.handleUpdateMaterialDefaults}
+              activeCustomerName={builder.customerName}
+              projectBanner={activeProjectBanner}
               showToast={showToast}
             />
           )}
@@ -369,7 +487,10 @@ export default function App() {
               onBackToHome={() => handleNavigate('home')}
               onSwitchCalculator={(target) => handleNavigate(target)}
               onTransferToQuote={requestMaterialTransfer}
+              onTransferBatchToQuote={requestBatchMaterialTransfer}
               settings={quotes.settings}
+              activeCustomerName={builder.customerName}
+              projectBanner={activeProjectBanner}
               showToast={showToast}
             />
           )}
@@ -593,20 +714,32 @@ export default function App() {
                         </div>
                         {builder.cartItems.map((item) => (
                           <div key={item.id} className="cart-item-pill">
-                            <div>
+                            <div style={{ minWidth: 0, flex: 1 }}>
                               <div className="cart-item-title">{item.serviceLabel}</div>
                               <div className="cart-item-amt">
                                 ₹ {fmt(item.subtotal)}
                               </div>
                             </div>
-                            <button
-                              type="button"
-                              className="btn-icon-del"
-                              onClick={() => builder.handleRemoveCartItem(item.id)}
-                              title="દૂર કરો"
-                            >
-                              ✕
-                            </button>
+                            <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+                              <button
+                                type="button"
+                                className="btn-mini"
+                                onClick={() => handleOpenCartItemEditor(item)}
+                                title="સુધારો"
+                                aria-label={`${item.serviceLabel} સુધારો`}
+                              >
+                                <EditIcon size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-icon-del"
+                                onClick={() => builder.handleRemoveCartItem(item.id)}
+                                title="દૂર કરો"
+                                aria-label={`${item.serviceLabel} દૂર કરો`}
+                              >
+                                ✕
+                              </button>
+                            </div>
                           </div>
                         ))}
                         <div className="cart-active-row">
@@ -634,6 +767,24 @@ export default function App() {
                         <span>કોટેશન પ્રિવ્યૂ</span>
                         <ArrowRightIcon size={17} />
                       </button>
+                      <div className="calc-util-row" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                        <button
+                          type="button"
+                          className="btn btn-whatsapp"
+                          onClick={handleQuickWhatsAppEstimate}
+                        >
+                          <WhatsAppIcon size={15} />
+                          <span>WhatsApp</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-outline"
+                          onClick={builder.handleSaveQuotation}
+                        >
+                          <CheckIcon size={15} />
+                          <span>{builder.editingQuoteId ? 'અપડેટ કરો' : 'સીધું સેવ કરો'}</span>
+                        </button>
+                      </div>
                       <button
                         type="button"
                         className="btn btn-outline btn-full"
@@ -677,6 +828,8 @@ export default function App() {
                     ? `${builder.cartItems.length + 1} સેવાઓ`
                     : undefined
                 }
+                secondaryActionLabel="મોકલો"
+                onSecondaryAction={handleQuickWhatsAppEstimate}
                 actionLabel="પ્રિવ્યૂ →"
                 onAction={() => goToPage('summary')}
                 targetSideId="sofa-summary-side"
@@ -705,11 +858,13 @@ export default function App() {
         >
           <div className="cart-confirm-modal">
             <h3 id="cart-transfer-title">
-              હાલની કાર્ટમાં {builder.cartItems.length} સેવા ઉમેરેલી છે
+              {builder.customerName
+                ? `${builder.customerName} ના બિલમાં ઉમેરવું છે?`
+                : `હાલના બિલમાં ઉમેરવું છે?`}
             </h3>
             <p>
-              તમે આ મટિરિયલ ગણતરી હાલના મિશ્ર કોટેશનમાં સાથે ઉમેરવા માંગો છો
-              કે જૂની કાર્ટ ભૂંસીને નવું કોટેશન બનાવવું છે?
+              હાલમાં {builder.cartItems.length + (builder.selectedService ? 1 : 0)} સેવા ચાલુ છે.
+              તમે આ મટિરિયલ તેમાં સાથે ઉમેરવા માંગો છો કે નવું અલગ બિલ બનાવવું છે?
             </p>
             <div className="cart-confirm-actions">
               <button
@@ -717,14 +872,14 @@ export default function App() {
                 className="btn btn-primary btn-full"
                 onClick={() => resolvePendingTransfer('append')}
               >
-                કાર્ટમાં સાથે ઉમેરો (જૂની સેવા જાળવો)
+                ચાલુ બિલમાં સાથે ઉમેરો (જૂની સેવા જાળવો)
               </button>
               <button
                 type="button"
                 className="btn btn-outline btn-full"
                 onClick={() => resolvePendingTransfer('replace')}
               >
-                જૂની કાર્ટ ભૂંસી નવું કોટેશન બનાવો
+                જૂનું ભૂંસી નવું અલગ બિલ બનાવો
               </button>
               <button
                 type="button"

@@ -1,3 +1,5 @@
+import { WhatsAppIcon } from './Icons';
+
 export default function MobileStickyBar({
   label,
   value,
@@ -5,6 +7,8 @@ export default function MobileStickyBar({
   subItems = [],
   actionLabel,
   onAction,
+  secondaryActionLabel,
+  onSecondaryAction,
   targetSideId,
   variant = 'accent',
 }) {
@@ -34,21 +38,35 @@ export default function MobileStickyBar({
           )}
         </button>
 
-        {actionLabel && onAction && (
-          <button
-            type="button"
-            className={`btn ${
-              variant === 'maroon'
-                ? 'btn-maroon'
-                : variant === 'teal'
-                ? 'btn-success'
-                : 'btn-primary'
-            } msb-cta`}
-            onClick={onAction}
-          >
-            <span>{actionLabel}</span>
-          </button>
-        )}
+        <div className="msb-actions">
+          {secondaryActionLabel && onSecondaryAction && (
+            <button
+              type="button"
+              className="btn btn-whatsapp msb-sec-btn"
+              onClick={onSecondaryAction}
+              title={secondaryActionLabel}
+              aria-label={secondaryActionLabel}
+            >
+              <WhatsAppIcon size={15} />
+              <span>{secondaryActionLabel}</span>
+            </button>
+          )}
+          {actionLabel && onAction && (
+            <button
+              type="button"
+              className={`btn ${
+                variant === 'maroon'
+                  ? 'btn-maroon'
+                  : variant === 'teal'
+                  ? 'btn-success'
+                  : 'btn-primary'
+              } msb-cta`}
+              onClick={onAction}
+            >
+              <span>{actionLabel}</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {subItems.length > 0 && (

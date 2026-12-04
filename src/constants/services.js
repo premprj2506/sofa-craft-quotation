@@ -129,7 +129,7 @@ export const BED_FOAM2_SHEET_SIZES = [
 export const BED_WORK_TYPE_LABELS = {
   bed: 'બેડ',
   bedback: 'બેડ-બેક',
-  combine: 'બેડ + બેડ-બેક (કમ્બાઇન)',
+  combine: 'બેડ + બેડ-બેક',
 };
 
 export const DEFAULTS = {

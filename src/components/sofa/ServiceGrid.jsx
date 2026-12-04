@@ -99,11 +99,11 @@ export default function ServiceGrid({
         </section>
       )}
 
-      {/* Unified Services & Calculator Grid */}
+      {/* Pillar 1: Fast Shop Material Calculators */}
       <section className="home-section">
         <div className="section-heading">
-          <h3>સેવા અને કેલ્ક્યુલેટર પસંદ કરો</h3>
-          <span>ઝડપી મટિરિયલ ગણતરી અથવા ગ્રાહક માટે બિલ બનાવો</span>
+          <h3>૧. દુકાન માટે મટિરિયલ લિસ્ટ</h3>
+          <span>સોફા / બેડ બનાવવા માટે કાપડ, ફોમ અને મટિરિયલ ઝડપથી દુકાને મોકલો</span>
         </div>
 
         <div className="services-grid streamlined">
@@ -132,14 +132,24 @@ export default function ServiceGrid({
               </div>
               <div className="primary-tool-right">
                 <span className="service-sub-pill">{tool.sub}</span>
-                <span className="service-cta">ખોલો</span>
+                <span className="service-cta">મટિરિયલ ગણો</span>
                 <span className="service-arrow">
                   <ArrowRightIcon size={16} />
                 </span>
               </div>
             </div>
           ))}
+        </div>
+      </section>
 
+      {/* Pillar 2: Fast Customer Estimate & Quotations */}
+      <section className="home-section">
+        <div className="section-heading">
+          <h3>૨. ગ્રાહક માટે ઝડપી અંદાજ</h3>
+          <span>ઓછા સમયમાં ગ્રાહકને સોફા, બેડ, ગાદલા કે પડદાનો અંદાજિત ખર્ચ આપો</span>
+        </div>
+
+        <div className="services-grid streamlined">
           {quoteServices.map((s) => (
             <div
               key={s.id}
@@ -163,7 +173,7 @@ export default function ServiceGrid({
               <h3>{s.label}</h3>
               <p>{s.desc}</p>
               <div className="service-footer">
-                <span className="service-cta">બિલ બનાવો</span>
+                <span className="service-cta">અંદાજ બનાવો</span>
                 <span className="service-arrow">
                   <ArrowRightIcon size={16} />
                 </span>

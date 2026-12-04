@@ -28,9 +28,16 @@ import {
   shareOnWhatsApp,
 } from '../../utils/whatsappShare';
 import { exportKarigarPDF } from '../../utils/pdfExport';
+import {
+  MATERIAL_DRAFT_KEY,
+  loadStorageDraft,
+  clearStorageDraft,
+} from '../../utils/storage';
+import { useAutoSaveDraft } from '../../hooks/useAutoSaveDraft';
 import SofaLayoutDiagram from './SofaLayoutDiagram';
 import MaterialSummaryPanel from './MaterialSummaryPanel';
 import MobileStickyBar from '../common/MobileStickyBar';
+import MaterialToolSwitcher from '../common/MaterialToolSwitcher';
 import {
   ArrowLeftIcon,
   RulerIcon,
@@ -59,44 +66,51 @@ export default function MaterialCalculator({
   settings,
   onUpdateMaterialDefaults,
   showToast,
+  activeCustomerName = '',
+  projectBanner = null,
 }) {
   const savedMd = settings?.materialDefaults || {};
+  const [draft] = useState(() => loadStorageDraft(MATERIAL_DRAFT_KEY));
 
-  const [purpose, setPurpose] = useState('full_sofa');
-  const [mode, setMode] = useState('total');
-  const [dimUnit, setDimUnit] = useState('ft'); // 'ft' | 'in'
-  const [totalFeet, setTotalFeet] = useState(16);
-  const [totalInches, setTotalInches] = useState(192);
-  const [shape, setShape] = useState('straight');
+  const [purpose, setPurpose] = useState(draft?.purpose || 'full_sofa');
+  const [mode, setMode] = useState(draft?.mode || 'total');
+  const [dimUnit, setDimUnit] = useState(draft?.dimUnit === 'in' ? 'in' : 'ft'); // 'ft' | 'in'
+  const [totalFeet, setTotalFeet] = useState(draft?.totalFeet ?? 16);
+  const [totalInches, setTotalInches] = useState(draft?.totalInches ?? 192);
+  const [shape, setShape] = useState(draft?.shape !== undefined ? draft.shape : 'straight');
 
   // Full Sofa options (initialized from saved settings)
-  const [tekoMode, setTekoMode] = useState('normal');
+  const [tekoMode, setTekoMode] = useState(draft?.tekoMode || 'normal');
   const [seatDepthInches, setSeatDepthInches] = useState(
-    savedMd.seatDepthInches ?? DEFAULT_SEAT_DEPTH_INCHES
+    draft?.seatDepthInches ?? savedMd.seatDepthInches ?? DEFAULT_SEAT_DEPTH_INCHES
   );
   const loungerCornerLenInches =
     savedMd.loungerCornerLenInches ?? DEFAULT_LOUNGER_CORNER_LEN_INCHES;
   const loungerCornerWidthInches =
     savedMd.loungerCornerWidthInches ?? DEFAULT_LOUNGER_CORNER_WIDTH_INCHES;
   const [tekoHeightInches, setTekoHeightInches] = useState(
-    savedMd.tekoHeightInches ?? DEFAULT_TEKO_HEIGHT_INCHES
+    draft?.tekoHeightInches ?? savedMd.tekoHeightInches ?? DEFAULT_TEKO_HEIGHT_INCHES
   );
   const [foam1TekoWidthInches, setFoam1TekoWidthInches] = useState(
-    savedMd.foam1TekoWidthInches ?? FOAM1_TEKO_WIDTH_DEFAULT
+    draft?.foam1TekoWidthInches ?? savedMd.foam1TekoWidthInches ?? FOAM1_TEKO_WIDTH_DEFAULT
   );
   const [madarpatPano, setMadarpatPano] = useState(
-    savedMd.madarpatPano === '90' ? '90' : MADARPAT_PANO_DEFAULT
+    draft?.madarpatPano === '90'
+      ? '90'
+      : savedMd.madarpatPano === '90'
+      ? '90'
+      : MADARPAT_PANO_DEFAULT
   );
   const [madarpatHandleInches, setMadarpatHandleInches] = useState(
-    savedMd.madarpatHandleInches ?? MADARPAT_HANDLE_INCHES_DEFAULT
+    draft?.madarpatHandleInches ?? savedMd.madarpatHandleInches ?? MADARPAT_HANDLE_INCHES_DEFAULT
   );
   const [showCustomSizes, setShowCustomSizes] = useState(false);
 
   // Sofa Cover options
-  const [coverSubType, setCoverSubType] = useState('simple');
-  const [coverSeatCase, setCoverSeatCase] = useState('regular24');
+  const [coverSubType, setCoverSubType] = useState(draft?.coverSubType || 'simple');
+  const [coverSeatCase, setCoverSeatCase] = useState(draft?.coverSeatCase || 'regular24');
   const [handleInches, setHandleInches] = useState(
-    savedMd.coverHandleInches ?? COVER_DEFAULT_HANDLE_INCHES
+    draft?.handleInches ?? savedMd.coverHandleInches ?? COVER_DEFAULT_HANDLE_INCHES
   );
 
   const persistMaterialPatch = (patch) => {
@@ -106,8 +120,57 @@ export default function MaterialCalculator({
   };
 
   const initialPreset = generatePresetSections(16, 'straight');
-  const [sections, setSections] = useState(initialPreset.sections);
-  const [handleCount, setHandleCount] = useState(initialPreset.handleCount);
+  const [sections, setSections] = useState(() =>
+    Array.isArray(draft?.sections) && draft.sections.length > 0
+      ? draft.sections
+      : initialPreset.sections
+  );
+  const [handleCount, setHandleCount] = useState(
+    draft?.handleCount !== undefined ? draft.handleCount : initialPreset.handleCount
+  );
+
+  const draftSnapshot = useMemo(
+    () => ({
+      purpose,
+      mode,
+      dimUnit,
+      totalFeet,
+      totalInches,
+      shape,
+      tekoMode,
+      seatDepthInches,
+      tekoHeightInches,
+      foam1TekoWidthInches,
+      madarpatPano,
+      madarpatHandleInches,
+      coverSubType,
+      coverSeatCase,
+      handleInches,
+      sections,
+      handleCount,
+    }),
+    [
+      purpose,
+      mode,
+      dimUnit,
+      totalFeet,
+      totalInches,
+      shape,
+      tekoMode,
+      seatDepthInches,
+      tekoHeightInches,
+      foam1TekoWidthInches,
+      madarpatPano,
+      madarpatHandleInches,
+      coverSubType,
+      coverSeatCase,
+      handleInches,
+      sections,
+      handleCount,
+    ]
+  );
+
+  useAutoSaveDraft(MATERIAL_DRAFT_KEY, draftSnapshot, true);
 
   const handleDimUnitChange = (nextUnit) => {
     if (nextUnit === dimUnit) return;
@@ -198,6 +261,7 @@ export default function MaterialCalculator({
   };
 
   const handleReset = () => {
+    clearStorageDraft(MATERIAL_DRAFT_KEY);
     setMode('total');
     setDimUnit('ft');
     setTotalFeet(16);
@@ -207,6 +271,7 @@ export default function MaterialCalculator({
     setSections(preset.sections);
     setHandleCount(preset.handleCount);
     setTekoMode('normal');
+    if (showToast) showToast('ડિફોલ્ટ માપ પર રિસેટ કર્યું');
   };
 
   const syncSectionsMeta = (
@@ -445,12 +510,48 @@ export default function MaterialCalculator({
     recron,
     stapler,
     tekoModeLabel,
+    customerName: activeCustomerName,
     settings,
   });
 
+  const buildSofaKarigarSnapshot = () => ({
+    kind: 'sofa',
+    purpose,
+    sections,
+    handleCount: num(handleCount),
+    totalSofaFeet,
+    tekoMode,
+    coverSubType,
+    coverSeatCase,
+    handleInches,
+    seatDepthInches,
+    loungerCornerLenInches,
+    loungerCornerWidthInches,
+    tekoHeightInches,
+    foam1TekoWidthInches,
+    madarpatPano,
+    madarpatHandleInches,
+    tekoModeLabel,
+  });
+
+  const handleTransferWithSnapshot = (
+    targetService,
+    kapadMeters,
+    targetCoverType,
+    extraMaterial
+  ) => {
+    if (!onTransferToQuote) return;
+    const karigarSnapshot = buildSofaKarigarSnapshot();
+    const enrichedExtra =
+      extraMaterial && typeof extraMaterial === 'object'
+        ? { ...extraMaterial, karigarSnapshot }
+        : { extraValue: extraMaterial || 0, karigarSnapshot };
+    onTransferToQuote(targetService, kapadMeters, targetCoverType, enrichedExtra);
+  };
+
   const handleKarigarWhatsApp = () => {
     const message = buildKarigarWhatsAppMessage(buildKarigarParams());
-    shareOnWhatsApp({ phone: '', message, showToast });
+    shareOnWhatsApp({ phone: settings?.workshopPhone || '', message, showToast });
   };
 
   const handleKarigarPDF = () => {
@@ -494,22 +595,11 @@ export default function MaterialCalculator({
         </span>
       </div>
 
+      {projectBanner}
+
       {/* Top Material Calculator Switcher + Work-Type Tabs */}
       <div className="calc-top-bars no-print">
-        {onSwitchCalculator && (
-          <div className="tab-group calc-tool-switcher" role="navigation" aria-label="મટિરિયલ કેલ્ક્યુલેટર પસંદગી">
-            <button type="button" className="tab active">
-              સોફા મટિરિયલ
-            </button>
-            <button
-              type="button"
-              className="tab"
-              onClick={() => onSwitchCalculator('bedMaterial')}
-            >
-              બેડ / હેડબોર્ડ મટિરિયલ →
-            </button>
-          </div>
-        )}
+        <MaterialToolSwitcher activeTool="material" onSwitch={onSwitchCalculator} />
 
         <div className="tab-group calc-purpose-tabs">
           <button
@@ -1173,7 +1263,7 @@ export default function MaterialCalculator({
           madarpat={madarpat}
           recron={recron}
           stapler={stapler}
-          onTransferToQuote={onTransferToQuote}
+          onTransferToQuote={handleTransferWithSnapshot}
           onKarigarWhatsApp={handleKarigarWhatsApp}
           onKarigarPDF={handleKarigarPDF}
           onReset={handleReset}
@@ -1207,13 +1297,15 @@ export default function MaterialCalculator({
             ? `${totalSofaFeet} ફૂટ · ${num(handleCount)} હેન્ડલ`
             : undefined
         }
+        secondaryActionLabel="મોકલો"
+        onSecondaryAction={handleKarigarWhatsApp}
         actionLabel={
           purpose === 'sofa_cover' ? 'કવર કોટેશન →' : 'સોફા કોટેશન →'
         }
         onAction={() =>
           purpose === 'sofa_cover'
-            ? onTransferToQuote('cover', coverKapad.totalMeters, coverSubType)
-            : onTransferToQuote('reupholstery', kapad.totalMeters, undefined, {
+            ? handleTransferWithSnapshot('cover', coverKapad.totalMeters, coverSubType)
+            : handleTransferWithSnapshot('reupholstery', kapad.totalMeters, undefined, {
                 sponge4Sqft: foam4.totalSqft,
                 sponge2Qty: foam2.sheetsNeeded,
                 sponge1Qty: foam1.totalSheets,

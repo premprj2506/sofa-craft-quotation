@@ -2,10 +2,13 @@ import { useState } from 'react';
 import { fmt, num } from '../../utils/formatters';
 import { ORDER_STATUSES, getStatusMeta } from '../../constants/orderStatus';
 import { formatMattressWarrantyLabel } from '../../utils/settings';
-import { exportSofaPDF } from '../../utils/pdfExport';
+import { exportSofaPDF, exportKarigarPDF, exportBedMaterialPDF } from '../../utils/pdfExport';
+import { calculateAllMaterials } from '../../utils/sofaMaterialCalculator';
 import TotalsSummaryRows from '../common/TotalsSummaryRows';
 import ConfirmModal from '../common/ConfirmModal';
 import {
+  buildBedMaterialWhatsAppMessage,
+  buildKarigarWhatsAppMessage,
   buildSofaWhatsAppMessage,
   shareOnWhatsApp,
 } from '../../utils/whatsappShare';
@@ -18,6 +21,64 @@ import {
   EditIcon,
   CopyIcon,
 } from '../common/Icons';
+
+function exportQuoteKarigarSnapshot(snap, quote, settings, mode, showToast) {
+  const custName = quote.customerName !== 'Unknown' ? quote.customerName : '';
+  if (snap.kind === 'sofa') {
+    const res = calculateAllMaterials(snap.sections || [], snap.handleCount || 0, {
+      tekoMode: snap.tekoMode,
+      coverSubType: snap.coverSubType,
+      coverSeatCase: snap.coverSeatCase,
+      handleInches: snap.handleInches,
+      seatDepthInches: snap.seatDepthInches,
+      loungerCornerLenInches: snap.loungerCornerLenInches,
+      loungerCornerWidthInches: snap.loungerCornerWidthInches,
+      tekoHeightInches: snap.tekoHeightInches,
+      foam1TekoWidthInches: snap.foam1TekoWidthInches,
+      madarpatPano: snap.madarpatPano,
+      madarpatHandleInches: snap.madarpatHandleInches,
+    });
+    const karigarParams = {
+      purpose: snap.purpose,
+      sections: snap.sections,
+      handleCount: snap.handleCount,
+      totalSofaFeet: res.totalSofaFeet,
+      kapad: res.kapad,
+      coverKapad: res.coverKapad,
+      foam4: res.foam4,
+      foam2: res.foam2,
+      foam1: res.foam1,
+      stanzo: res.stanzo,
+      fevicol: res.fevicol,
+      madarpat: res.madarpat,
+      recron: res.recron,
+      stapler: res.stapler,
+      tekoModeLabel: snap.tekoModeLabel || '',
+      customerName: custName,
+      settings,
+    };
+    if (mode === 'pdf') {
+      exportKarigarPDF(karigarParams, showToast);
+    } else {
+      const msg = buildKarigarWhatsAppMessage(karigarParams);
+      shareOnWhatsApp({ phone: '', message: msg, showToast });
+    }
+    return;
+  }
+
+  if (snap.kind === 'bed' && snap.payload) {
+    const bedPayload = {
+      ...snap.payload,
+      customerName: custName,
+    };
+    if (mode === 'pdf') {
+      exportBedMaterialPDF(bedPayload, settings, showToast);
+    } else {
+      const msg = buildBedMaterialWhatsAppMessage(bedPayload, settings);
+      shareOnWhatsApp({ phone: '', message: msg, showToast });
+    }
+  }
+}
 
 export default function QuotationDetail({
   quote,
@@ -210,6 +271,46 @@ export default function QuotationDetail({
           )}
         </div>
       </div>
+
+      {Array.isArray(quote.karigarSnapshots) && quote.karigarSnapshots.length > 0 && (
+        <div className="form-card no-print">
+          <div className="form-section-title">કારીગર કટિંગ શીટ (બિલમાં જોડેલ માપ)</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            {quote.karigarSnapshots.map((snap, idx) => (
+              <div key={`ksnap-${idx}`} className="cart-item-pill" style={{ marginBottom: 0 }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div className="cart-item-title">{snap.label || `કટિંગ શીટ ${idx + 1}`}</div>
+                  <div className="cart-item-amt">
+                    {snap.kind === 'sofa'
+                      ? `${snap.totalSofaFeet || 0} ફૂટ · ${snap.sections?.length || 0} ભાગ`
+                      : snap.payload?.roomName || 'બેડ / ટેકો માપ'}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  <button
+                    type="button"
+                    className="btn btn-whatsapp"
+                    style={{ padding: '6px 10px', minHeight: '32px', fontSize: '12px' }}
+                    onClick={() => exportQuoteKarigarSnapshot(snap, quote, settings, 'wa', showToast)}
+                  >
+                    <WhatsAppIcon size={14} />
+                    <span>WhatsApp</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    style={{ padding: '6px 10px', minHeight: '32px', fontSize: '12px' }}
+                    onClick={() => exportQuoteKarigarSnapshot(snap, quote, settings, 'pdf', showToast)}
+                  >
+                    <DownloadIcon size={14} />
+                    <span>PDF</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {onUpdateQuoteMeta && (
         <div className="form-card quick-status-card no-print">

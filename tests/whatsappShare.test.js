@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   buildBedMaterialWhatsAppMessage,
   buildCurtainWhatsAppMessage,
+  buildKarigarWhatsAppMessage,
   buildSofaWhatsAppMessage,
   shareOnWhatsApp,
 } from '../src/utils/whatsappShare.js';
@@ -107,5 +108,57 @@ describe('whatsappShare builders & deep-link formatting', () => {
     expect(opened[0]).toBe('https://wa.me/919876543210?text=hi');
     expect(opened[1]).toBe('https://wa.me/919876543210?text=hi');
     expect(opened[2]).toBe('https://wa.me/?text=hi');
+  });
+
+  it('includes customerName in Karigar sheets and supports multi-bed consolidated export', () => {
+    const sofaMsg = buildKarigarWhatsAppMessage({
+      purpose: 'full_sofa',
+      sections: [{ id: 'p1', type: 'straight', label: 'સોફો', seatFt: 6 }],
+      handleCount: 2,
+      totalSofaFeet: 8,
+      kapad: {
+        bethakMeters: 2,
+        tekoMeters: 1.5,
+        handleMeters: 2,
+        totalMeters: 5.5,
+        handleCount: 2,
+        bethakItems: [{ label: 'સોફો', totalInches: 77, meters: 2 }],
+        tekoPacked: { lane1: [], lane2: [], lane1Sum: 0, lane2Sum: 0 },
+      },
+      customerName: 'રમેશભાઈ પટેલ',
+      settings: { shopName: 'My Shop' },
+    });
+    expect(sofaMsg).toContain('👤 ગ્રાહક: રમેશભાઈ પટેલ');
+
+    const multiBedMsg = buildBedMaterialWhatsAppMessage(
+      {
+        mode: 'multi',
+        customerName: 'રમેશભાઈ પટેલ',
+        entries: [
+          {
+            roomName: 'માસ્ટર રૂમ',
+            workLabel: 'બેડ + બેડ-બેક',
+            materialType: 'kapad',
+            kapadMeters: 7.2,
+            foam1Sheets: 3,
+            foam2Qty: 2,
+            foam2SheetSize: '6x5',
+            sizeSummary: 'માસ્ટર રૂમ: 2 બેડ',
+          },
+        ],
+        summary: {
+          totalKapadOnlyMeters: 7.2,
+          totalLeatherMeters: 0,
+          totalFoam1Sheets: 3,
+          totalFoam2Sheets: 2,
+          totalFevicolLiters: 4,
+          totalStaplerBoxes: 6,
+        },
+      },
+      { shopName: 'My Shop' }
+    );
+    expect(multiBedMsg).toContain('👤 ગ્રાહક: રમેશભાઈ પટેલ');
+    expect(multiBedMsg).toContain('માસ્ટર રૂમ');
+    expect(multiBedMsg).toContain('કુલ કાપડ: *7.20 મી.*');
   });
 });

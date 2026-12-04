@@ -530,6 +530,7 @@ export function exportCurtainPDF(quote, showToast, settings) {
 export function exportKarigarPDF(params, showToast) {
   const sheet = buildKarigarSheetData(params);
   const metaRows = [
+    ...(sheet.customerName ? [{ label: 'ગ્રાહક', value: sheet.customerName }] : []),
     { label: 'કામ', value: sheet.workTitle },
     { label: 'કુલ માપ', value: sheet.sizeLine },
     { label: 'સોફાના ભાગ', value: sheet.compactParts },
@@ -592,11 +593,66 @@ export function exportKarigarPDF(params, showToast) {
 export function exportBedMaterialPDF(payload, settings, showToast) {
   const mode = payload?.mode || 'bed';
   const shopName = settings?.shopName || 'Sofa Craft';
+  const customerMeta = payload?.customerName
+    ? [{ label: 'ગ્રાહક', value: String(payload.customerName).trim() }]
+    : [];
+
+  if (mode === 'multi') {
+    const entries = Array.isArray(payload?.entries) ? payload.entries : [];
+    const summary = payload?.summary || {};
+    const metaRows = [
+      ...customerMeta,
+      { label: 'કામ', value: `બેડ અને હેડબોર્ડ મટિરિયલ (${entries.length} ભાગ)` },
+      { label: 'કુલ 1" સ્પંચ', value: `${summary.totalFoam1Sheets || 0} શીટ` },
+      { label: 'કુલ 2" ફોમ', value: `${summary.totalFoam2Sheets || 0} શીટ` },
+      { label: 'ફેવિકોલ · પિન', value: `${summary.totalFevicolLiters || 0} લિ. · ${summary.totalStaplerBoxes || 0} બોક્સ` },
+    ];
+    const rows = [];
+    entries.forEach((entry, idx) => {
+      const matWord = entry.materialType === 'leather' ? 'લેધર' : 'કાપડ';
+      rows.push({
+        header: true,
+        label: `${idx + 1}. ${entry.roomName || entry.workLabel} (${entry.workLabel})`,
+        details: entry.sizeSummary || '',
+        amount: `${Number(entry.kapadMeters || 0).toFixed(2)} m`,
+      });
+      rows.push({
+        label: `${matWord} (54" પનો)`,
+        details: entry.foam1Sheets > 0 && entry.foam2Qty > 0
+          ? `1" સ્પંચ: ${entry.foam1Sheets} શીટ · 2" ફોમ (${entry.foam2SheetSize || '3x6'}): ${entry.foam2Qty} શીટ`
+          : entry.foam1Sheets > 0
+          ? `1" સ્પંચ: ${entry.foam1Sheets} શીટ`
+          : entry.foam2Qty > 0
+          ? `2" ફોમ (${entry.foam2SheetSize || '3x6'}): ${entry.foam2Qty} શીટ`
+          : '—',
+        amount: `${Number(entry.kapadMeters || 0).toFixed(2)} m`,
+      });
+    });
+
+    renderInvoiceToPDF({
+      title: shopName,
+      subtitle: 'બેડ અને હેડબોર્ડ સંયુક્ત મટિરિયલ શીટ',
+      shopPhone: settings?.shopPhone,
+      shopAddress: settings?.shopAddress,
+      metaRows,
+      tableHeaders: ['વિગત / રૂમ', 'ફોમ અને સામગ્રી', 'કાપડ / લેધર'],
+      rows,
+      totalLines: [],
+      grandTotalLabel: 'કુલ જરૂરી કાપડ / લેધર',
+      grandTotalValue: `${Number(summary.totalFabricAllMeters || 0).toFixed(2)} મીટર`,
+      accentHex: '#059669',
+      footerNote: 'બેડ અને હેડબોર્ડ સંયુક્ત મટિરિયલ શીટ · 1 મીટર = 39 ઇંચ',
+      fileName: `bed_multi_material_${Date.now()}.pdf`,
+      showToast,
+    });
+    return;
+  }
 
   if (mode === 'bedback') {
     const bb = payload.bedback || {};
     const matWord = bb.materialType === 'leather' ? 'લેધર' : 'કાપડ';
     const metaRows = [
+      ...customerMeta,
       { label: 'કામ', value: `બેડ-બેક (${bb.typeLabel || ''}) · ${bb.bedbackCount || 1} નંગ` },
       { label: 'બેડ-બેક માપ', value: `${bb.widthInches || 0}" × ${bb.heightInches || 0}"` },
       { label: 'મટિરિયલ', value: bb.materialLabel || matWord },
@@ -670,7 +726,8 @@ export function exportBedMaterialPDF(payload, settings, showToast) {
     const bb = c.bedback || {};
     const matWord = c.materialType === 'leather' ? 'લેધર' : 'કાપડ';
     const metaRows = [
-      { label: 'કામ', value: 'બેડ + બેડ-બેક (કમ્બાઇન)' },
+      ...customerMeta,
+      { label: 'કામ', value: 'બેડ + બેડ-બેક' },
       { label: 'બેડ માપ', value: `${b.lengthFt || 0}×${b.widthFt || 0} ફૂટ (${b.pattaHeightInches || 0}")` },
       { label: 'બેડ-બેક માપ', value: `${bb.typeLabel || ''} · ${bb.widthInches || 0}"×${bb.heightInches || 0}"` },
       { label: 'મટિરિયલ', value: c.materialLabel || matWord },
@@ -737,6 +794,7 @@ export function exportBedMaterialPDF(payload, settings, showToast) {
 
   const r = payload?.bed || payload || {};
   const metaRows = [
+    ...customerMeta,
     { label: 'કામ', value: `બેડ મટિરિયલ (${r.bedCount || 1} નંગ)` },
     { label: 'બેડનું માપ', value: `${r.lengthFt || 0} × ${r.widthFt || 0} ફૂટ` },
     { label: 'મઢવાનો પટ્ટો', value: `${r.pattaHeightInches || 0}" (3 બાજુ)` },

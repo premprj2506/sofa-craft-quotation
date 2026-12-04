@@ -41,9 +41,11 @@ export function buildKarigarSheetData({
   recron,
   stapler,
   tekoModeLabel = '',
+  customerName = '',
   settings = {},
 }) {
   const shopName = settings?.shopName || 'Sofa Craft';
+  const cleanCustomer = String(customerName || '').trim();
   const isCover = purpose === 'sofa_cover';
   const count = isCover ? coverKapad.handleCount : num(handleCount);
 
@@ -274,6 +276,7 @@ export function buildKarigarSheetData({
 
   return {
     shopName,
+    customerName: cleanCustomer,
     isCover,
     workTitle,
     caseLabel,

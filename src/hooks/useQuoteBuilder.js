@@ -239,7 +239,17 @@ export function useQuoteBuilder({
   const handleChangeField = (key, value) => {
     if (
       selectedService === 'bed' &&
-      ['pricingMode', 'height', 'width', 'sizeSummary', 'workType', 'materialType', 'foam2SheetSize'].includes(key)
+      [
+        'pricingMode',
+        'height',
+        'width',
+        'sizeSummary',
+        'workType',
+        'roomLabel',
+        'materialType',
+        'foam2SheetSize',
+        'karigarSnapshot',
+      ].includes(key)
     ) {
       setFormData((prev) => ({ ...prev, [key]: value }));
       return;
@@ -314,7 +324,8 @@ export function useQuoteBuilder({
     svcId = selectedService,
     subSofaType = sofaType,
     mattMeta = null,
-    subSofaCompany = sofaCompany
+    subSofaCompany = sofaCompany,
+    subFormData = formData
   ) => {
     if (svcId === 'sofa') {
       const compName =
@@ -327,6 +338,19 @@ export function useQuoteBuilder({
     }
     if (svcId === 'mattress' && mattMeta?.mattressCompanyName) {
       return `ગાદલા (${mattMeta.mattressCompanyName} · ${mattMeta.mattressWarrantyLabel})`;
+    }
+    if (svcId === 'bed') {
+      const wt = subFormData?.workType;
+      const room = String(subFormData?.roomLabel || '').trim();
+      const base =
+        wt === 'combine'
+          ? 'બેડ + બેડ-બેક'
+          : wt === 'bedback'
+          ? 'ફક્ત બેડ-બેક (ટેકો)'
+          : wt === 'bed'
+          ? 'બેડ'
+          : 'બેડ / હેડબોર્ડ';
+      return room ? `${base} (${room})` : base;
     }
     return SERVICES.find((s) => s.id === svcId)?.label || svcId;
   };
@@ -362,7 +386,8 @@ export function useQuoteBuilder({
     };
   };
 
-  const handleAddAnotherService = () => {
+  const buildCurrentServiceCartItem = () => {
+    if (!selectedService) return null;
     const itemBreakdown = calcBreakdown({
       selectedService,
       formData,
@@ -376,9 +401,10 @@ export function useQuoteBuilder({
       selectedService,
       sofaType,
       mattMeta,
-      sofaCompany
+      sofaCompany,
+      formData
     );
-    const newItem = {
+    return {
       id: generateId(),
       serviceType: selectedService,
       serviceLabel: itemLabel,
@@ -396,6 +422,11 @@ export function useQuoteBuilder({
       breakdown: itemBreakdown,
       subtotal: activeSubtotal,
     };
+  };
+
+  const handleAddAnotherService = () => {
+    const newItem = buildCurrentServiceCartItem();
+    if (!newItem) return;
     setCartItems((prev) => [...prev, newItem]);
     setSelectedService(null);
     setFormData({});
@@ -403,13 +434,60 @@ export function useQuoteBuilder({
     setMattressThickness(null);
     setMattressWarranty(null);
     setMattressStep(1);
-    showToast(`${itemLabel} કોટેશનમાં ઉમેરાયું! હવે બીજી સેવા પસંદ કરો.`);
+    showToast(`${newItem.serviceLabel} કોટેશનમાં ઉમેરાયું! હવે બીજી સેવા પસંદ કરો.`);
     goToPage('home');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleRemoveCartItem = (itemId) => {
     setCartItems((prev) => prev.filter((item) => item.id !== itemId));
+  };
+
+  const loadCartItemIntoActiveForm = (targetItem) => {
+    if (!targetItem) return;
+    const normalizedSvc =
+      targetItem.serviceType === 'structure' ||
+      targetItem.serviceType === 'upholstery'
+        ? 'sofa'
+        : targetItem.serviceType;
+    const normalizedSofaType =
+      targetItem.serviceType === 'upholstery'
+        ? 'upholstery'
+        : targetItem.serviceType === 'structure'
+        ? 'structure'
+        : targetItem.sofaType || 'structure';
+
+    setSelectedService(normalizedSvc);
+    setSofaType(normalizedSofaType);
+    setSofaCompany(
+      targetItem.sofaCompany || getSofaCompanies(settings)[0]?.id || 'kurlon'
+    );
+    setFormData({ ...(targetItem.formData || {}) });
+    setCoverType(targetItem.coverType || 'simple');
+    setBedType(targetItem.bedType || 'bed');
+    setMattressCompany(
+      targetItem.mattressCompany || getMattressCompanies(settings)[0]?.id || null
+    );
+    setMattressThickness(targetItem.mattressThickness || null);
+    setMattressWarranty(targetItem.mattressWarranty || null);
+    setMattressStep(normalizedSvc === 'mattress' ? 3 : 1);
+  };
+
+  const editCartItem = (itemId) => {
+    const targetItem = cartItems.find((c) => c.id === itemId);
+    if (!targetItem || targetItem.serviceType === 'curtains') return;
+
+    const currentSnapshot =
+      selectedService && activeSubtotal > 0 ? buildCurrentServiceCartItem() : null;
+
+    setCartItems((prev) => {
+      const remaining = prev.filter((c) => c.id !== itemId);
+      return currentSnapshot ? [...remaining, currentSnapshot] : remaining;
+    });
+    loadCartItemIntoActiveForm(targetItem);
+    showToast(`${targetItem.serviceLabel} સુધારવા માટે લોડ થયું`);
+    goToPage('form');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const getCombinedBreakdown = () => {
@@ -477,6 +555,24 @@ export function useQuoteBuilder({
     const combinedBreakdown = getCombinedBreakdown();
     const mattMeta = resolveMattressMeta();
 
+    const savedSnapshots = [];
+    if (cartItems.length > 0) {
+      cartItems.forEach((ci) => {
+        if (ci?.formData?.karigarSnapshot) {
+          savedSnapshots.push({
+            label: ci.serviceLabel,
+            ...ci.formData.karigarSnapshot,
+          });
+        }
+      });
+    }
+    if (selectedService && formData?.karigarSnapshot) {
+      savedSnapshots.push({
+        label: activeServiceLabel || selectedService,
+        ...formData.karigarSnapshot,
+      });
+    }
+
     const quoteId = editingQuoteId || generateId();
     const quotePayload = {
       id: quoteId,
@@ -496,6 +592,7 @@ export function useQuoteBuilder({
       mattressThickness,
       mattressWarranty,
       mattressWarrantyLabel: mattMeta.mattressWarrantyLabel,
+      karigarSnapshots: savedSnapshots.length > 0 ? savedSnapshots : undefined,
       cartItems:
         cartItems.length > 0
           ? [
@@ -648,11 +745,15 @@ export function useQuoteBuilder({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleAddCurtainToMainQuote = (curtainCartItem, curtainCustomer) => {
-    if (!customerName && curtainCustomer?.name) {
+  const handleAddCurtainToMainQuote = (
+    curtainCartItem,
+    curtainCustomer,
+    replaceCartItemId = null
+  ) => {
+    if ((!customerName || replaceCartItemId) && curtainCustomer?.name) {
       setCustomerName(curtainCustomer.name);
     }
-    if (!customerPhone && curtainCustomer?.phone) {
+    if ((!customerPhone || replaceCartItemId) && curtainCustomer?.phone) {
       setCustomerPhone(curtainCustomer.phone);
     }
     if (curtainCustomer?.date) {
@@ -664,18 +765,129 @@ export function useQuoteBuilder({
     if (status === 'pending' && curtainCustomer?.status) {
       setStatus(curtainCustomer.status);
     }
-    const hasOtherServices = cartItems.length > 0 || Boolean(selectedService);
+
+    if (replaceCartItemId) {
+      setCartItems((prev) =>
+        prev.map((item) =>
+          item.id === replaceCartItemId ? curtainCartItem : item
+        )
+      );
+      showToast(`${curtainCartItem.serviceLabel} અપડેટ થઈ!`);
+      goToPage(selectedService ? 'form' : 'summary');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     setCartItems((prev) => [...prev, curtainCartItem]);
-    if (hasOtherServices) {
+    if (selectedService) {
       showToast(`${curtainCartItem.serviceLabel} સંયુક્ત બિલમાં ઉમેરાયું!`);
-      goToPage('summary');
+      goToPage('form');
     } else {
       showToast(
-        'પડદા કોટેશનમાં ઉમેરાયા! હવે સોફા સેવા પસંદ કરો અથવા Preview જુઓ.'
+        'પડદા કોટેશનમાં ઉમેરાયા! હવે બીજી સેવા પસંદ કરો અથવા કોટેશન પ્રિવ્યૂ જુઓ.'
       );
       goToPage('home');
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const buildTransferredServicePayload = (
+    targetService,
+    kapadMeters,
+    targetCoverType = 'simple',
+    extraMaterial = 0
+  ) => {
+    const extraObj =
+      extraMaterial && typeof extraMaterial === 'object' ? extraMaterial : {};
+    const sponge4Sqft =
+      typeof extraMaterial === 'number'
+        ? extraMaterial
+        : extraObj.sponge4Sqft || extraObj.extraValue || 0;
+    const sponge2Qty = extraObj.sponge2Qty || 0;
+    const sponge1Qty = extraObj.sponge1Qty || 0;
+    const stanzoMeters = extraObj.stanzoMeters || 0;
+    const fevicolQty = extraObj.fevicolQty || 0;
+    const madarpateQty = extraObj.madarpateQty || 0;
+    const recronQty = extraObj.recronQty || 0;
+    const staplerQty = extraObj.staplerQty || 0;
+    const foam2Qty = extraObj.foam2Qty || 0;
+    const foam1Qty = extraObj.foam1Qty || 0;
+    const karigarSnapshot = extraObj.karigarSnapshot || undefined;
+
+    if (targetService === 'reupholstery') {
+      const defaults = getServiceDefaultsFromSettings('reupholstery', settings);
+      return {
+        nextBedType: bedType,
+        nextCoverType: coverType,
+        nextFormData: {
+          ...defaults,
+          kapad_qty: kapadMeters,
+          sponge4_qty: sponge4Sqft > 0 ? sponge4Sqft : defaults.sponge4_qty,
+          sponge2_qty: sponge2Qty > 0 ? sponge2Qty : defaults.sponge2_qty,
+          sponge1_qty: sponge1Qty > 0 ? sponge1Qty : defaults.sponge1_qty,
+          stanzo_qty: stanzoMeters > 0 ? stanzoMeters : defaults.stanzo_qty,
+          fevicol_qty: fevicolQty > 0 ? fevicolQty : defaults.fevicol_qty,
+          madarpate_qty: madarpateQty > 0 ? madarpateQty : defaults.madarpate_qty,
+          recron_qty: recronQty > 0 ? recronQty : defaults.recron_qty,
+          stapler_qty: staplerQty > 0 ? staplerQty : defaults.stapler_qty,
+          ...(karigarSnapshot ? { karigarSnapshot } : {}),
+        },
+        counts: { sponge4Sqft, sponge2Qty, foam2Qty, sponge1Qty, foam1Qty, stanzoMeters, fevicolQty, madarpateQty, recronQty, staplerQty },
+      };
+    }
+
+    if (targetService === 'bed') {
+      const defaults = getServiceDefaultsFromSettings('bed', settings);
+      const bedRates = getBedRatePresetsFromSettings(settings);
+      const nextWorkType = extraObj.workType || 'bed';
+      const nextMaterialType =
+        extraObj.materialType === 'leather' ? 'leather' : 'kapad';
+      const nextSheetSize = extraObj.foam2SheetSize || '3x6';
+      const sheetObj =
+        BED_FOAM2_SHEET_SIZES.find((sh) => sh.id === nextSheetSize) ||
+        BED_FOAM2_SHEET_SIZES[0];
+
+      return {
+        nextBedType: nextWorkType === 'bedback' ? 'bedback' : 'bed',
+        nextCoverType: coverType,
+        nextFormData: {
+          ...defaults,
+          workType: nextWorkType,
+          roomLabel: extraObj.roomLabel || '',
+          sizeSummary: extraObj.sizeSummary || '',
+          materialType: nextMaterialType,
+          foam2SheetSize: sheetObj.id,
+          kapad_rate:
+            nextMaterialType === 'leather'
+              ? bedRates.leather_rate
+              : bedRates.kapad_rate,
+          kapad_qty: kapadMeters > 0 ? kapadMeters : defaults.kapad_qty,
+          foam2_rate: bedRates[sheetObj.rateKey] ?? bedRates.foam2_3x6_rate,
+          foam2_qty: foam2Qty > 0 ? foam2Qty : defaults.foam2_qty,
+          foam1_qty: foam1Qty > 0 ? foam1Qty : defaults.foam1_qty,
+          fevicol_qty: fevicolQty > 0 ? fevicolQty : defaults.fevicol_qty,
+          stapler_qty: staplerQty > 0 ? staplerQty : defaults.stapler_qty,
+          ...(karigarSnapshot ? { karigarSnapshot } : {}),
+        },
+        counts: { sponge4Sqft, sponge2Qty, foam2Qty, sponge1Qty, foam1Qty, stanzoMeters, fevicolQty, madarpateQty, recronQty, staplerQty },
+      };
+    }
+
+    const defaults = getServiceDefaultsFromSettings(
+      'cover',
+      settings,
+      targetCoverType
+    );
+    return {
+      nextBedType: bedType,
+      nextCoverType: targetCoverType,
+      nextFormData: {
+        ...defaults,
+        kapad_meter: kapadMeters,
+        ...(karigarSnapshot ? { karigarSnapshot } : {}),
+      },
+      counts: { sponge4Sqft, sponge2Qty, foam2Qty, sponge1Qty, foam1Qty, stanzoMeters, fevicolQty, madarpateQty, recronQty, staplerQty },
+    };
   };
 
   const handleTransferMaterialToQuote = (
@@ -685,89 +897,41 @@ export function useQuoteBuilder({
     extraMaterial = 0,
     cartMode = 'replace'
   ) => {
+    let nextCartBase = cartMode === 'append' ? [...cartItems] : [];
+    if (cartMode === 'append' && selectedService && activeSubtotal > 0) {
+      const currentSnapshot = buildCurrentServiceCartItem();
+      if (currentSnapshot) nextCartBase = [...nextCartBase, currentSnapshot];
+    }
     if (cartMode !== 'append') {
-      setCartItems([]);
       setEditingQuoteId(null);
     }
+    setCartItems(nextCartBase);
+
+    const built = buildTransferredServicePayload(
+      targetService,
+      kapadMeters,
+      targetCoverType,
+      extraMaterial
+    );
+
     setSelectedService(targetService);
-    const sponge4Sqft =
-      typeof extraMaterial === 'number'
-        ? extraMaterial
-        : extraMaterial?.sponge4Sqft || 0;
-    const sponge2Qty =
-      typeof extraMaterial === 'object' ? extraMaterial?.sponge2Qty || 0 : 0;
-    const sponge1Qty =
-      typeof extraMaterial === 'object' ? extraMaterial?.sponge1Qty || 0 : 0;
-    const stanzoMeters =
-      typeof extraMaterial === 'object' ? extraMaterial?.stanzoMeters || 0 : 0;
-    const fevicolQty =
-      typeof extraMaterial === 'object' ? extraMaterial?.fevicolQty || 0 : 0;
-    const madarpateQty =
-      typeof extraMaterial === 'object' ? extraMaterial?.madarpateQty || 0 : 0;
-    const recronQty =
-      typeof extraMaterial === 'object' ? extraMaterial?.recronQty || 0 : 0;
-    const staplerQty =
-      typeof extraMaterial === 'object' ? extraMaterial?.staplerQty || 0 : 0;
-    const foam2Qty =
-      typeof extraMaterial === 'object' ? extraMaterial?.foam2Qty || 0 : 0;
-    const foam1Qty =
-      typeof extraMaterial === 'object' ? extraMaterial?.foam1Qty || 0 : 0;
+    setBedType(built.nextBedType);
+    setCoverType(built.nextCoverType);
+    setFormData(built.nextFormData);
 
-    if (targetService === 'reupholstery') {
-      const defaults = getServiceDefaultsFromSettings('reupholstery', settings);
-      setFormData({
-        ...defaults,
-        kapad_qty: kapadMeters,
-        sponge4_qty: sponge4Sqft > 0 ? sponge4Sqft : defaults.sponge4_qty,
-        sponge2_qty: sponge2Qty > 0 ? sponge2Qty : defaults.sponge2_qty,
-        sponge1_qty: sponge1Qty > 0 ? sponge1Qty : defaults.sponge1_qty,
-        stanzo_qty: stanzoMeters > 0 ? stanzoMeters : defaults.stanzo_qty,
-        fevicol_qty: fevicolQty > 0 ? fevicolQty : defaults.fevicol_qty,
-        madarpate_qty: madarpateQty > 0 ? madarpateQty : defaults.madarpate_qty,
-        recron_qty: recronQty > 0 ? recronQty : defaults.recron_qty,
-        stapler_qty: staplerQty > 0 ? staplerQty : defaults.stapler_qty,
-      });
-    } else if (targetService === 'bed') {
-      const defaults = getServiceDefaultsFromSettings('bed', settings);
-      const bedRates = getBedRatePresetsFromSettings(settings);
-      const nextWorkType = extraMaterial?.workType || 'bed';
-      const nextMaterialType =
-        extraMaterial?.materialType === 'leather' ? 'leather' : 'kapad';
-      const nextSheetSize = extraMaterial?.foam2SheetSize || '3x6';
-      const sheetObj =
-        BED_FOAM2_SHEET_SIZES.find((sh) => sh.id === nextSheetSize) ||
-        BED_FOAM2_SHEET_SIZES[0];
+    const {
+      sponge4Sqft,
+      sponge2Qty,
+      foam2Qty,
+      sponge1Qty,
+      foam1Qty,
+      stanzoMeters,
+      fevicolQty,
+      madarpateQty,
+      recronQty,
+      staplerQty,
+    } = built.counts;
 
-      setBedType(nextWorkType === 'bedback' ? 'bedback' : 'bed');
-      setFormData({
-        ...defaults,
-        workType: nextWorkType,
-        sizeSummary: extraMaterial?.sizeSummary || '',
-        materialType: nextMaterialType,
-        foam2SheetSize: sheetObj.id,
-        kapad_rate:
-          nextMaterialType === 'leather'
-            ? bedRates.leather_rate
-            : bedRates.kapad_rate,
-        kapad_qty: kapadMeters > 0 ? kapadMeters : defaults.kapad_qty,
-        foam2_rate: bedRates[sheetObj.rateKey] ?? bedRates.foam2_3x6_rate,
-        foam2_qty: foam2Qty > 0 ? foam2Qty : defaults.foam2_qty,
-        foam1_qty: foam1Qty > 0 ? foam1Qty : defaults.foam1_qty,
-        fevicol_qty: fevicolQty > 0 ? fevicolQty : defaults.fevicol_qty,
-        stapler_qty: staplerQty > 0 ? staplerQty : defaults.stapler_qty,
-      });
-    } else if (targetService === 'cover') {
-      setCoverType(targetCoverType);
-      const defaults = getServiceDefaultsFromSettings(
-        'cover',
-        settings,
-        targetCoverType
-      );
-      setFormData({
-        ...defaults,
-        kapad_meter: kapadMeters,
-      });
-    }
     const extraParts = [];
     if (sponge4Sqft > 0) extraParts.push(`4" (${sponge4Sqft} ft)`);
     if (sponge2Qty > 0) extraParts.push(`2" (${sponge2Qty} નંગ)`);
@@ -785,6 +949,91 @@ export function useQuoteBuilder({
         ? ` + ${extraParts.join(' + ')}`
         : '';
     showToast(`કાપડ (${kapadMeters.toFixed(2)} મીટર)${toastExtra} કોટેશનમાં ઉમેરાયું!`);
+    goToPage('form');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleTransferBatchMaterialToQuote = (items = [], cartMode = 'replace') => {
+    const list = Array.isArray(items) ? items : [];
+    if (list.length === 0) return;
+    if (list.length === 1) {
+      const only = list[0];
+      handleTransferMaterialToQuote(
+        only.targetService || 'bed',
+        only.kapadMeters,
+        undefined,
+        only.extraMaterial,
+        cartMode
+      );
+      return;
+    }
+
+    let nextCart = cartMode === 'append' ? [...cartItems] : [];
+    if (cartMode === 'append' && selectedService && activeSubtotal > 0) {
+      const currentSnapshot = buildCurrentServiceCartItem();
+      if (currentSnapshot) nextCart = [...nextCart, currentSnapshot];
+    }
+    if (cartMode !== 'append') {
+      setEditingQuoteId(null);
+    }
+
+    // All items except last go directly into cartItems; last item opens in active form for final labour check
+    const headItems = list.slice(0, -1);
+    const tailItem = list[list.length - 1];
+
+    headItems.forEach((entry) => {
+      const svc = entry.targetService || 'bed';
+      const built = buildTransferredServicePayload(
+        svc,
+        entry.kapadMeters,
+        undefined,
+        entry.extraMaterial
+      );
+      const breakdown = calcBreakdown({
+        selectedService: svc,
+        formData: built.nextFormData,
+        coverType: built.nextCoverType,
+        bedType: built.nextBedType,
+        sofaType,
+        sofaCompanyName: activeSofaCompanyName,
+      });
+      const sub = calcSubtotal({
+        selectedService: svc,
+        formData: built.nextFormData,
+        coverType: built.nextCoverType,
+      });
+      const lbl = getEffectiveServiceLabel(
+        svc,
+        sofaType,
+        null,
+        sofaCompany,
+        built.nextFormData
+      );
+      nextCart.push({
+        id: generateId(),
+        serviceType: svc,
+        serviceLabel: lbl,
+        formData: built.nextFormData,
+        bedType: built.nextBedType,
+        coverType: built.nextCoverType,
+        breakdown,
+        subtotal: sub,
+      });
+    });
+
+    const tailBuilt = buildTransferredServicePayload(
+      tailItem.targetService || 'bed',
+      tailItem.kapadMeters,
+      undefined,
+      tailItem.extraMaterial
+    );
+
+    setCartItems(nextCart);
+    setSelectedService(tailItem.targetService || 'bed');
+    setBedType(tailBuilt.nextBedType);
+    setCoverType(tailBuilt.nextCoverType);
+    setFormData(tailBuilt.nextFormData);
+    showToast(`બધા ${list.length} બેડ / બેડ-બેક કોટેશનમાં ઉમેરાયા! મજૂરી તપાસી લો.`);
     goToPage('form');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -853,11 +1102,13 @@ export function useQuoteBuilder({
     resolveMattressMeta,
     handleAddAnotherService,
     handleRemoveCartItem,
+    editCartItem,
     getCombinedBreakdown,
     handleSaveQuotation,
     loadSofaQuoteIntoEditor,
     handleAddCurtainToMainQuote,
     handleTransferMaterialToQuote,
+    handleTransferBatchMaterialToQuote,
     cancelCart,
     exitActiveServiceKeepCart,
   };

@@ -979,3 +979,192 @@ export function calculateCombinedBedMaterial({
     staplerBoxes: bed.staplerBoxes + bedback.staplerBoxes,
   };
 }
+
+/**
+ * Formats a concise human-readable summary string for a bed/bedback/combine entry,
+ * including room label and item quantities (> 1).
+ */
+export function formatBedEntrySummary({
+  roomName = '',
+  workType = 'bed',
+  bedUnit = 'ft',
+  bed,
+  bedback,
+}) {
+  const room = String(roomName || '').trim();
+  const prefix = room ? `${room}: ` : '';
+
+  if (workType === 'bed') {
+    const dim =
+      bedUnit === 'in'
+        ? `${bed.lengthInches}"×${bed.widthInches}"`
+        : `${bed.lengthFt}×${bed.widthFt} ફૂટ`;
+    return `${prefix}${dim} · પટ્ટો ${bed.pattaHeightInches}" (${bed.designLabel}) · ${bed.bedCount} બેડ`;
+  }
+
+  if (workType === 'bedback') {
+    return `${prefix}${bedback.widthInches}"×${bedback.heightInches}" · ${bedback.typeLabel} · ${bedback.bedbackCount} નંગ`;
+  }
+
+  const bedQtyText = bed.bedCount > 1 ? `${bed.bedCount} બેડ` : 'બેડ';
+  const bbQtyText = bedback.bedbackCount > 1 ? `${bedback.bedbackCount} ટેકો` : 'ટેકો';
+  const bedDim =
+    bedUnit === 'in'
+      ? `${bed.lengthInches}"×${bed.widthInches}"`
+      : `${bed.lengthFt}×${bed.widthFt}'`;
+  return `${prefix}${bedQtyText} ${bedDim} + ${bbQtyText} ${bedback.widthInches}"×${bedback.heightInches}" (${bedback.typeLabel})`;
+}
+
+/**
+ * Computes and packages a complete bed/bedback/combine entry for multi-room lists,
+ * Karigar exports, and quotation transfers.
+ */
+export function buildBedListEntry({
+  id = '',
+  roomName = '',
+  workType = 'bed',
+  bedUnit = 'ft',
+  bedParams = {},
+  bedbackParams = {},
+  panoInches = BED_PANO_INCHES,
+}) {
+  const trimmedRoom = String(roomName || '').trim();
+  const bed = calculateBedMaterial({ ...bedParams, panoInches });
+  const bedback = calculateBedbackMaterial({ ...bedbackParams, panoInches });
+
+  if (workType === 'bed') {
+    const sizeSummary = formatBedEntrySummary({
+      roomName: trimmedRoom,
+      workType: 'bed',
+      bedUnit,
+      bed,
+      bedback,
+    });
+    return {
+      id,
+      roomName: trimmedRoom,
+      workType: 'bed',
+      workLabel: 'બેડ',
+      bedUnit,
+      bedParams: { ...bedParams },
+      bedbackParams: { ...bedbackParams },
+      materialType: 'kapad',
+      kapadMeters: bed.kapadMeters,
+      foam1Sheets: bed.foam1Sheets,
+      foam2: null,
+      foam2Qty: 0,
+      foam2SheetSize: '3x6',
+      fevicolLiters: bed.fevicolLiters,
+      staplerBoxes: bed.staplerBoxes,
+      sizeSummary,
+      resultPayload: { mode: 'bed', bed, roomName: trimmedRoom },
+    };
+  }
+
+  if (workType === 'bedback') {
+    const sizeSummary = formatBedEntrySummary({
+      roomName: trimmedRoom,
+      workType: 'bedback',
+      bedUnit,
+      bed,
+      bedback,
+    });
+    const bestSheet = bedback.foam2?.bestSheet;
+    return {
+      id,
+      roomName: trimmedRoom,
+      workType: 'bedback',
+      workLabel: 'બેડ-બેક',
+      bedUnit,
+      bedParams: { ...bedParams },
+      bedbackParams: { ...bedbackParams },
+      materialType: bedback.materialType,
+      kapadMeters: bedback.kapadMeters,
+      foam1Sheets: 0,
+      foam2: bedback.foam2,
+      foam2Qty: bestSheet?.sheetsNeeded ?? 0,
+      foam2SheetSize: bestSheet?.id || '3x6',
+      fevicolLiters: bedback.fevicolLiters,
+      staplerBoxes: bedback.staplerBoxes,
+      sizeSummary,
+      resultPayload: { mode: 'bedback', bedback, roomName: trimmedRoom },
+    };
+  }
+
+  const combine = calculateCombinedBedMaterial({
+    bedParams,
+    bedbackParams,
+    panoInches,
+  });
+  const sizeSummary = formatBedEntrySummary({
+    roomName: trimmedRoom,
+    workType: 'combine',
+    bedUnit,
+    bed: combine.bed,
+    bedback: combine.bedback,
+  });
+  const bestSheet = combine.foam2?.bestSheet;
+  return {
+    id,
+    roomName: trimmedRoom,
+    workType: 'combine',
+    workLabel: 'બેડ + બેડ-બેક',
+    bedUnit,
+    bedParams: { ...bedParams },
+    bedbackParams: { ...bedbackParams },
+    materialType: combine.materialType,
+    kapadMeters: combine.combinedKapadMeters,
+    foam1Sheets: combine.foam1Sheets,
+    foam2: combine.foam2,
+    foam2Qty: bestSheet?.sheetsNeeded ?? 0,
+    foam2SheetSize: bestSheet?.id || '3x6',
+    fevicolLiters: combine.fevicolLiters,
+    staplerBoxes: combine.staplerBoxes,
+    sizeSummary,
+    resultPayload: { mode: 'combine', combine, roomName: trimmedRoom },
+  };
+}
+
+/**
+ * Aggregates material quantities across multiple bed/bedback/combine entries.
+ */
+export function summarizeBedEntries(entries = []) {
+  const list = Array.isArray(entries) ? entries : [];
+  let totalKapadOnlyMeters = 0;
+  let totalLeatherMeters = 0;
+  let totalFoam1Sheets = 0;
+  let totalFoam2Sheets = 0;
+  let totalFevicolLiters = 0;
+  let totalStaplerBoxes = 0;
+  const foam2BySheet = {};
+
+  list.forEach((entry) => {
+    const meters = num(entry?.kapadMeters);
+    if (entry?.materialType === 'leather') {
+      totalLeatherMeters += meters;
+    } else {
+      totalKapadOnlyMeters += meters;
+    }
+    totalFoam1Sheets += num(entry?.foam1Sheets);
+    const f2Qty = num(entry?.foam2Qty);
+    if (f2Qty > 0) {
+      totalFoam2Sheets += f2Qty;
+      const sheetId = entry?.foam2SheetSize || '3x6';
+      foam2BySheet[sheetId] = round2((foam2BySheet[sheetId] || 0) + f2Qty);
+    }
+    totalFevicolLiters += num(entry?.fevicolLiters);
+    totalStaplerBoxes += num(entry?.staplerBoxes);
+  });
+
+  return {
+    entriesCount: list.length,
+    totalKapadOnlyMeters: round2(totalKapadOnlyMeters),
+    totalLeatherMeters: round2(totalLeatherMeters),
+    totalFabricAllMeters: round2(totalKapadOnlyMeters + totalLeatherMeters),
+    totalFoam1Sheets: round2(totalFoam1Sheets),
+    totalFoam2Sheets: round2(totalFoam2Sheets),
+    foam2BySheet,
+    totalFevicolLiters: round2(totalFevicolLiters),
+    totalStaplerBoxes: Math.round(totalStaplerBoxes),
+  };
+}

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildBedListEntry,
   calculateBedMaterial,
   calculateBedbackMaterial,
   calculateCombinedBedMaterial,
   roundUpToHalf,
+  summarizeBedEntries,
 } from '../src/utils/bedMaterialCalculator.js';
 
 describe('roundUpToHalf', () => {
@@ -433,5 +435,62 @@ describe('calculateCombinedBedMaterial', () => {
     expect(res.kapadPieces[0].totalInches).toBe(87); // 75 + 12 exact
     expect(res.totalKapadInches).toBe(87);
     expect(res.kapadMeters).toBe(2.23); // 87 / 39 = 2.23
+  });
+
+  it('builds and summarizes multi-bed + standalone bedback entries for house-visit workflow', () => {
+    const combineEntry = buildBedListEntry({
+      id: 'b1',
+      roomName: 'માસ્ટર રૂમ',
+      workType: 'combine',
+      bedUnit: 'ft',
+      bedParams: {
+        lengthFt: 6,
+        widthFt: 5,
+        pattaHeightInches: 13,
+        designType: 'simple',
+        bedCount: 2,
+      },
+      bedbackParams: {
+        bedbackType: 'sidho',
+        materialType: 'kapad',
+        widthInches: 72,
+        heightInches: 26,
+        sidhoMultiPart: false,
+        bedbackCount: 2,
+      },
+    });
+
+    const singleBedbackEntry = buildBedListEntry({
+      id: 'b2',
+      roomName: 'ગેસ્ટ રૂમ',
+      workType: 'bedback',
+      bedUnit: 'ft',
+      bedParams: {},
+      bedbackParams: {
+        bedbackType: 'sidho',
+        materialType: 'leather',
+        widthInches: 72,
+        heightInches: 26,
+        sidhoMultiPart: false,
+        bedbackCount: 1,
+      },
+    });
+
+    expect(combineEntry.sizeSummary).toContain('માસ્ટર રૂમ:');
+    expect(combineEntry.sizeSummary).toContain('2 બેડ');
+    expect(combineEntry.sizeSummary).toContain('2 ટેકો');
+    expect(combineEntry.fevicolLiters).toBe(4);
+    expect(combineEntry.staplerBoxes).toBe(6);
+
+    const summary = summarizeBedEntries([combineEntry, singleBedbackEntry]);
+    expect(summary.entriesCount).toBe(2);
+    expect(summary.totalKapadOnlyMeters).toBe(combineEntry.kapadMeters);
+    expect(summary.totalLeatherMeters).toBe(singleBedbackEntry.kapadMeters);
+    expect(summary.totalFoam1Sheets).toBe(combineEntry.foam1Sheets);
+    expect(summary.totalFoam2Sheets).toBe(
+      combineEntry.foam2Qty + singleBedbackEntry.foam2Qty
+    );
+    expect(summary.totalFevicolLiters).toBe(5);
+    expect(summary.totalStaplerBoxes).toBe(7);
   });
 });

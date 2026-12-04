@@ -127,6 +127,19 @@
   .mobile-sticky-bar.teal .msb-chip-lbl {
     color: var(--accent);
   }
+  .msb-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .msb-sec-btn {
+    padding: 8px 10px;
+    min-height: 38px;
+    font-size: 12px;
+    gap: 4px;
+    white-space: nowrap;
+  }
   .msb-cta {
     padding: 8px 13px;
     min-height: 38px;

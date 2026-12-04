@@ -4,6 +4,9 @@ import { getLocalDateStr } from './formatters.js';
 const SOFA_STORAGE_KEY = 'sofa_quotations_v3';
 const CURTAIN_STORAGE_KEY = 'curtainQuotations';
 const DRAFT_STORAGE_KEY = 'sofa_quote_draft_v1';
+export const CURTAIN_DRAFT_KEY = 'curtain_calc_draft_v1';
+export const MATERIAL_DRAFT_KEY = 'sofa_material_draft_v1';
+export const BED_MATERIAL_DRAFT_KEY = 'bed_material_draft_v1';
 const MAX_BACKUP_BYTES = 10 * 1024 * 1024; // 10 MB safety limit
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -84,10 +87,10 @@ export function saveCurtainQuotations(list) {
   }
 }
 
-export function loadQuoteDraft() {
+export function loadStorageDraft(storageKey) {
   try {
     if (typeof localStorage === 'undefined') return null;
-    const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -99,23 +102,35 @@ export function loadQuoteDraft() {
   }
 }
 
-export function saveQuoteDraft(draft) {
+export function saveStorageDraft(storageKey, draft) {
   try {
     if (typeof localStorage === 'undefined') return false;
-    localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+    localStorage.setItem(storageKey, JSON.stringify(draft));
     return true;
   } catch {
     return false;
   }
 }
 
-export function clearQuoteDraft() {
+export function clearStorageDraft(storageKey) {
   try {
     if (typeof localStorage === 'undefined') return;
-    localStorage.removeItem(DRAFT_STORAGE_KEY);
+    localStorage.removeItem(storageKey);
   } catch {
     // Ignore storage removal errors
   }
+}
+
+export function loadQuoteDraft() {
+  return loadStorageDraft(DRAFT_STORAGE_KEY);
+}
+
+export function saveQuoteDraft(draft) {
+  return saveStorageDraft(DRAFT_STORAGE_KEY, draft);
+}
+
+export function clearQuoteDraft() {
+  clearStorageDraft(DRAFT_STORAGE_KEY);
 }
 
 export function exportBackupData({ sofaQuotations, curtainQuotations, settings }) {

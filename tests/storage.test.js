@@ -5,6 +5,12 @@ import {
   loadQuoteDraft,
   saveQuoteDraft,
   clearQuoteDraft,
+  loadStorageDraft,
+  saveStorageDraft,
+  clearStorageDraft,
+  CURTAIN_DRAFT_KEY,
+  MATERIAL_DRAFT_KEY,
+  BED_MATERIAL_DRAFT_KEY,
   loadSofaQuotations,
   saveSofaQuotations,
   loadCurtainQuotations,
@@ -69,16 +75,19 @@ describe('storage & settings utilities', () => {
     expect(loadQuoteDraft()).toBeNull();
   });
 
-  it('normalizes and persists materialDefaults cleanly', () => {
+  it('normalizes and persists materialDefaults and workshopPhone cleanly', () => {
     const normalized = normalizeSettings({
+      workshopPhone: ' 9876543210 ',
       materialDefaults: { madarpatPano: '90', seatDepthInches: 26 },
     });
+    expect(normalized.workshopPhone).toBe('9876543210');
     expect(normalized.materialDefaults.madarpatPano).toBe('90');
     expect(normalized.materialDefaults.seatDepthInches).toBe(26);
     expect(normalized.materialDefaults.tekoHeightInches).toBe(
       DEFAULT_SETTINGS.materialDefaults.tekoHeightInches
     );
     expect(saveSettings(normalized)).toBe(true);
+    expect(loadSettings().workshopPhone).toBe('9876543210');
     expect(loadSettings().materialDefaults.madarpatPano).toBe('90');
   });
 
@@ -137,5 +146,27 @@ describe('storage & settings utilities', () => {
     expect(parsed.curtainQuotations[0].customer).toEqual({});
     expect(saveSofaQuotations(parsed.sofaQuotations)).toBe(true);
     expect(saveCurtainQuotations(parsed.curtainQuotations)).toBe(true);
+  });
+
+  it('persists, sanitizes, and clears calculator drafts generically', () => {
+    expect(
+      saveStorageDraft(CURTAIN_DRAFT_KEY, {
+        addedWindows: [{ id: 'w1', roomName: 'હોલ' }],
+      })
+    ).toBe(true);
+    expect(saveStorageDraft(MATERIAL_DRAFT_KEY, { totalFeet: 20 })).toBe(true);
+    expect(saveStorageDraft(BED_MATERIAL_DRAFT_KEY, { roomName: 'માસ્ટર' })).toBe(true);
+
+    expect(loadStorageDraft(CURTAIN_DRAFT_KEY).addedWindows).toHaveLength(1);
+    expect(loadStorageDraft(MATERIAL_DRAFT_KEY).totalFeet).toBe(20);
+    expect(loadStorageDraft(BED_MATERIAL_DRAFT_KEY).roomName).toBe('માસ્ટર');
+
+    clearStorageDraft(CURTAIN_DRAFT_KEY);
+    clearStorageDraft(MATERIAL_DRAFT_KEY);
+    clearStorageDraft(BED_MATERIAL_DRAFT_KEY);
+
+    expect(loadStorageDraft(CURTAIN_DRAFT_KEY)).toBeNull();
+    expect(loadStorageDraft(MATERIAL_DRAFT_KEY)).toBeNull();
+    expect(loadStorageDraft(BED_MATERIAL_DRAFT_KEY)).toBeNull();
   });
 });

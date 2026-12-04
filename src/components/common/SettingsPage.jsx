@@ -480,6 +480,22 @@ export default function SettingsPage({ settings, onSave, onBack }) {
                 />
               </div>
               <div className="form-group">
+                <label>દુકાન / વર્કશોપ WhatsApp (મટિરિયલ મોકલવા)</label>
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  value={draft.workshopPhone || ''}
+                  onChange={(e) => updateShop('workshopPhone', e.target.value)}
+                  placeholder="દા.ત. 9876543210"
+                />
+                <div className="dim-hint-text">
+                  અહીં નંબર સેવ હશે તો 'મટિરિયલ મોકલો' સીધું આ દુકાનના WhatsApp પર ખૂલશે.
+                </div>
+              </div>
+            </div>
+
+            <div className="form-row">
+              <div className="form-group">
                 <label>સરનામું / શહેર</label>
                 <input
                   type="text"
@@ -488,9 +504,6 @@ export default function SettingsPage({ settings, onSave, onBack }) {
                   placeholder="દા.ત. અમદાવાદ"
                 />
               </div>
-            </div>
-
-            <div className="form-row single" style={{ marginBottom: 0 }}>
               <div className="form-group">
                 <label>બિલ નીચેની નોંધ (શરતો / નોટ)</label>
                 <input

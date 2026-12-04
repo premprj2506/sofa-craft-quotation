@@ -1,12 +1,16 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CURTAIN_CONFIG } from '../../constants/curtainConfig';
 import { num, fmtCurtain, getLocalDateStr } from '../../utils/formatters';
 import { calcTotals } from '../../utils/calculations';
 import { generateId } from '../../utils/id';
 import {
+  CURTAIN_DRAFT_KEY,
+  clearStorageDraft,
   loadCurtainQuotations,
+  loadStorageDraft,
   saveCurtainQuotations,
 } from '../../utils/storage';
+import { useAutoSaveDraft } from '../../hooks/useAutoSaveDraft';
 import { exportCurtainPDF } from '../../utils/pdfExport';
 import {
   buildCurtainWhatsAppMessage,
@@ -61,10 +65,20 @@ export default function CurtainCalculator({
   savedCustomers = [],
   initialQuote = null,
   isEditing = false,
+  editingCartItemId = null,
+  activeCustomerName = '',
+  activeCustomerPhone = '',
+  activeQuotationDate = '',
+  projectBanner = null,
   settings,
   onDoneEditing,
 }) {
-  // Multi-window support: if editing a multi-window quote, load earlier windows into addedWindows and last window into active editor
+  const isFreshMode = !isEditing && !initialQuote && !editingCartItemId;
+  const [draft] = useState(() =>
+    isFreshMode ? loadStorageDraft(CURTAIN_DRAFT_KEY) : null
+  );
+
+  // Multi-window support: if editing a multi-window quote or draft, load earlier windows into addedWindows and last window into active editor
   const initialMulti =
     Array.isArray(initialQuote?.windows) && initialQuote.windows.length > 0;
   const initialLastWin = initialMulti
@@ -72,30 +86,48 @@ export default function CurtainCalculator({
     : null;
 
   const [addedWindows, setAddedWindows] = useState(() =>
-    initialMulti ? initialQuote.windows.slice(0, -1) : []
+    initialMulti
+      ? initialQuote.windows.slice(0, -1)
+      : Array.isArray(draft?.addedWindows)
+      ? draft.addedWindows
+      : []
   );
 
   const [roomName, setRoomName] = useState(
-    () => initialLastWin?.roomName || initialQuote?.roomName || 'બારી ૧'
+    () =>
+      initialLastWin?.roomName ||
+      initialQuote?.roomName ||
+      draft?.roomName ||
+      'બારી ૧'
   );
 
   const [currentType, setCurrentType] = useState(
-    () => initialLastWin?.type || initialQuote?.type || 'eyelet'
+    () =>
+      initialLastWin?.type ||
+      initialQuote?.type ||
+      draft?.currentType ||
+      'eyelet'
   );
   const [viewMode, setViewMode] = useState('calculator'); // 'calculator' | 'list'
 
-  const [customer, setCustomer] = useState(() =>
-    initialQuote?.customer
-      ? { ...initialQuote.customer }
-      : {
-          name: '',
-          phone: '',
-          date: getLocalDateStr(),
-        }
-  );
+  const [customer, setCustomer] = useState(() => {
+    if (initialQuote?.customer) return { ...initialQuote.customer };
+    if (draft?.customer) {
+      return {
+        name: draft.customer.name || activeCustomerName || '',
+        phone: draft.customer.phone || activeCustomerPhone || '',
+        date: draft.customer.date || activeQuotationDate || getLocalDateStr(),
+      };
+    }
+    return {
+      name: activeCustomerName || '',
+      phone: activeCustomerPhone || '',
+      date: activeQuotationDate || getLocalDateStr(),
+    };
+  });
 
   const [measurements, setMeasurements] = useState(() => {
-    const m = initialLastWin?.measurements || initialQuote?.measurements;
+    const m = initialLastWin?.measurements || initialQuote?.measurements || draft?.measurements;
     return m
       ? { ...m }
       : {
@@ -112,6 +144,12 @@ export default function CurtainCalculator({
         ...base[initialLastWin.type],
         ...initialLastWin.dynamicValues,
       };
+    } else if (draft?.dynamicValues) {
+      Object.keys(draft.dynamicValues).forEach((k) => {
+        if (base[k]) {
+          base[k] = { ...base[k], ...draft.dynamicValues[k] };
+        }
+      });
     }
     return base;
   });
@@ -125,6 +163,8 @@ export default function CurtainCalculator({
           advance: initialQuote.advance ?? initialQuote.adjustments.advance ?? 0,
           status: initialQuote.status || initialQuote.adjustments.status || 'pending',
         }
+      : draft?.adjustments
+      ? { ...draft.adjustments }
       : {
           commission: 0,
           gst: 0,
@@ -133,6 +173,21 @@ export default function CurtainCalculator({
           status: initialQuote?.status || 'pending',
         }
   );
+
+  const curtainDraftPayload = useMemo(
+    () => ({
+      addedWindows,
+      roomName,
+      currentType,
+      customer,
+      measurements,
+      dynamicValues,
+      adjustments,
+    }),
+    [addedWindows, roomName, currentType, customer, measurements, dynamicValues, adjustments]
+  );
+
+  useAutoSaveDraft(CURTAIN_DRAFT_KEY, curtainDraftPayload, isFreshMode);
 
   const [savedQuotes, setSavedQuotes] = useState(() => loadCurtainQuotations());
 
@@ -336,7 +391,7 @@ export default function CurtainCalculator({
     }
 
     const cartItem = {
-      id: generateId(),
+      id: editingCartItemId || generateId(),
       serviceType: 'curtains',
       serviceLabel: rec.typeName || 'પડદા બનાવવા માટે',
       curtainRecord: rec,
@@ -344,7 +399,8 @@ export default function CurtainCalculator({
       subtotal: Math.round(rec.subtotal || 0),
     };
 
-    onAddToMainQuote(cartItem, customer);
+    clearStorageDraft(CURTAIN_DRAFT_KEY);
+    onAddToMainQuote(cartItem, customer, editingCartItemId);
   };
 
   const handleSaveQuotation = () => {
@@ -369,6 +425,7 @@ export default function CurtainCalculator({
     }
 
     setSavedQuotes(updated);
+    if (!isEditing) clearStorageDraft(CURTAIN_DRAFT_KEY);
     if (showToast) {
       showToast(isEditFlow ? 'પડદા કોટેશન અપડેટ થયું!' : 'પડદા કોટેશન સેવ થયું!');
     }
@@ -442,6 +499,8 @@ export default function CurtainCalculator({
           </button>
         </div>
       </div>
+
+      {projectBanner}
 
       <div className="workspace-grid">
         {/* Left Column: Inputs */}
@@ -768,11 +827,15 @@ export default function CurtainCalculator({
                 {onAddToMainQuote && !isEditing && (
                   <button
                     type="button"
-                    className="btn btn-outline btn-full"
+                    className={`btn ${editingCartItemId ? 'btn-primary' : 'btn-outline'} btn-full`}
                     onClick={handleTransferToCombinedQuote}
                   >
                     <CartPlusIcon size={17} />
-                    <span>મુખ્ય કોટેશનમાં ઉમેરો (સોફા + પડદા)</span>
+                    <span>
+                      {editingCartItemId
+                        ? 'મુખ્ય કોટેશનમાં પડદા અપડેટ કરો'
+                        : 'મુખ્ય કોટેશનમાં ઉમેરો (સોફા + પડદા)'}
+                    </span>
                   </button>
                 )}
                 <button

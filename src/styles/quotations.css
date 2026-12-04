@@ -723,6 +723,73 @@
   margin-top: 2px;
 }
 
+.home-cart-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.home-cart-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid rgba(5, 150, 105, 0.25);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.home-cart-chip-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.home-cart-chip-btn:hover {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.active-project-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 14px;
+  margin-bottom: 14px;
+  border-radius: 11px;
+  background: var(--accent-bg);
+  border: 1px solid rgba(5, 150, 105, 0.24);
+  font-size: 13px;
+  color: var(--brand-deep);
+}
+
+.apb-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--brand-deep);
+}
+
+.apb-btn {
+  padding: 5px 11px !important;
+  min-height: 30px !important;
+  font-size: 12px !important;
+}
+
 .cart-summary-card {
   padding: 18px;
   margin-bottom: 0;
