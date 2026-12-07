@@ -1255,10 +1255,10 @@ export function suggestBedbackParts({
       });
     };
 
-    // Prefer clean standard strip widths (6", 8", 9", 10", 12", 18") that divide W evenly (up to 4)
+    // Prefer clean standard strip widths (6", 8", 9", 10", 12", 18") that divide W evenly (up to 3)
     const preferredWidths = [6, 8, 9, 10, 12, 18];
     preferredWidths.forEach((pw) => {
-      if (options.length >= 4) return;
+      if (options.length >= 3) return;
       const cols = Math.round(W / pw);
       if (cols >= 2 && cols <= 20 && Math.abs(cols * pw - W) < 0.05) {
         pushOption(cols, 1, pw === 6 ? 'લોકપ્રિય' : '100% ફિટ');
@@ -1266,7 +1266,7 @@ export function suggestBedbackParts({
     });
 
     // If W doesn't divide evenly by standard widths (e.g., 65" or 70"), pick cleanest exact splits around ~6"-12"
-    if (options.length < 3) {
+    if (options.length < 2) {
       const targetCols = [
         Math.max(2, Math.round(W / 6)),
         Math.max(2, Math.round(W / 8)),
@@ -1274,11 +1274,23 @@ export function suggestBedbackParts({
         Math.max(2, Math.round(W / 12)),
       ];
       targetCols.forEach((c, i) => {
-        if (options.length < 4) {
+        if (options.length < 3) {
           pushOption(c, 1, i === 0 ? 'સૂચવેલ' : '100% ફિટ');
         }
       });
     }
+
+    // Horizontal full-width strips (e.g., 4 or 5 horizontal bands across totalW)
+    const horizRowsCandidates = [4, 5, 3, 2];
+    let addedHoriz = false;
+    horizRowsCandidates.forEach((r) => {
+      if (addedHoriz) return;
+      const ph = round2(H / r);
+      if (ph >= 4 && ph <= 14 && Math.abs(r * ph - H) < 0.25) {
+        pushOption(1, r, 'આડા પટ્ટા');
+        addedHoriz = true;
+      }
+    });
 
     // 2-row horizontal tile / brick grid when height >= 20"
     if (H >= 20) {
@@ -1323,7 +1335,26 @@ export function suggestBedbackParts({
         });
       }
     }
-    if (H >= 24 && W >= 36) {
+    if (H >= 16 && W >= 36) {
+      const borderH = H >= 24 ? 6 : 4;
+      const mainH = round2(H - borderH);
+      const stripW = W >= 60 ? 6 : Math.max(4, round2(W / 12));
+      const halfCols = Math.max(2, Math.floor((W * 0.5) / stripW));
+      const remW = round2(W - halfCols * stripW);
+      if (mainH >= 10 && remW >= 4) {
+        options.push({
+          id: 'var-horiz-border',
+          label: `${halfCols}×(${stripW}"×${mainH}") + 1×(${remW}"×${mainH}") + 1×(${W}"×${borderH}")`,
+          badge: 'આડી બોર્ડર + ઊભા',
+          groups: [
+            { id: 'sg-1', count: String(halfCols), width: String(stripW), height: String(mainH) },
+            { id: 'sg-2', count: '1', width: String(remW), height: String(mainH) },
+            { id: 'sg-3', count: '1', width: String(W), height: String(borderH) },
+          ],
+        });
+      }
+    }
+    if (H >= 20 && W >= 36) {
       const halfH = round2(H / 2);
       const sideW = round2(Math.min(12, W * 0.2));
       const midW = round2(W - sideW * 2);
@@ -1439,6 +1470,12 @@ export function computeSyncedEqualBhagOnDimChange({
   const newPH = round2(hNext / rows);
   if (curPH <= 0 || hOld <= 0 || Math.abs(rows * curPH - hOld) < 0.5 || curPH > hNext) {
     patch.bhagPartHeight = String(newPH);
+  }
+
+  const wasFullWidthPart = wOld > 0 && curPW > 0 && Math.abs(curPW - wOld) < 0.5 && curCnt >= 1;
+  if (wasFullWidthPart && wNext !== wOld) {
+    patch.bhagPartWidth = String(wNext);
+    return patch;
   }
 
   const effectivePW = curPW > 0 ? Math.min(wNext, curPW) : Math.min(6, wNext);

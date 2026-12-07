@@ -238,5 +238,28 @@ describe('Full component render & edge-case smoke suite', () => {
       );
       expect(svgOnly).toContain('કુલ પહોળાઈ: 72');
     });
+
+    // Horizontal strip + vertical panels mixed layout renders label inside thin 4" horizontal bar cleanly
+    const horizMixState = {
+      ...base,
+      bedbackType: 'bhag',
+      bhagMode: 'varied',
+      widthInches: '72',
+      heightInches: '20',
+      bhagGroups: [
+        { id: 'g1', count: '6', width: '6', height: '16' },
+        { id: 'g2', count: '1', width: '36', height: '16' },
+        { id: 'g3', count: '1', width: '72', height: '4' },
+      ],
+    };
+    const horizSvg = renderToStaticMarkup(
+      createElement(BedbackLayoutDiagram, {
+        state: horizMixState,
+        bedbackResult: calculateBedbackMaterial(horizMixState),
+      })
+    );
+    expect(horizSvg).toContain('72&quot;×4&quot;');
+    expect(horizSvg).toContain('કવરેજ 100%');
+    expect(horizSvg).not.toContain('bedback-diagram-pill warn');
   });
 });

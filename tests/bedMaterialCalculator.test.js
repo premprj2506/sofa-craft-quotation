@@ -515,20 +515,34 @@ describe('calculateCombinedBedMaterial', () => {
   it('auto-suggests and auto-syncs bed-back parts from overall widthInches and heightInches', () => {
     const eqOpts = suggestBedbackParts({
       widthInches: 72,
-      heightInches: 26,
+      heightInches: 20,
       bedbackType: 'bhag',
       bhagMode: 'equal',
     });
-    expect(eqOpts.some((o) => o.partWidth === '6' && o.partHeight === '26' && o.count === '12')).toBe(true);
-    expect(eqOpts.some((o) => o.partWidth === '12' && o.partHeight === '13' && o.rows === 2)).toBe(true);
+    expect(eqOpts.some((o) => o.partWidth === '6' && o.partHeight === '20' && o.count === '12')).toBe(true);
+    expect(eqOpts.some((o) => o.partWidth === '72' && o.partHeight === '5' && o.rows === 4)).toBe(true);
+    expect(eqOpts.some((o) => o.partWidth === '12' && o.partHeight === '10' && o.rows === 2)).toBe(true);
 
     const varOpts = suggestBedbackParts({
       widthInches: 72,
-      heightInches: 26,
+      heightInches: 20,
       bedbackType: 'bhag',
       bhagMode: 'varied',
     });
-    expect(varOpts.length).toBeGreaterThanOrEqual(2);
+    expect(varOpts.length).toBeGreaterThanOrEqual(3);
+    expect(varOpts.some((o) => o.id === 'var-horiz-border')).toBe(true);
+
+    // Resizing horizontal equal parts (72x4 x 5 -> 60x20) syncs partWidth to 60"
+    const horizSync = computeSyncedEqualBhagOnDimChange({
+      oldW: 72,
+      oldH: 20,
+      nextW: 60,
+      nextH: 20,
+      bhagPartWidth: '72',
+      bhagPartHeight: '4',
+      bhagCount: '5',
+    });
+    expect(horizSync.bhagPartWidth).toBe('60');
 
     const tankaOpts = suggestBedbackParts({
       widthInches: 60,

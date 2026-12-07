@@ -1,6 +1,84 @@
 import { round2 } from '../../utils/bedMaterialCalculator';
 import { num } from '../../utils/formatters';
 
+function packPieces2D(pieces, totalW, totalH, splitMode) {
+  const freeRects = [{ x: 0, y: 0, w: totalW, h: totalH }];
+  const placed = [];
+  let overflowCount = 0;
+
+  pieces.forEach((p) => {
+    const pw = Math.max(0, num(p.w));
+    const ph = Math.max(0, num(p.h));
+    if (pw <= 0 || ph <= 0) return;
+
+    // Pick highest (smallest y), then leftmost (smallest x) free rectangle that fits
+    let bestIdx = -1;
+    for (let i = 0; i < freeRects.length; i += 1) {
+      const fr = freeRects[i];
+      if (pw <= fr.w + 0.05 && ph <= fr.h + 0.05) {
+        if (
+          bestIdx < 0 ||
+          fr.y < freeRects[bestIdx].y - 0.01 ||
+          (Math.abs(fr.y - freeRects[bestIdx].y) <= 0.01 && fr.x < freeRects[bestIdx].x)
+        ) {
+          bestIdx = i;
+        }
+      }
+    }
+
+    if (bestIdx >= 0) {
+      const fr = freeRects.splice(bestIdx, 1)[0];
+      placed.push({
+        x: fr.x,
+        y: fr.y,
+        w: Math.min(pw, fr.w),
+        h: Math.min(ph, fr.h),
+        label: p.label,
+        accent: Boolean(p.accent),
+        overflow: false,
+      });
+
+      const remW = round2(fr.w - pw);
+      const remH = round2(fr.h - ph);
+      if (splitMode === 'shelf') {
+        if (remW > 0.05) {
+          freeRects.push({ x: fr.x + pw, y: fr.y, w: remW, h: Math.min(ph, fr.h) });
+        }
+        if (remH > 0.05) {
+          freeRects.push({ x: fr.x, y: fr.y + ph, w: fr.w, h: remH });
+        }
+      } else {
+        if (remW > 0.05) {
+          freeRects.push({ x: fr.x + pw, y: fr.y, w: remW, h: fr.h });
+        }
+        if (remH > 0.05) {
+          freeRects.push({ x: fr.x, y: fr.y + ph, w: Math.min(pw, fr.w), h: remH });
+        }
+      }
+    } else {
+      overflowCount += 1;
+      placed.push({
+        x: 0,
+        y: 0,
+        w: Math.min(pw, totalW),
+        h: Math.min(ph, totalH),
+        label: p.label,
+        accent: Boolean(p.accent),
+        overflow: true,
+      });
+    }
+  });
+
+  return { placed, overflowCount };
+}
+
+function placePiecesBest2D(pieces, totalW, totalH) {
+  const shelfRes = packPieces2D(pieces, totalW, totalH, 'shelf');
+  if (shelfRes.overflowCount === 0) return shelfRes;
+  const colRes = packPieces2D(pieces, totalW, totalH, 'column');
+  return colRes.overflowCount < shelfRes.overflowCount ? colRes : shelfRes;
+}
+
 /**
  * Real-time architectural headboard SVG diagram that updates automatically
  * whenever overall width/height or part dimensions change.
@@ -45,41 +123,27 @@ export default function BedbackLayoutDiagram({ state, bedbackResult }) {
       statusText = `1 પૂરો ભાગ · ${totalW}" × ${totalH}"`;
     } else {
       const parts = Array.isArray(state.sidhoParts) ? state.sidhoParts : [];
-      let cursorX = 0;
       let usedArea = 0;
-      parts.forEach((p, idx) => {
+      const rawPieces = [];
+      parts.forEach((p) => {
         const pw = Math.max(0, num(p.width));
         const ph = Math.max(0, num(p.height));
         if (pw <= 0 || ph <= 0) return;
-        if (pw > totalW || ph > totalH) isOverflow = true;
         usedArea += pw * ph;
-        // Place vertically stacked if full width and stacking fits
-        if (idx > 0 && cursorX + pw > totalW + 0.01) {
-          const prev = tiles[tiles.length - 1];
-          const stackY = prev ? prev.y + prev.h : 0;
-          tiles.push({
-            x: 0,
-            y: stackY,
-            w: Math.min(pw, totalW),
-            h: Math.min(ph, Math.max(0, totalH - stackY)),
-            label: `${pw}"×${ph}"`,
-            overflow: pw > totalW || stackY + ph > totalH + 0.01,
-          });
-          cursorX = Math.max(cursorX, pw);
-        } else {
-          tiles.push({
-            x: cursorX,
-            y: 0,
-            w: Math.min(pw, Math.max(0, totalW - cursorX)),
-            h: Math.min(ph, totalH),
-            label: `${pw}"×${ph}"`,
-            overflow: pw > totalW || ph > totalH,
-          });
-          cursorX += pw;
-        }
+        rawPieces.push({
+          w: pw,
+          h: ph,
+          label: `${pw}"×${ph}"`,
+          accent: pw >= totalW * 0.6 && ph < totalH,
+        });
       });
+
+      const packed = placePiecesBest2D(rawPieces, totalW, totalH);
+      tiles.push(...packed.placed);
+      if (packed.overflowCount > 0 || usedArea > totalW * totalH + 0.05) {
+        isOverflow = true;
+      }
       const pct = Math.round((usedArea / (totalW * totalH)) * 100);
-      if (usedArea > totalW * totalH + 0.01) isOverflow = true;
       statusText = `${parts.length} ભાગ · કવરેજ ${pct}%`;
     }
   } else if (bedbackType === 'bhag') {
@@ -110,6 +174,7 @@ export default function BedbackLayoutDiagram({ state, bedbackResult }) {
           h: Math.max(0, Math.min(ph, totalH - y)),
           label: `${pw}"×${ph}"`,
           overflow: !fits,
+          accent: pw >= totalW * 0.6 && ph < totalH,
         });
       }
 
@@ -118,7 +183,6 @@ export default function BedbackLayoutDiagram({ state, bedbackResult }) {
       statusText = `${count} નંગ (${pw}"×${ph}") · કવરેજ ${pct}%`;
     } else {
       const groups = Array.isArray(state.bhagGroups) ? state.bhagGroups : [];
-      // Symmetric arrangement preview when there are narrow even-count strips + 1 center panel
       const expanded = [];
       let totalUsedArea = 0;
       groups.forEach((g) => {
@@ -128,7 +192,12 @@ export default function BedbackLayoutDiagram({ state, bedbackResult }) {
         if (w > totalW || h > totalH) isOverflow = true;
         totalUsedArea += c * w * h;
         for (let i = 0; i < Math.min(c, 24); i += 1) {
-          expanded.push({ w, h });
+          expanded.push({
+            w,
+            h,
+            label: `${w}"×${h}"`,
+            accent: w >= totalW * 0.28,
+          });
         }
       });
 
@@ -145,33 +214,13 @@ export default function BedbackLayoutDiagram({ state, bedbackResult }) {
         ordered = [...strips.slice(0, halfLeft), center, ...strips.slice(halfLeft)];
       }
 
-      let curX = 0;
-      let curY = 0;
-      let rowMaxH = 0;
-      ordered.forEach((p) => {
-        if (p.w <= 0 || p.h <= 0) return;
-        if (curX > 0 && curX + p.w > totalW + 0.05) {
-          curX = 0;
-          curY += rowMaxH;
-          rowMaxH = 0;
-        }
-        const fits = curX + p.w <= totalW + 0.05 && curY + p.h <= totalH + 0.05;
-        if (!fits) isOverflow = true;
-        tiles.push({
-          x: Math.min(curX, totalW),
-          y: Math.min(curY, totalH),
-          w: Math.max(0, Math.min(p.w, totalW - curX)),
-          h: Math.max(0, Math.min(p.h, totalH - curY)),
-          label: `${p.w}"×${p.h}"`,
-          overflow: !fits,
-          accent: p.w >= totalW * 0.28,
-        });
-        curX += p.w;
-        rowMaxH = Math.max(rowMaxH, p.h);
-      });
+      const packed = placePiecesBest2D(ordered, totalW, totalH);
+      tiles.push(...packed.placed);
+      if (packed.overflowCount > 0 || totalUsedArea > totalW * totalH + 0.05) {
+        isOverflow = true;
+      }
 
       const pct = Math.round((totalUsedArea / (totalW * totalH)) * 100);
-      if (totalUsedArea > totalW * totalH + 0.01) isOverflow = true;
       statusText = `${expanded.length} ભાગ (અલગ માપ) · કવરેજ ${pct}%`;
     }
   } else if (bedbackType === 'tanka') {
@@ -208,9 +257,7 @@ export default function BedbackLayoutDiagram({ state, bedbackResult }) {
     <div className="bedback-diagram-card">
       <div className="bedback-diagram-head">
         <span className="bedback-diagram-title">લાઈવ હેડબોર્ડ ડિઝાઇન</span>
-        <span
-          className={`bedback-diagram-pill ${isOverflow ? 'warn' : ''}`}
-        >
+        <span className={`bedback-diagram-pill ${isOverflow ? 'warn' : ''}`}>
           {statusText}
         </span>
       </div>
@@ -289,7 +336,7 @@ export default function BedbackLayoutDiagram({ state, bedbackResult }) {
             ઊંચાઈ: {totalH}"
           </text>
 
-          {/* Outer Headboard Frame (unused area shown cleanly as dashed space) */}
+          {/* Outer Headboard Frame */}
           <rect
             x={frameX}
             y={frameY}
@@ -348,8 +395,11 @@ export default function BedbackLayoutDiagram({ state, bedbackResult }) {
             }
 
             const gap = pw > 10 && ph > 10 ? 1.5 : 0.6;
-            const showDimLabel = pw >= 30 && ph >= 24 && t.label;
-            const showVerticalLabel = !showDimLabel && pw >= 16 && ph >= 48 && t.label;
+            const showDimLabel = pw >= 30 && ph >= 12 && Boolean(t.label);
+            const showVerticalLabel = !showDimLabel && pw >= 14 && ph >= 44 && Boolean(t.label);
+            const labelFontSize =
+              ph < 18 ? '8.5' : ph < 24 || pw < 60 ? '9.5' : '11';
+
             const fillColor = t.overflow
               ? '#fef2f2'
               : t.accent
@@ -366,7 +416,7 @@ export default function BedbackLayoutDiagram({ state, bedbackResult }) {
                   y={py + gap}
                   width={Math.max(1, pw - gap * 2)}
                   height={Math.max(1, ph - gap * 2)}
-                  rx={Math.min(5, Math.max(2, pw * 0.12))}
+                  rx={Math.min(5, Math.max(2, Math.min(pw, ph) * 0.14))}
                   fill={fillColor}
                   stroke={strokeColor}
                   strokeWidth="1.5"
@@ -374,9 +424,10 @@ export default function BedbackLayoutDiagram({ state, bedbackResult }) {
                 {showDimLabel && (
                   <text
                     x={px + pw / 2}
-                    y={py + ph / 2 + (t.sub ? -4 : 3)}
+                    y={py + ph / 2 + (t.sub ? -5 : 0)}
                     textAnchor="middle"
-                    fontSize={pw >= 60 ? '11' : '9'}
+                    dominantBaseline="middle"
+                    fontSize={labelFontSize}
                     fontWeight="700"
                     fill="#064e3b"
                   >
@@ -386,8 +437,9 @@ export default function BedbackLayoutDiagram({ state, bedbackResult }) {
                 {showDimLabel && t.sub && (
                   <text
                     x={px + pw / 2}
-                    y={py + ph / 2 + 12}
+                    y={py + ph / 2 + 10}
                     textAnchor="middle"
+                    dominantBaseline="middle"
                     fontSize="10"
                     fontWeight="500"
                     fill="#047857"
