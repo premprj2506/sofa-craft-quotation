@@ -380,6 +380,37 @@ export function buildBedMaterialWhatsAppMessage(payload, settings) {
   return lines.join('\n');
 }
 
+export function buildCombinedCustomerWhatsAppMessage(group, settings) {
+  const shopName = settings?.shopName || 'Sofa Craft';
+  const lines = [
+    `*${shopName} — સંયુક્ત ગ્રાહક કોટેશન*`,
+    `ગ્રાહક: *${group?.name || '—'}*`,
+    ...(group?.phone ? [`ફોન: ${group.phone}`] : []),
+    '──────────────────────',
+    '📋 *સેવાઓની વિગત:*',
+  ];
+
+  (group?.items || []).forEach((item, idx) => {
+    const kindLabel = item._kind === 'curtain' ? 'પડદા' : 'સોફા/બેડ';
+    lines.push(
+      `${idx + 1}) ${item._service} [${kindLabel}]${item._date ? ` (${item._date})` : ''}: *₹ ${fmt(item._amount)}*`
+    );
+  });
+
+  lines.push('──────────────────────');
+  lines.push(`*કુલ રકમ: ₹ ${fmt(group?.total || 0)}*`);
+  if (num(group?.advance) > 0) {
+    lines.push(`મળેલ એડવાન્સ / બાનું: - ₹ ${fmt(group.advance)}`);
+    lines.push(`*બાકી રકમ: ₹ ${fmt(group.balance || 0)}*`);
+  }
+
+  if (settings?.quoteNote) {
+    lines.push('', `_${settings.quoteNote}_`);
+  }
+
+  return lines.join('\n');
+}
+
 export function shareOnWhatsApp({ phone, message, showToast }) {
   const cleanPhone = cleanWhatsAppPhone(phone);
   const encoded = encodeURIComponent(message);
@@ -389,4 +420,72 @@ export function shareOnWhatsApp({ phone, message, showToast }) {
 
   window.open(url, '_blank', 'noopener,noreferrer');
   if (showToast) showToast('WhatsApp ખુલી રહ્યું છે...');
+}
+
+let shareSheetHandler = null;
+
+/**
+ * Registers the UI Share Options Modal handler used as fallback when native
+ * Web Share API (`navigator.share`) is unsupported (e.g., desktop browsers).
+ */
+export function registerShareSheetHandler(handler) {
+  shareSheetHandler = typeof handler === 'function' ? handler : null;
+  return () => {
+    if (shareSheetHandler === handler) {
+      shareSheetHandler = null;
+    }
+  };
+}
+
+/**
+ * Shares a text payload (or files) via the native OS multi-app share sheet
+ * when supported; otherwise opens the in-app multi-option Share Modal
+ * (WhatsApp, Copy, SMS, Email, Download), falling back to WhatsApp if no UI
+ * handler is mounted.
+ */
+export async function shareWithOptions({
+  title = 'મટિરિયલ લિસ્ટ',
+  message = '',
+  files = null,
+  downloadFallback = null,
+  showToast,
+}) {
+  const hasFiles = Array.isArray(files) && files.length > 0;
+
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      if (hasFiles) {
+        const canShareFiles =
+          typeof navigator.canShare === 'function' && navigator.canShare({ files });
+        if (canShareFiles) {
+          await navigator.share({
+            title,
+            ...(message ? { text: message } : {}),
+            files,
+          });
+          return true;
+        }
+      } else {
+        await navigator.share({ title, text: message });
+        return true;
+      }
+    } catch (err) {
+      if (err?.name === 'AbortError') {
+        return false;
+      }
+    }
+  }
+
+  if (shareSheetHandler) {
+    shareSheetHandler({ title, message, files, downloadFallback, showToast });
+    return true;
+  }
+
+  if (typeof downloadFallback === 'function') {
+    downloadFallback();
+    return true;
+  }
+
+  shareOnWhatsApp({ phone: '', message, showToast });
+  return true;
 }

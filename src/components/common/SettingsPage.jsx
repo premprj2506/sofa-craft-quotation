@@ -1,10 +1,17 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_MATERIAL_DEFAULTS,
   DEFAULT_SETTINGS,
   getMattressCompanies,
   getSofaCompanies,
 } from '../../utils/settings';
+import {
+  buildSettingsSheets,
+  downloadSettingsExcel,
+  parseSettingsFromExcelBuffer,
+  SETTINGS_TAB_LABELS,
+} from '../../utils/settingsExcel';
+import { getLocalDateStr } from '../../utils/formatters';
 import { REUPHOLSTERY_ITEMS } from '../../constants/services';
 import { CURTAIN_CONFIG } from '../../constants/curtainConfig';
 import { generateId } from '../../utils/id';
@@ -12,9 +19,12 @@ import {
   ArrowLeftIcon,
   CheckIcon,
   CopyIcon,
+  DownloadIcon,
   PlusIcon,
+  PrintIcon,
   RestoreIcon,
   TrashIcon,
+  UploadIcon,
 } from './Icons';
 import ConfirmModal from './ConfirmModal';
 
@@ -127,11 +137,13 @@ function sanitizeForSave(draft) {
   };
 }
 
-export default function SettingsPage({ settings, onSave, onBack }) {
+export default function SettingsPage({ settings, onSave, onBack, showToast }) {
   const [draft, setDraft] = useState(() => prepareDraft(settings));
-  const [activeTab, setActiveTab] = useState('shop'); // 'shop' | 'sofa' | 'mattress' | 'curtains'
+  const [activeTab, setActiveTab] = useState('shop'); // 'shop' | 'sofa' | 'bed' | 'mattress' | 'curtains'
   const [curtainSubTab, setCurtainSubTab] = useState('eyelet');
   const [confirmState, setConfirmState] = useState(null);
+  const [excelImportPreview, setExcelImportPreview] = useState(null);
+  const excelInputRef = useRef(null);
 
   const initialNormalized = useMemo(
     () => JSON.stringify(sanitizeForSave(prepareDraft(settings))),
@@ -387,6 +399,34 @@ export default function SettingsPage({ settings, onSave, onBack }) {
 
   const companies = getMattressCompanies(draft);
   const activeCurtainCfg = CURTAIN_CONFIG[curtainSubTab];
+  const printableSheets = useMemo(() => buildSettingsSheets(draft, 'all'), [draft]);
+
+  const handleExcelFileSelected = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const buffer = await file.arrayBuffer();
+      const result = await parseSettingsFromExcelBuffer(buffer, draft);
+      setExcelImportPreview(result);
+    } catch (err) {
+      console.error(err);
+      if (showToast) {
+        showToast(err?.message || 'Excel ફાઈલ વાંચવામાં ભૂલ આવી.');
+      }
+    }
+  };
+
+  const handleApplyExcelImport = () => {
+    if (!excelImportPreview?.nextSettings) return;
+    const updated = sanitizeForSave(prepareDraft(excelImportPreview.nextSettings));
+    setDraft(prepareDraft(updated));
+    onSave(updated, { stayOnPage: true, silent: true });
+    setExcelImportPreview(null);
+    if (showToast) {
+      showToast(`${excelImportPreview.changes.length} દરો સફળતાપૂર્વક અપડેટ થયા!`);
+    }
+  };
 
   return (
     <div className={hasChanges ? 'settings-has-dirty' : ''}>
@@ -402,8 +442,67 @@ export default function SettingsPage({ settings, onSave, onBack }) {
         </span>
       </div>
 
+      {/* Simple Excel Download, Print & Upload Bar */}
+      <div className="settings-excel-bar no-print">
+        <div className="settings-excel-title">
+          <strong>રેટ શીટ (Excel ડાઉનલોડ · પ્રિન્ટ · અપડેટ)</strong>
+          <span>
+            હાલનો ટેબ અથવા બધા ૫ ટેબ ડાઉનલોડ કરી, નવા બજાર ભાવ ભરી ફરી અપલોડ કરો
+          </span>
+        </div>
+        <div className="settings-excel-actions">
+          <button
+            type="button"
+            className="btn btn-outline"
+            style={{ padding: '7px 11px', fontSize: '12.5px' }}
+            onClick={() => downloadSettingsExcel(draft, activeTab, showToast)}
+            title={`ફક્ત ${SETTINGS_TAB_LABELS[activeTab] || ''} ડાઉનલોડ કરો`}
+          >
+            <DownloadIcon size={15} />
+            <span>આ ટેબ Excel</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline"
+            style={{ padding: '7px 11px', fontSize: '12.5px' }}
+            onClick={() => downloadSettingsExcel(draft, 'all', showToast)}
+            title="બધા ૫ ટેબની અલગ-અલગ શીટ સાથે Excel ડાઉનલોડ કરો"
+          >
+            <DownloadIcon size={15} />
+            <span>બધા ૫ ટેબ Excel</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline"
+            style={{ padding: '7px 11px', fontSize: '12.5px' }}
+            onClick={() => window.print()}
+            title="A4 કાગળ પર રેટ શીટ પ્રિન્ટ કરો"
+          >
+            <PrintIcon size={15} />
+            <span>રેટ શીટ પ્રિન્ટ (A4)</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={{ padding: '7px 12px', fontSize: '12.5px' }}
+            onClick={() => excelInputRef.current?.click()}
+            title="સુધારેલી .xlsx ફાઈલ અપલોડ કરો"
+          >
+            <UploadIcon size={15} />
+            <span>Excel અપલોડ</span>
+          </button>
+          <input
+            ref={excelInputRef}
+            type="file"
+            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            style={{ display: 'none' }}
+            onChange={handleExcelFileSelected}
+          />
+        </div>
+      </div>
+
       {/* Category Tabs */}
-      <div className="form-card settings-nav-card">
+      <div className="form-card settings-nav-card no-print">
         <div className="tab-group" style={{ marginBottom: 0 }}>
           <button
             type="button"
@@ -443,6 +542,8 @@ export default function SettingsPage({ settings, onSave, onBack }) {
         </div>
       </div>
 
+      {/* Interactive Settings Body (Hidden on A4 Rate Sheet Print) */}
+      <div className="no-print">
       {/* Tab 1: Shop Details + Live Header Preview */}
       {activeTab === 'shop' && (
         <>
@@ -476,25 +577,9 @@ export default function SettingsPage({ settings, onSave, onBack }) {
                   type="text"
                   value={draft.shopPhone || ''}
                   onChange={(e) => updateShop('shopPhone', e.target.value)}
-                  placeholder="દા.ત. 9876543210"
+                  placeholder="દા.ત. 7984083528"
                 />
               </div>
-              <div className="form-group">
-                <label>દુકાન / વર્કશોપ WhatsApp (મટિરિયલ મોકલવા)</label>
-                <input
-                  type="tel"
-                  inputMode="tel"
-                  value={draft.workshopPhone || ''}
-                  onChange={(e) => updateShop('workshopPhone', e.target.value)}
-                  placeholder="દા.ત. 9876543210"
-                />
-                <div className="dim-hint-text">
-                  અહીં નંબર સેવ હશે તો 'મટિરિયલ મોકલો' સીધું આ દુકાનના WhatsApp પર ખૂલશે.
-                </div>
-              </div>
-            </div>
-
-            <div className="form-row">
               <div className="form-group">
                 <label>સરનામું / શહેર</label>
                 <input
@@ -504,6 +589,9 @@ export default function SettingsPage({ settings, onSave, onBack }) {
                   placeholder="દા.ત. અમદાવાદ"
                 />
               </div>
+            </div>
+
+            <div className="form-row single" style={{ marginBottom: 0 }}>
               <div className="form-group">
                 <label>બિલ નીચેની નોંધ (શરતો / નોટ)</label>
                 <input
@@ -1009,6 +1097,51 @@ export default function SettingsPage({ settings, onSave, onBack }) {
           </div>
         </div>
       )}
+      </div>
+
+      {/* Clean A4 Printable Rate Sheet (Visible Only When Printing) */}
+      <div className="rate-sheet-print-only">
+        <div className="print-only-header">
+          <h2>{draft.shopName || 'Sofa Craft'} — બજાર રેટ શીટ</h2>
+          <p>તારીખ: {getLocalDateStr()} · જૂના દરો સામે ખાલી ખાનામાં નવા બજાર દરો લખો</p>
+        </div>
+        {printableSheets.map((sheet) => {
+          const headerCells = sheet.rows[0]?.slice(1) || [];
+          const bodyRows = sheet.rows.slice(1);
+          return (
+            <div key={sheet.id} className="rate-sheet-section">
+              <h3>{sheet.title}</h3>
+              <table className="rate-sheet-table">
+                <thead>
+                  <tr>
+                    {headerCells.map((h, i) => (
+                      <th key={i}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {bodyRows.map((r, rIdx) => (
+                    <tr key={`${sheet.id}-${rIdx}`}>
+                      {r.slice(1).map((cell, cIdx) => {
+                        const actualCol = cIdx + 1;
+                        const isNewCol = (sheet.editableCols || []).includes(actualCol);
+                        return (
+                          <td
+                            key={cIdx}
+                            className={isNewCol ? 'rate-sheet-new-col' : undefined}
+                          >
+                            {cell}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+        })}
+      </div>
 
       {/* Bottom Actions */}
       <div className="actions no-print">
@@ -1073,6 +1206,80 @@ export default function SettingsPage({ settings, onSave, onBack }) {
         }}
         onCancel={() => setConfirmState(null)}
       />
+
+      {excelImportPreview && (
+        <div
+          className="cart-confirm-overlay no-print"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="excel-import-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setExcelImportPreview(null);
+          }}
+        >
+          <div className="cart-confirm-modal" style={{ maxWidth: '480px' }}>
+            <h3 id="excel-import-title">Excel દરો અપડેટ પ્રિવ્યૂ</h3>
+            <p style={{ marginBottom: '8px' }}>
+              {excelImportPreview.changes.length > 0
+                ? `કુલ ${excelImportPreview.changes.length} દરોમાં ફેરફાર મળ્યા છે (ખાલી ખાનામાં જૂનો ભાવ યથાવત રહેશે):`
+                : 'ફાઈલ માન્ય છે, પરંતુ "નવો દર" કોલમમાં કોઈ નવો ફેરફાર મળ્યો નથી.'}
+            </p>
+
+            {excelImportPreview.warnings.length > 0 && (
+              <div
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: '8px',
+                  background: '#fef2f2',
+                  border: '1px solid #fecaca',
+                  color: '#991b1b',
+                  fontSize: '12px',
+                  marginBottom: '8px',
+                }}
+              >
+                {excelImportPreview.warnings.slice(0, 4).map((w, idx) => (
+                  <div key={idx}>• {w}</div>
+                ))}
+              </div>
+            )}
+
+            {excelImportPreview.changes.length > 0 && (
+              <div className="excel-preview-list">
+                {excelImportPreview.changes.map((chg, idx) => (
+                  <div key={idx} className="excel-preview-row">
+                    <span>
+                      <strong>{chg.section}</strong> · {chg.label}
+                    </span>
+                    <span className="excel-preview-diff">
+                      {chg.oldValue} → {chg.newValue}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="cart-confirm-actions">
+              {excelImportPreview.changes.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-full"
+                  onClick={handleApplyExcelImport}
+                >
+                  <CheckIcon size={16} />
+                  <span>{excelImportPreview.changes.length} ફેરફાર લાગુ કરો અને સેવ કરો</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-secondary btn-full"
+                onClick={() => setExcelImportPreview(null)}
+              >
+                બંધ કરો
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

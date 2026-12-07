@@ -720,9 +720,9 @@ export function calculateCoverKapad(sections, handleCount, options = {}) {
 }
 
 /**
- * Calculates total sofa feet (sum of all seats, corners, and handles).
+ * Calculates total sofa inches (sum of all seats, corners, and 12" per handle).
  */
-export function calculateTotalSofaFeet(sections, handleCount) {
+export function calculateTotalSofaInches(sections, handleCount) {
   const sectionInches = (sections || []).reduce((sum, sec) => {
     const dims = resolveSectionDims(sec);
     if (sec.type === 'l_corner') {
@@ -730,7 +730,14 @@ export function calculateTotalSofaFeet(sections, handleCount) {
     }
     return sum + dims.seatIn;
   }, 0);
-  return round2(sectionInches / 12 + Math.max(0, num(handleCount)));
+  return round2(sectionInches + Math.max(0, num(handleCount)) * 12);
+}
+
+/**
+ * Calculates total sofa feet (sum of all seats, corners, and handles).
+ */
+export function calculateTotalSofaFeet(sections, handleCount) {
+  return round2(calculateTotalSofaInches(sections, handleCount) / 12);
 }
 
 function resolveSectionLoungerCorner(sec, fallbackLenIn, fallbackWidthIn) {
@@ -1365,4 +1372,64 @@ export function calculateAllMaterials(sections, handleCount, options = {}) {
     recron,
     stapler,
   };
+}
+
+/**
+ * Estimates wholesale raw material cost for the karigar using saved rate defaults
+ * (for on-screen internal cost check only; excluded from customer quotes).
+ */
+export function estimateSofaMaterialCost({
+  purpose = 'full_sofa',
+  coverSubType = 'simple',
+  kapad,
+  coverKapad,
+  foam4,
+  foam2,
+  foam1,
+  stanzo,
+  fevicol,
+  madarpat,
+  recron,
+  stapler,
+  rates = {},
+} = {}) {
+  const reup = rates?.reupholstery || {};
+  const items = [];
+
+  const pushItem = (label, qty, unit, rate) => {
+    const q = Math.max(0, num(qty));
+    const r = Math.max(0, num(rate));
+    if (q <= 0 || r <= 0) return;
+    items.push({
+      label,
+      qty: round2(q),
+      unit,
+      rate: r,
+      amount: Math.round(q * r),
+    });
+  };
+
+  if (purpose === 'sofa_cover') {
+    const meters = coverKapad?.totalMeters || 0;
+    const kapadRate = num(rates?.coverKapadRate ?? reup.kapad_rate ?? 350);
+    pushItem('કાપડ', meters, 'મી.', kapadRate);
+    if (coverSubType === 'sponge' && meters > 0) {
+      pushItem('સ્પંચ / સ્ટેન્ઝો', meters, 'મી.', num(rates?.coverStanzoRate ?? reup.stanzo_rate ?? 200));
+    }
+  } else {
+    pushItem('કાપડ', kapad?.totalMeters, 'મી.', num(reup.kapad_rate ?? 450));
+    pushItem('4" સ્પંચ', foam4?.totalSqft, 'ચો.ફૂટ', num(reup.sponge4_rate ?? 120));
+    pushItem('2" સ્પંચ શીટ', foam2?.sheetsNeeded, 'શીટ', num(reup.sponge2_rate ?? 1400));
+    pushItem('1" સ્પંચ શીટ', foam1?.totalSheets, 'શીટ', num(reup.sponge1_rate ?? 600));
+    if (stanzo?.active) {
+      pushItem('સ્ટેન્ઝો', stanzo.meters, 'મી.', num(reup.stanzo_rate ?? 250));
+    }
+    pushItem('ફેવિકોલ', fevicol?.liters, 'લિ.', num(reup.fevicol_rate ?? 350));
+    pushItem('માદરપાટ', madarpat?.meters, 'મી.', num(reup.madarpate_rate ?? 80));
+    pushItem('રેકરોન', recron?.meters, 'મી.', num(reup.recron_rate ?? 100));
+    pushItem('સ્ટેપલર પિન', stapler?.boxes, 'બોક્સ', num(reup.stapler_rate ?? 120));
+  }
+
+  const total = items.reduce((sum, item) => sum + item.amount, 0);
+  return { items, total };
 }

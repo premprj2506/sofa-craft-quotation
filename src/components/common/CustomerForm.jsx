@@ -7,11 +7,11 @@ export default function CustomerForm({
   savedCustomers = [],
   onChange,
   title = 'ગ્રાહકની વિગતો',
-  namePlaceholder = 'દા.ત. રમેશભાઈ પટેલ',
-  phonePlaceholder = 'દા.ત. 9876543210',
+  namePlaceholder = 'દા.ત. નરેશભાઈ',
+  phonePlaceholder = 'દા.ત. 7984083528',
 }) {
   return (
-    <div className="form-card">
+    <div className="form-card customer-compact-card">
       <div className="form-section-title">{title}</div>
       <div className="form-row three customer-grid" style={{ marginBottom: 0 }}>
         <div className="form-group customer-name-col">

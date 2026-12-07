@@ -3,19 +3,39 @@ import { fmt, fmtCurtain } from '../../utils/formatters';
 import {
   normalizeQuotationSummaries,
   computeReceivablesSummary,
+  groupCustomerSummaries,
 } from '../../utils/calculations';
 import { ORDER_STATUSES, getStatusMeta } from '../../constants/orderStatus';
-import { exportCurtainPDF } from '../../utils/pdfExport';
-import { exportBackupData, parseBackupFile } from '../../utils/storage';
+import {
+  exportCurtainPDF,
+  exportCombinedCustomerPDF,
+  shareCombinedCustomerPDF,
+} from '../../utils/pdfExport';
+import {
+  buildCombinedCustomerWhatsAppMessage,
+  shareOnWhatsApp,
+  shareWithOptions,
+} from '../../utils/whatsappShare';
+import {
+  buildBackupPayload,
+  exportBackupData,
+  parseBackupFile,
+  recordBackupMeta,
+  shouldSuggestBackup,
+  snoozeBackupReminder,
+} from '../../utils/storage';
 import ConfirmModal from '../common/ConfirmModal';
 import {
   SearchIcon,
   PlusIcon,
   QuotesIcon,
   CurtainIcon,
+  CopyIcon,
   DownloadIcon,
+  ShareIcon,
   TrashIcon,
   UploadIcon,
+  WhatsAppIcon,
 } from '../common/Icons';
 
 export default function QuotationsList({
@@ -24,6 +44,8 @@ export default function QuotationsList({
   settings,
   onViewQuote,
   onViewCurtainQuote,
+  onDuplicateQuote,
+  onDuplicateCurtainQuote,
   onDeleteCurtainQuote,
   onImportBackup,
   onNewQuote,
@@ -32,6 +54,8 @@ export default function QuotationsList({
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState('all'); // 'all' | 'sofa' | 'curtains'
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'confirmed' | 'done'
+  const [groupByCustomer, setGroupByCustomer] = useState(false);
+  const [backupBannerHidden, setBackupBannerHidden] = useState(false);
   const [pendingDeleteCurtainId, setPendingDeleteCurtainId] = useState(null);
   const fileInputRef = useRef(null);
 
@@ -60,6 +84,20 @@ export default function QuotationsList({
     [filtered]
   );
 
+  const groupedCustomers = useMemo(
+    () => groupCustomerSummaries(filtered),
+    [filtered]
+  );
+
+  const handleDuplicateRow = (e, item) => {
+    e.stopPropagation();
+    if (item._kind === 'curtain') {
+      if (onDuplicateCurtainQuote) onDuplicateCurtainQuote(item);
+    } else if (onDuplicateQuote) {
+      onDuplicateQuote(item);
+    }
+  };
+
   const handleDeleteCurtain = (e, id) => {
     e.stopPropagation();
     setPendingDeleteCurtainId(id);
@@ -70,13 +108,48 @@ export default function QuotationsList({
     exportCurtainPDF(item, showToast, settings);
   };
 
+  const totalStoredCount =
+    (quotations || []).length + (curtainQuotations || []).length;
+  const backupNudge =
+    !backupBannerHidden &&
+    shouldSuggestBackup({ totalCount: totalStoredCount }).suggest;
+
   const handleExportBackup = () => {
     exportBackupData({
       sofaQuotations: quotations,
       curtainQuotations,
       settings,
     });
+    setBackupBannerHidden(true);
     if (showToast) showToast('બેકઅપ ફાઈલ ડાઉનલોડ થઈ!');
+  };
+
+  const handleShareBackup = async () => {
+    const { fileName, json, totalCount } = buildBackupPayload({
+      sofaQuotations: quotations,
+      curtainQuotations,
+      settings,
+    });
+    const backupFile =
+      typeof File !== 'undefined'
+        ? new File([json], fileName, { type: 'application/json' })
+        : new Blob([json], { type: 'application/json' });
+    const shared = await shareWithOptions({
+      title: 'Sofa Craft ડેટા બેકઅપ',
+      message: `કુલ ${totalCount} કોટેશનનો બેકઅપ (${fileName})`,
+      files: [backupFile],
+      downloadFallback: () => handleExportBackup(),
+      showToast,
+    });
+    if (shared) {
+      recordBackupMeta({ totalCount });
+      setBackupBannerHidden(true);
+    }
+  };
+
+  const handleSnoozeBackup = () => {
+    snoozeBackupReminder();
+    setBackupBannerHidden(true);
   };
 
   const handleFileChange = (e) => {
@@ -120,6 +193,16 @@ export default function QuotationsList({
             type="button"
             className="btn btn-outline"
             style={{ padding: '8px 13px', fontSize: '13px' }}
+            onClick={handleShareBackup}
+            title="બેકઅપ Drive કે WhatsApp માં મોકલો"
+          >
+            <ShareIcon size={16} />
+            <span>શેર બેકઅપ</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline"
+            style={{ padding: '8px 13px', fontSize: '13px' }}
             onClick={() => fileInputRef.current?.click()}
             title="બેકઅપ ફાઈલ રિસ્ટોર કરો"
           >
@@ -143,6 +226,41 @@ export default function QuotationsList({
           </button>
         </div>
       </div>
+
+      {backupNudge && (
+        <div className="backup-nudge-banner no-print" role="status">
+          <span>
+            તમારો ડેટા ફક્ત આ બ્રાઉઝરમાં સેવ છે — સુરક્ષા માટે Drive કે WhatsApp પર બેકઅપ મોકલી લો.
+          </span>
+          <div className="backup-nudge-actions">
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ padding: '5px 11px', minHeight: '30px', fontSize: '12px' }}
+              onClick={handleShareBackup}
+            >
+              <ShareIcon size={14} />
+              <span>બેકઅપ શેર કરો</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ padding: '5px 11px', minHeight: '30px', fontSize: '12px' }}
+              onClick={handleExportBackup}
+            >
+              <span>ડાઉનલોડ</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ padding: '5px 11px', minHeight: '30px', fontSize: '12px' }}
+              onClick={handleSnoozeBackup}
+            >
+              <span>પછી</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Category Tabs + Search */}
       <div className="quotes-toolbar no-print">
@@ -192,28 +310,41 @@ export default function QuotationsList({
         </div>
       </div>
 
-      {/* Status Filter Row */}
-      <div className="status-filter-row no-print">
-        <button
-          type="button"
-          className={`status-filter-pill ${statusFilter === 'all' ? 'active' : ''}`}
-          onClick={() => setStatusFilter('all')}
-        >
-          બધા સ્ટેટસ ({combined.length})
-        </button>
-        {ORDER_STATUSES.map((st) => {
-          const count = combined.filter((q) => q._status === st.id).length;
-          return (
-            <button
-              key={st.id}
-              type="button"
-              className={`status-filter-pill status-${st.id} ${statusFilter === st.id ? 'active' : ''}`}
-              onClick={() => setStatusFilter(st.id)}
-            >
-              {st.label} ({count})
-            </button>
-          );
-        })}
+      {/* Status Filter Row & Customer Grouping Toggle */}
+      <div className="grouped-view-toggle-wrap no-print">
+        <div className="status-filter-row" style={{ marginBottom: 0 }}>
+          <button
+            type="button"
+            className={`status-filter-pill ${statusFilter === 'all' ? 'active' : ''}`}
+            onClick={() => setStatusFilter('all')}
+          >
+            બધા સ્ટેટસ ({combined.length})
+          </button>
+          {ORDER_STATUSES.map((st) => {
+            const count = combined.filter((q) => q._status === st.id).length;
+            return (
+              <button
+                key={st.id}
+                type="button"
+                className={`status-filter-pill status-${st.id} ${statusFilter === st.id ? 'active' : ''}`}
+                onClick={() => setStatusFilter(st.id)}
+              >
+                {st.label} ({count})
+              </button>
+            );
+          })}
+        </div>
+
+        {filtered.length > 0 && (
+          <button
+            type="button"
+            className={`grouped-toggle-btn ${groupByCustomer ? 'active' : ''}`}
+            onClick={() => setGroupByCustomer((prev) => !prev)}
+            title="એક જ ગ્રાહકના સોફા અને પડદા બિલ સાથે જુઓ"
+          >
+            <span>ગ્રાહક મુજબ સંયુક્ત ({groupedCustomers.length})</span>
+          </button>
+        )}
       </div>
 
       {/* Receivables Summary Bar */}
@@ -235,7 +366,111 @@ export default function QuotationsList({
       )}
 
       <div className="quote-list">
-        {filtered.length > 0 ? (
+        {groupByCustomer && groupedCustomers.length > 0 ? (
+          groupedCustomers.map((grp) => (
+            <div key={grp.key} className="customer-group-card">
+              <div className="customer-group-head">
+                <div>
+                  <div className="quote-name">
+                    {grp.name}
+                    {grp.phone && (
+                      <span className="quote-phone-pill">{grp.phone}</span>
+                    )}
+                  </div>
+                  <div className="quote-meta">
+                    <span>કુલ ઓર્ડર: {grp.items.length}</span>
+                    {grp.sofaCount > 0 && (
+                      <span className="quote-badge">{grp.sofaCount} સોફા</span>
+                    )}
+                    {grp.curtainCount > 0 && (
+                      <span className="quote-badge maroon">
+                        {grp.curtainCount} પડદા
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <div className="quote-total">₹ {fmt(grp.total)}</div>
+                  {grp.advance > 0 && (
+                    <div className="list-balance-due">
+                      બાકી: ₹ {fmt(grp.balance)}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="customer-group-items">
+                {grp.items.map((item) => (
+                  <button
+                    key={`${item._kind}-${item.id}`}
+                    type="button"
+                    className="customer-group-subrow"
+                    onClick={() =>
+                      item._kind === 'curtain'
+                        ? onViewCurtainQuote(item)
+                        : onViewQuote(item)
+                    }
+                  >
+                    <span>
+                      {item._service}{' '}
+                      <small style={{ color: 'var(--text3)' }}>
+                        ({item._date || '—'})
+                      </small>
+                    </span>
+                    <strong>
+                      {item._kind === 'curtain'
+                        ? fmtCurtain(item._amount)
+                        : `₹ ${fmt(item._amount)}`}
+                    </strong>
+                  </button>
+                ))}
+              </div>
+
+              <div className="customer-group-actions no-print">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  style={{ padding: '7px 12px', fontSize: '12.5px' }}
+                  onClick={() => exportCombinedCustomerPDF(grp, showToast, settings)}
+                >
+                  <DownloadIcon size={15} />
+                  <span>સંયુક્ત PDF</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  style={{ padding: '7px 12px', fontSize: '12.5px' }}
+                  onClick={() =>
+                    shareCombinedCustomerPDF(
+                      grp,
+                      showToast,
+                      settings,
+                      buildCombinedCustomerWhatsAppMessage(grp, settings)
+                    )
+                  }
+                >
+                  <ShareIcon size={15} />
+                  <span>PDF શેર</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-whatsapp"
+                  style={{ padding: '7px 12px', fontSize: '12.5px' }}
+                  onClick={() =>
+                    shareOnWhatsApp({
+                      phone: grp.phone,
+                      message: buildCombinedCustomerWhatsAppMessage(grp, settings),
+                      showToast,
+                    })
+                  }
+                >
+                  <WhatsAppIcon size={15} />
+                  <span>WhatsApp</span>
+                </button>
+              </div>
+            </div>
+          ))
+        ) : filtered.length > 0 ? (
           filtered.map((q) => {
             const isCurtain = q._kind === 'curtain';
             const avatarChar = (q._name || '?')[0].toUpperCase();
@@ -292,27 +527,40 @@ export default function QuotationsList({
                       બાકી: {isCurtain ? fmtCurtain(q._balance) : `₹ ${fmt(q._balance)}`}
                     </div>
                   )}
-                  {isCurtain && (
-                    <div className="quote-inline-actions no-print">
+                  <div className="quote-inline-actions no-print">
+                    {(isCurtain ? onDuplicateCurtainQuote : onDuplicateQuote) && (
                       <button
                         type="button"
                         className="btn-mini"
-                        onClick={(e) => handleCurtainPDF(e, q)}
-                        title="PDF ડાઉનલોડ"
+                        onClick={(e) => handleDuplicateRow(e, q)}
+                        title="નવી નકલ બનાવો"
                       >
-                        <DownloadIcon size={14} />
-                        <span>PDF</span>
+                        <CopyIcon size={14} />
+                        <span>નકલ</span>
                       </button>
-                      <button
-                        type="button"
-                        className="btn-mini danger"
-                        onClick={(e) => handleDeleteCurtain(e, q.id)}
-                        title="ડિલીટ"
-                      >
-                        <TrashIcon size={14} />
-                      </button>
-                    </div>
-                  )}
+                    )}
+                    {isCurtain && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn-mini"
+                          onClick={(e) => handleCurtainPDF(e, q)}
+                          title="PDF ડાઉનલોડ"
+                        >
+                          <DownloadIcon size={14} />
+                          <span>PDF</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-mini danger"
+                          onClick={(e) => handleDeleteCurtain(e, q.id)}
+                          title="ડિલીટ"
+                        >
+                          <TrashIcon size={14} />
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
               </div>
             );

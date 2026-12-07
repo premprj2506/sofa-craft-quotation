@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import Header from './components/common/Header';
 import MobileNav from './components/common/MobileNav';
+import ShareOptionsModal from './components/common/ShareOptionsModal';
 import Toast from './components/common/Toast';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import CustomerForm from './components/common/CustomerForm';
@@ -500,6 +501,7 @@ export default function App() {
               settings={quotes.settings}
               onSave={quotes.handleSaveSettings}
               onBack={() => handleNavigate('home')}
+              showToast={showToast}
             />
           )}
 
@@ -544,6 +546,8 @@ export default function App() {
               settings={quotes.settings}
               onViewQuote={quotes.handleViewQuote}
               onViewCurtainQuote={quotes.handleViewCurtainQuote}
+              onDuplicateQuote={(q) => builder.loadSofaQuoteIntoEditor(q, false)}
+              onDuplicateCurtainQuote={(q) => quotes.handleEditCurtainQuote(q, false)}
               onDeleteCurtainQuote={quotes.handleDeleteCurtainQuote}
               onImportBackup={quotes.handleImportBackup}
               onNewQuote={() => handleNavigate('home')}
@@ -893,6 +897,7 @@ export default function App() {
         </div>
       )}
 
+      <ShareOptionsModal showToast={showToast} />
       <Toast message={toastMessage} />
     </div>
   );

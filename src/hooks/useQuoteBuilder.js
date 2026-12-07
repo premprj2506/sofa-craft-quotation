@@ -606,7 +606,8 @@ export function useQuoteBuilder({
                         selectedService,
                         sofaType,
                         mattMeta,
-                        sofaCompany
+                        sofaCompany,
+                        formData
                       ),
                       formData: { ...formData },
                       sofaType,

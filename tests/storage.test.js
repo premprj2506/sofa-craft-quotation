@@ -15,6 +15,10 @@ import {
   saveSofaQuotations,
   loadCurtainQuotations,
   saveCurtainQuotations,
+  recordBackupMeta,
+  snoozeBackupReminder,
+  shouldSuggestBackup,
+  buildBackupPayload,
 } from '../src/utils/storage.js';
 import {
   DEFAULT_SETTINGS,
@@ -75,19 +79,16 @@ describe('storage & settings utilities', () => {
     expect(loadQuoteDraft()).toBeNull();
   });
 
-  it('normalizes and persists materialDefaults and workshopPhone cleanly', () => {
+  it('normalizes and persists materialDefaults cleanly', () => {
     const normalized = normalizeSettings({
-      workshopPhone: ' 9876543210 ',
       materialDefaults: { madarpatPano: '90', seatDepthInches: 26 },
     });
-    expect(normalized.workshopPhone).toBe('9876543210');
     expect(normalized.materialDefaults.madarpatPano).toBe('90');
     expect(normalized.materialDefaults.seatDepthInches).toBe(26);
     expect(normalized.materialDefaults.tekoHeightInches).toBe(
       DEFAULT_SETTINGS.materialDefaults.tekoHeightInches
     );
     expect(saveSettings(normalized)).toBe(true);
-    expect(loadSettings().workshopPhone).toBe('9876543210');
     expect(loadSettings().materialDefaults.madarpatPano).toBe('90');
   });
 
@@ -168,5 +169,32 @@ describe('storage & settings utilities', () => {
     expect(loadStorageDraft(CURTAIN_DRAFT_KEY)).toBeNull();
     expect(loadStorageDraft(MATERIAL_DRAFT_KEY)).toBeNull();
     expect(loadStorageDraft(BED_MATERIAL_DRAFT_KEY)).toBeNull();
+  });
+
+  it('tracks backup metadata, triggers timely backup nudges, and supports snooze', () => {
+    const t0 = Date.UTC(2026, 11, 1);
+    expect(shouldSuggestBackup({ totalCount: 3, now: t0 }).suggest).toBe(false);
+    expect(shouldSuggestBackup({ totalCount: 5, now: t0 })).toMatchObject({
+      suggest: true,
+      reason: 'never',
+    });
+
+    recordBackupMeta({ totalCount: 6, now: t0 });
+    expect(shouldSuggestBackup({ totalCount: 8, now: t0 + 2 * 86400000 }).suggest).toBe(false);
+
+    // 10+ new quotes since backup -> nudge
+    expect(shouldSuggestBackup({ totalCount: 16, now: t0 + 2 * 86400000 })).toMatchObject({
+      suggest: true,
+      reason: 'count',
+    });
+
+    // Snooze suppresses reminder for 7 days
+    snoozeBackupReminder({ now: t0 + 2 * 86400000 });
+    expect(shouldSuggestBackup({ totalCount: 16, now: t0 + 5 * 86400000 }).suggest).toBe(false);
+    expect(shouldSuggestBackup({ totalCount: 16, now: t0 + 18 * 86400000 }).suggest).toBe(true);
+
+    const payload = buildBackupPayload({ sofaQuotations: [{ id: '1' }], curtainQuotations: [] });
+    expect(payload.totalCount).toBe(1);
+    expect(payload.fileName).toMatch(/^sofa-craft-backup-.*\.json$/);
   });
 });

@@ -512,7 +512,7 @@ export default function CurtainCalculator({
             quotationDate={customer.date}
             savedCustomers={savedCustomers}
             namePlaceholder="દા.ત. નરેશભાઈ"
-            phonePlaceholder="દા.ત. 9876543210"
+            phonePlaceholder="દા.ત. 7984083528"
             onChange={(field, val) => {
               if (field === 'customerName') {
                 setCustomer((prev) => ({ ...prev, name: val }));
@@ -619,10 +619,11 @@ export default function CurtainCalculator({
             </div>
           </div>
 
-          <div className="form-card">
-            <div className="form-section-title">
-              દરો અને ખર્ચ ({cfg.name})
-            </div>
+          <CollapsibleCard
+            title={`દરો અને ખર્ચ (${cfg.name})`}
+            summary={`કાપડ ₹${dynamicValues[currentType]?.fabricRate ?? 240} · પનો ${dynamicValues[currentType]?.panoWidth ?? 54}"`}
+            defaultOpenMobile={false}
+          >
             <div className="form-row" style={{ marginBottom: 0 }}>
               {cfg.fields.map((f) => {
                 const currentVal =
@@ -645,7 +646,7 @@ export default function CurtainCalculator({
                 );
               })}
             </div>
-          </div>
+          </CollapsibleCard>
 
           <CollapsibleCard
             title="કમિશન · જીએસટી · બાનું · સ્ટેટસ"

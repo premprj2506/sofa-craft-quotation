@@ -172,4 +172,45 @@
     font-weight: 600;
     color: #000;
   }
+
+  .rate-sheet-print-only {
+    display: block !important;
+  }
+
+  .rate-sheet-section {
+    margin-bottom: 16px;
+    page-break-inside: avoid;
+  }
+
+  .rate-sheet-section h3 {
+    font-size: 13px;
+    margin: 0 0 6px;
+    padding: 4px 8px;
+    background: #ecfdf5;
+    border-left: 3px solid #059669;
+    color: #064e3b;
+  }
+
+  .rate-sheet-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+  }
+
+  .rate-sheet-table th,
+  .rate-sheet-table td {
+    border: 1px solid #bbb;
+    padding: 5px 8px;
+    text-align: left;
+  }
+
+  .rate-sheet-table th {
+    background: #f3f4f6;
+    font-weight: 700;
+  }
+
+  .rate-sheet-new-col {
+    min-width: 105px;
+    background: #fffdf5;
+  }
 }

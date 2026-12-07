@@ -4,8 +4,11 @@ import {
   calculateBedMaterial,
   calculateBedbackMaterial,
   calculateCombinedBedMaterial,
+  computeSyncedEqualBhagOnDimChange,
   roundUpToHalf,
+  suggestBedbackParts,
   summarizeBedEntries,
+  estimateBedMaterialCost,
 } from '../src/utils/bedMaterialCalculator.js';
 
 describe('roundUpToHalf', () => {
@@ -492,5 +495,87 @@ describe('calculateCombinedBedMaterial', () => {
     );
     expect(summary.totalFevicolLiters).toBe(5);
     expect(summary.totalStaplerBoxes).toBe(7);
+
+    const cost = estimateBedMaterialCost({
+      summary,
+      rates: {
+        kapad_rate: 450,
+        leather_rate: 550,
+        foam1_rate: 600,
+        foam2_6x5_rate: 1900,
+        foam2_3x6_rate: 1200,
+        fevicol_rate: 350,
+        stapler_rate: 120,
+      },
+    });
+    expect(cost.items.length).toBeGreaterThanOrEqual(6);
+    expect(cost.total).toBeGreaterThan(0);
+  });
+
+  it('auto-suggests and auto-syncs bed-back parts from overall widthInches and heightInches', () => {
+    const eqOpts = suggestBedbackParts({
+      widthInches: 72,
+      heightInches: 26,
+      bedbackType: 'bhag',
+      bhagMode: 'equal',
+    });
+    expect(eqOpts.some((o) => o.partWidth === '6' && o.partHeight === '26' && o.count === '12')).toBe(true);
+    expect(eqOpts.some((o) => o.partWidth === '12' && o.partHeight === '13' && o.rows === 2)).toBe(true);
+
+    const varOpts = suggestBedbackParts({
+      widthInches: 72,
+      heightInches: 26,
+      bedbackType: 'bhag',
+      bhagMode: 'varied',
+    });
+    expect(varOpts.length).toBeGreaterThanOrEqual(2);
+
+    const tankaOpts = suggestBedbackParts({
+      widthInches: 60,
+      heightInches: 24,
+      bedbackType: 'tanka',
+    });
+    expect(tankaOpts.length).toBeGreaterThanOrEqual(2);
+    expect(Number(tankaOpts[0].boxWidth) * 10).toBeCloseTo(60, 0);
+
+    // Resizing 72x26 -> 60x30 keeps height synced to 30" and count synced to 10 parts of 6"
+    const synced = computeSyncedEqualBhagOnDimChange({
+      oldW: 72,
+      oldH: 26,
+      nextW: 60,
+      nextH: 30,
+      bhagPartWidth: '6',
+      bhagPartHeight: '26',
+      bhagCount: '12',
+    });
+    expect(synced.bhagPartHeight).toBe('30');
+    expect(synced.bhagCount).toBe('10');
+
+    // Simulates multi-digit keystroke entry: 72 -> 8 -> 80 without crushing part width or losing sync
+    const step1 = computeSyncedEqualBhagOnDimChange({
+      oldW: 72,
+      oldH: 26,
+      nextW: 8,
+      nextH: 26,
+      bhagPartWidth: '6',
+      bhagPartHeight: '26',
+      bhagCount: '12',
+    });
+    expect(step1.bhagPartWidth).toBeUndefined();
+    expect(step1.bhagCount).toBe('1');
+
+    const step2 = computeSyncedEqualBhagOnDimChange({
+      oldW: 8,
+      oldH: 26,
+      nextW: 80,
+      nextH: 26,
+      bhagPartWidth: '6',
+      bhagPartHeight: step1.bhagPartHeight || '26',
+      bhagCount: step1.bhagCount,
+    });
+    expect(Number(step2.bhagCount)).toBeGreaterThanOrEqual(10);
+    expect(
+      Number(step2.bhagPartWidth || '6') * Number(step2.bhagCount)
+    ).toBeCloseTo(80, 0);
   });
 });

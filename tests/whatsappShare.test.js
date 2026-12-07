@@ -1,10 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, afterEach } from 'vitest';
 import {
   buildBedMaterialWhatsAppMessage,
   buildCurtainWhatsAppMessage,
   buildKarigarWhatsAppMessage,
   buildSofaWhatsAppMessage,
   shareOnWhatsApp,
+  shareWithOptions,
+  registerShareSheetHandler,
 } from '../src/utils/whatsappShare.js';
 
 describe('whatsappShare builders & deep-link formatting', () => {
@@ -160,5 +162,121 @@ describe('whatsappShare builders & deep-link formatting', () => {
     expect(multiBedMsg).toContain('👤 ગ્રાહક: રમેશભાઈ પટેલ');
     expect(multiBedMsg).toContain('માસ્ટર રૂમ');
     expect(multiBedMsg).toContain('કુલ કાપડ: *7.20 મી.*');
+  });
+
+  describe('shareWithOptions', () => {
+    const originalNavigator = globalThis.navigator;
+    const originalWindow = globalThis.window;
+
+    afterEach(() => {
+      Object.defineProperty(globalThis, 'navigator', {
+        value: originalNavigator,
+        configurable: true,
+      });
+      Object.defineProperty(globalThis, 'window', {
+        value: originalWindow,
+        configurable: true,
+      });
+    });
+
+    it('uses native navigator.share sheet when available and ignores AbortError', async () => {
+      const shareMock = vi.fn().mockResolvedValue(undefined);
+      const openMock = vi.fn();
+      Object.defineProperty(globalThis, 'navigator', {
+        value: { share: shareMock },
+        configurable: true,
+      });
+      Object.defineProperty(globalThis, 'window', {
+        value: { open: openMock },
+        configurable: true,
+      });
+
+      const shared = await shareWithOptions({
+        title: 'મટિરિયલ લિસ્ટ',
+        message: 'Test material',
+      });
+      expect(shared).toBe(true);
+      expect(shareMock).toHaveBeenCalledWith({
+        title: 'મટિરિયલ લિસ્ટ',
+        text: 'Test material',
+      });
+      expect(openMock).not.toHaveBeenCalled();
+
+      const abortErr = new Error('User cancelled');
+      abortErr.name = 'AbortError';
+      shareMock.mockRejectedValueOnce(abortErr);
+      const cancelled = await shareWithOptions({
+        title: 'મટિરિયલ લિસ્ટ',
+        message: 'Test material',
+      });
+      expect(cancelled).toBe(false);
+      expect(openMock).not.toHaveBeenCalled();
+    });
+
+    it('falls back to WhatsApp share picker when navigator.share is unavailable', async () => {
+      const openMock = vi.fn();
+      const showToast = vi.fn();
+      Object.defineProperty(globalThis, 'navigator', {
+        value: {},
+        configurable: true,
+      });
+      Object.defineProperty(globalThis, 'window', {
+        value: { open: openMock },
+        configurable: true,
+      });
+
+      const ok = await shareWithOptions({
+        title: 'મટિરિયલ લિસ્ટ',
+        message: 'hello material',
+        showToast,
+      });
+      expect(ok).toBe(true);
+      expect(openMock).toHaveBeenCalledWith(
+        'https://wa.me/?text=hello%20material',
+        '_blank',
+        'noopener,noreferrer'
+      );
+      expect(showToast).toHaveBeenCalledTimes(1);
+    });
+
+    it('invokes registered UI Share Modal handler on desktop fallback and supports file sharing', async () => {
+      const modalSpy = vi.fn();
+      const unsub = registerShareSheetHandler(modalSpy);
+
+      try {
+        Object.defineProperty(globalThis, 'navigator', {
+          value: {},
+          configurable: true,
+        });
+
+        await shareWithOptions({
+          title: 'સોફા મટિરિયલ',
+          message: 'demo message',
+        });
+        expect(modalSpy).toHaveBeenCalledTimes(1);
+        expect(modalSpy.mock.calls[0][0].message).toBe('demo message');
+
+        const shareMock = vi.fn().mockResolvedValue(undefined);
+        const canShareMock = vi.fn().mockReturnValue(true);
+        const fakeFile = new Blob(['pdf'], { type: 'application/pdf' });
+        Object.defineProperty(globalThis, 'navigator', {
+          value: { share: shareMock, canShare: canShareMock },
+          configurable: true,
+        });
+
+        const sharedFile = await shareWithOptions({
+          title: 'બિલ PDF',
+          files: [fakeFile],
+        });
+        expect(sharedFile).toBe(true);
+        expect(canShareMock).toHaveBeenCalledWith({ files: [fakeFile] });
+        expect(shareMock).toHaveBeenCalledWith({
+          title: 'બિલ PDF',
+          files: [fakeFile],
+        });
+      } finally {
+        unsub();
+      }
+    });
   });
 });

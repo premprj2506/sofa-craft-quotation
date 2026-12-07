@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
 import { fmtCurtain, num } from '../../utils/formatters';
 import { ORDER_STATUSES, getStatusMeta } from '../../constants/orderStatus';
-import { exportCurtainPDF } from '../../utils/pdfExport';
+import { exportCurtainPDF, shareCurtainPDF } from '../../utils/pdfExport';
 import TotalsSummaryRows from '../common/TotalsSummaryRows';
 import ConfirmModal from '../common/ConfirmModal';
 import {
@@ -16,6 +16,7 @@ import {
   WhatsAppIcon,
   EditIcon,
   CopyIcon,
+  ShareIcon,
   ArrowVerticalIcon,
   ArrowHorizontalIcon,
 } from '../common/Icons';
@@ -256,6 +257,21 @@ export default function CurtainDetail({
         >
           <DownloadIcon size={17} />
           <span>PDF ડાઉનલોડ</span>
+        </button>
+        <button
+          type="button"
+          className="btn btn-outline"
+          onClick={() =>
+            shareCurtainPDF(
+              quote,
+              showToast,
+              settings,
+              buildCurtainWhatsAppMessage(quote, settings)
+            )
+          }
+        >
+          <ShareIcon size={17} />
+          <span>PDF શેર</span>
         </button>
         <button type="button" className="btn btn-whatsapp" onClick={handleWhatsApp}>
           <WhatsAppIcon size={17} />

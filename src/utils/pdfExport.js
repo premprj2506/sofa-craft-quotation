@@ -1,6 +1,7 @@
 import { fmt, fmtCurtain, num } from './formatters.js';
 import { buildKarigarSheetData } from './karigarSheet.js';
 import { formatMattressWarrantyLabel } from './settings.js';
+import { shareWithOptions } from './whatsappShare.js';
 
 function splitGraphemes(str) {
   if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
@@ -79,6 +80,9 @@ async function renderInvoiceToPDF({
   footerNote,
   fileName,
   showToast,
+  outputMode = 'download',
+  shareTitle = '',
+  shareText = '',
 }) {
   let JsPDF = typeof window !== 'undefined' && window.jspdf ? window.jspdf.jsPDF : null;
   if (!JsPDF) {
@@ -110,7 +114,7 @@ async function renderInvoiceToPDF({
     const H = 1754;
     const MARGIN_X = 80;
     const CONTENT_W = W - MARGIN_X * 2;
-    const FONT_SANS = '"Noto Sans Gujarati", "DM Sans", sans-serif';
+    const FONT_SANS = '"Noto Sans Gujarati", "Shruti", "Gujarati Sangam MN", "DM Sans", sans-serif';
     const FONT_SERIF = FONT_SANS;
 
     const pages = [];
@@ -338,6 +342,25 @@ async function renderInvoiceToPDF({
       doc.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
     });
 
+    if (outputMode === 'share') {
+      const pdfBlob = doc.output('blob');
+      const pdfFile =
+        typeof File !== 'undefined'
+          ? new File([pdfBlob], fileName, { type: 'application/pdf' })
+          : pdfBlob;
+      await shareWithOptions({
+        title: shareTitle || subtitle || title,
+        message: shareText,
+        files: [pdfFile],
+        downloadFallback: () => {
+          doc.save(fileName);
+          if (showToast) showToast('PDF ડાઉનલોડ થઈ ગયું!');
+        },
+        showToast,
+      });
+      return;
+    }
+
     doc.save(fileName);
     if (showToast) showToast('PDF ડાઉનલોડ થઈ ગયું!');
   } catch (err) {
@@ -347,7 +370,7 @@ async function renderInvoiceToPDF({
   }
 }
 
-export function exportSofaPDF(quote, showToast, settings) {
+export function exportSofaPDF(quote, showToast, settings, options = {}) {
   const t = quote.totals || {};
   const shopName = settings?.shopName || 'Sofa Craft';
   const shopTagline = settings?.shopTagline || 'સોફા અને પડદા કોટેશન સિસ્ટમ';
@@ -429,10 +452,20 @@ export function exportSofaPDF(quote, showToast, settings) {
     footerNote: settings?.quoteNote || 'આ કોમ્પ્યુટર દ્વારા જનરેટ કરેલ કોટેશન છે.',
     fileName: `quotation_${custSanitized}_${quote.id || Date.now()}.pdf`,
     showToast,
+    outputMode: options.outputMode || 'download',
+    shareTitle: options.shareTitle || `${shopName} — કોટેશન (${quote.customerName || 'ગ્રાહક'})`,
+    shareText: options.shareText || '',
   });
 }
 
-export function exportCurtainPDF(quote, showToast, settings) {
+export function shareSofaPDF(quote, showToast, settings, shareText = '') {
+  return exportSofaPDF(quote, showToast, settings, {
+    outputMode: 'share',
+    shareText,
+  });
+}
+
+export function exportCurtainPDF(quote, showToast, settings, options = {}) {
   const shopName = settings?.shopName || 'Sofa Craft';
   const isMulti = Array.isArray(quote.windows) && quote.windows.length > 0;
 
@@ -524,10 +557,80 @@ export function exportCurtainPDF(quote, showToast, settings) {
     footerNote: settings?.quoteNote || 'આ કોમ્પ્યુટર દ્વારા જનરેટ કરેલ કોટેશન છે.',
     fileName: `curtain_${custSanitized}_${quote.id || Date.now()}.pdf`,
     showToast,
+    outputMode: options.outputMode || 'download',
+    shareTitle: options.shareTitle || `${shopName} — પડદા કોટેશન (${quote.customer?.name || 'ગ્રાહક'})`,
+    shareText: options.shareText || '',
   });
 }
 
-export function exportKarigarPDF(params, showToast) {
+export function shareCurtainPDF(quote, showToast, settings, shareText = '') {
+  return exportCurtainPDF(quote, showToast, settings, {
+    outputMode: 'share',
+    shareText,
+  });
+}
+
+export function exportCombinedCustomerPDF(group, showToast, settings, options = {}) {
+  const shopName = settings?.shopName || 'Sofa Craft';
+  const shopTagline = settings?.shopTagline || 'સોફા અને પડદા સંયુક્ત કોટેશન';
+  const items = Array.isArray(group?.items) ? group.items : [];
+
+  const metaRows = [
+    { label: 'ગ્રાહક (Customer)', value: group?.name || '—' },
+    { label: 'ફોન નંબર (Phone)', value: group?.phone || '—' },
+    {
+      label: 'કુલ ઓર્ડર',
+      value: `${items.length} (${group?.sofaCount || 0} સોફા · ${group?.curtainCount || 0} પડદા)`,
+    },
+    { label: 'છેલ્લી તારીખ', value: group?.latestDate || '—' },
+  ];
+
+  const rows = items.map((item, idx) => ({
+    label: `${idx + 1}. ${item._service || 'સેવા'}`,
+    details: `${item._kind === 'curtain' ? 'પડદા' : 'સોફા/બેડ'}${item._date ? ` · ${item._date}` : ''}${num(item._advance) > 0 ? ` · બાનું ₹${fmt(item._advance)}` : ''}`,
+    amount: `₹ ${fmt(item._amount)}`,
+  }));
+
+  const totalLines = [['કુલ રકમ (Grand Total)', `₹ ${fmt(group?.total || 0)}`]];
+  let finalLabel = 'કુલ રકમ (Grand Total)';
+  let finalValue = `₹ ${fmt(group?.total || 0)}`;
+  if (num(group?.advance) > 0) {
+    totalLines.push(['મળેલ એડવાન્સ / બાનું', `- ₹ ${fmt(group.advance)}`]);
+    finalLabel = 'બાકી રકમ (Balance Due)';
+    finalValue = `₹ ${fmt(group?.balance || 0)}`;
+  }
+
+  const custSanitized = (group?.name || 'customer').replace(/\s+/g, '_');
+
+  return renderInvoiceToPDF({
+    title: shopName,
+    subtitle: `${shopTagline} · સંયુક્ત બિલ`,
+    shopPhone: settings?.shopPhone,
+    shopAddress: settings?.shopAddress,
+    metaRows,
+    tableHeaders: ['સેવા / કામ', 'પ્રકાર અને તારીખ', 'રકમ (Amount)'],
+    rows,
+    totalLines,
+    grandTotalLabel: finalLabel,
+    grandTotalValue: finalValue,
+    accentHex: '#059669',
+    footerNote: settings?.quoteNote || 'આ કોમ્પ્યુટર દ્વારા જનરેટ કરેલ સંયુક્ત કોટેશન છે.',
+    fileName: `combined_${custSanitized}_${Date.now()}.pdf`,
+    showToast,
+    outputMode: options.outputMode || 'download',
+    shareTitle: options.shareTitle || `${shopName} — સંયુક્ત કોટેશન (${group?.name || 'ગ્રાહક'})`,
+    shareText: options.shareText || '',
+  });
+}
+
+export function shareCombinedCustomerPDF(group, showToast, settings, shareText = '') {
+  return exportCombinedCustomerPDF(group, showToast, settings, {
+    outputMode: 'share',
+    shareText,
+  });
+}
+
+export function exportKarigarPDF(params, showToast, options = {}) {
   const sheet = buildKarigarSheetData(params);
   const metaRows = [
     ...(sheet.customerName ? [{ label: 'ગ્રાહક', value: sheet.customerName }] : []),
@@ -587,10 +690,13 @@ export function exportKarigarPDF(params, showToast) {
     footerNote: 'કારીગર શીટ · 1 મીટર = 39 ઇંચ (54" પનો)',
     fileName: `karigar_sheet_${Date.now()}.pdf`,
     showToast,
+    outputMode: options.outputMode || 'download',
+    shareTitle: options.shareTitle || `${sheet.shopName} — કારીગર કટિંગ શીટ`,
+    shareText: options.shareText || '',
   });
 }
 
-export function exportBedMaterialPDF(payload, settings, showToast) {
+export function exportBedMaterialPDF(payload, settings, showToast, options = {}) {
   const mode = payload?.mode || 'bed';
   const shopName = settings?.shopName || 'Sofa Craft';
   const customerMeta = payload?.customerName
@@ -644,6 +750,9 @@ export function exportBedMaterialPDF(payload, settings, showToast) {
       footerNote: 'બેડ અને હેડબોર્ડ સંયુક્ત મટિરિયલ શીટ · 1 મીટર = 39 ઇંચ',
       fileName: `bed_multi_material_${Date.now()}.pdf`,
       showToast,
+      outputMode: options.outputMode || 'download',
+      shareTitle: options.shareTitle || `${shopName} — બેડ મટિરિયલ શીટ`,
+      shareText: options.shareText || '',
     });
     return;
   }
@@ -716,6 +825,9 @@ export function exportBedMaterialPDF(payload, settings, showToast) {
       footerNote: 'બેડ-બેક મટિરિયલ શીટ · 1 મીટર = 39 ઇંચ (54" પનો) · ફોમ 0.5 શીટ રાઉન્ડિંગ',
       fileName: `bedback_material_${Date.now()}.pdf`,
       showToast,
+      outputMode: options.outputMode || 'download',
+      shareTitle: options.shareTitle || `${shopName} — બેડ-બેક મટિરિયલ શીટ`,
+      shareText: options.shareText || '',
     });
     return;
   }
@@ -788,6 +900,9 @@ export function exportBedMaterialPDF(payload, settings, showToast) {
       footerNote: 'બેડ + બેડ-બેક કમ્બાઇન શીટ · 1 મી. = 39" · 0.5 શીટ રાઉન્ડિંગ',
       fileName: `bed_combine_material_${Date.now()}.pdf`,
       showToast,
+      outputMode: options.outputMode || 'download',
+      shareTitle: options.shareTitle || `${shopName} — બેડ + બેડ-બેક શીટ`,
+      shareText: options.shareText || '',
     });
     return;
   }
@@ -869,5 +984,8 @@ export function exportBedMaterialPDF(payload, settings, showToast) {
     footerNote: 'બેડ મટિરિયલ શીટ · 1 મીટર = 39 ઇંચ (54" પનો) · સ્પંચ 0.5 શીટ રાઉન્ડિંગ',
     fileName: `bed_material_${Date.now()}.pdf`,
     showToast,
+    outputMode: options.outputMode || 'download',
+    shareTitle: options.shareTitle || `${shopName} — બેડ મટિરિયલ શીટ`,
+    shareText: options.shareText || '',
   });
 }

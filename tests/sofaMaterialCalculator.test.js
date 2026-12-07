@@ -15,6 +15,9 @@ import {
   calculateRecron,
   calculateStaplerPins,
   calculateAllMaterials,
+  calculateTotalSofaFeet,
+  calculateTotalSofaInches,
+  estimateSofaMaterialCost,
 } from '../src/utils/sofaMaterialCalculator.js';
 
 describe('generatePresetSections', () => {
@@ -244,5 +247,51 @@ describe('Fevicol, Madarpat, Recron & Stapler calculations', () => {
     expect(mat.kapad.bethakItems[0].baseInches).toBe(76);
     expect(mat.kapad.bethakItems[0].totalInches).toBe(81);
     expect(mat.foam4.items[0].sqft).toBe(12.67); // (76 * 24) / 144
+  });
+
+  it('estimates internal karigar material cost for full_sofa and sofa_cover modes', () => {
+    const mat = calculateAllMaterials(
+      [{ id: 's1', type: 'straight', label: 'સોફો', seatFt: 6 }],
+      2
+    );
+    const fullCost = estimateSofaMaterialCost({
+      purpose: 'full_sofa',
+      ...mat,
+      rates: {
+        reupholstery: {
+          kapad_rate: 400,
+          sponge4_rate: 100,
+          sponge2_rate: 1200,
+          sponge1_rate: 500,
+          stanzo_rate: 200,
+          fevicol_rate: 300,
+          madarpate_rate: 80,
+          recron_rate: 90,
+          stapler_rate: 100,
+        },
+      },
+    });
+    expect(fullCost.items.length).toBeGreaterThanOrEqual(7);
+    expect(fullCost.total).toBeGreaterThan(0);
+
+    const coverCost = estimateSofaMaterialCost({
+      purpose: 'sofa_cover',
+      coverSubType: 'sponge',
+      coverKapad: { totalMeters: 10 },
+      rates: { coverKapadRate: 300, coverStanzoRate: 150 },
+    });
+    expect(coverCost.total).toBe(4500);
+  });
+
+  it('recomputes total sofa feet and inches dynamically when a section seat dimension changes', () => {
+    const preset = generatePresetSections(16, 'straight', 'ft');
+    expect(calculateTotalSofaFeet(preset.sections, preset.handleCount)).toBe(16);
+
+    // Changing sofa 1 seat from 6 ft to 8 ft (with sofa 2 = 6 ft, handles = 4) -> 18 ft (216")
+    const updatedSections = preset.sections.map((s, idx) =>
+      idx === 0 ? { ...s, seatFt: 8, seatIn: 96 } : s
+    );
+    expect(calculateTotalSofaInches(updatedSections, preset.handleCount)).toBe(216);
+    expect(calculateTotalSofaFeet(updatedSections, preset.handleCount)).toBe(18);
   });
 });

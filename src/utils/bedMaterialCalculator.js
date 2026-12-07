@@ -1168,3 +1168,308 @@ export function summarizeBedEntries(entries = []) {
     totalStaplerBoxes: Math.round(totalStaplerBoxes),
   };
 }
+
+/**
+ * Estimates wholesale raw material cost for bed/bedback entries using saved
+ * `rates.bed` settings (for internal karigar reference only).
+ */
+export function estimateBedMaterialCost({ summary = {}, rates = {} } = {}) {
+  const bedRates = rates || {};
+  const items = [];
+
+  const pushItem = (label, qty, unit, rate) => {
+    const q = Math.max(0, num(qty));
+    const r = Math.max(0, num(rate));
+    if (q <= 0 || r <= 0) return;
+    items.push({
+      label,
+      qty: round2(q),
+      unit,
+      rate: r,
+      amount: Math.round(q * r),
+    });
+  };
+
+  pushItem('કાપડ', summary.totalKapadOnlyMeters, 'મી.', num(bedRates.kapad_rate ?? 450));
+  pushItem('લેધર', summary.totalLeatherMeters, 'મી.', num(bedRates.leather_rate ?? 550));
+  pushItem('1" સ્પંચ શીટ', summary.totalFoam1Sheets, 'શીટ', num(bedRates.foam1_rate ?? 600));
+
+  const bySheet = summary.foam2BySheet || {};
+  Object.entries(bySheet).forEach(([sheetId, qty]) => {
+    const rateKey =
+      sheetId === '6x6'
+        ? 'foam2_6x6_rate'
+        : sheetId === '6x5'
+        ? 'foam2_6x5_rate'
+        : 'foam2_3x6_rate';
+    const fallbackRate = sheetId === '6x6' ? 2300 : sheetId === '6x5' ? 1900 : 1200;
+    pushItem(`2" ફોમ (${sheetId})`, qty, 'શીટ', num(bedRates[rateKey] ?? fallbackRate));
+  });
+
+  pushItem('ફેવિકોલ', summary.totalFevicolLiters, 'લિ.', num(bedRates.fevicol_rate ?? 350));
+  pushItem('સ્ટેપલર પિન', summary.totalStaplerBoxes, 'બોક્સ', num(bedRates.stapler_rate ?? 120));
+
+  const total = items.reduce((sum, item) => sum + item.amount, 0);
+  return { items, total };
+}
+
+/**
+ * Computes auto-suggested bed-back part layouts tailored to overall `widthInches × heightInches`
+ * for `bhag` (equal or varied), `sidho` (multi-part), and `tanka`.
+ */
+export function suggestBedbackParts({
+  widthInches = 0,
+  heightInches = 0,
+  bedbackType = 'bhag',
+  bhagMode = 'equal',
+  sidhoMultiPart = false,
+} = {}) {
+  const W = Math.max(0, num(widthInches));
+  const H = Math.max(0, num(heightInches));
+  if (W <= 0 || H <= 0) return [];
+
+  if (bedbackType === 'bhag' && bhagMode === 'equal') {
+    const seen = new Set();
+    const options = [];
+    const pushOption = (cols, rows, labelTag = '') => {
+      if (cols < 1 || rows < 1) return;
+      const pw = round2(W / cols);
+      const ph = round2(H / rows);
+      if (pw < 3 || ph < 4) return;
+      const count = cols * rows;
+      const key = `${pw}x${ph}x${count}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      options.push({
+        id: `eq-${cols}x${rows}`,
+        label:
+          rows > 1
+            ? `${count} ભાગ (${rows}×${cols} ગ્રીડ · ${pw}"×${ph}")`
+            : `${count} ભાગ (${pw}"×${ph}")`,
+        badge: labelTag || '100% ફિટ',
+        partWidth: String(pw),
+        partHeight: String(ph),
+        count: String(count),
+        cols,
+        rows,
+      });
+    };
+
+    // Prefer clean standard strip widths (6", 8", 9", 10", 12", 18") that divide W evenly (up to 4)
+    const preferredWidths = [6, 8, 9, 10, 12, 18];
+    preferredWidths.forEach((pw) => {
+      if (options.length >= 4) return;
+      const cols = Math.round(W / pw);
+      if (cols >= 2 && cols <= 20 && Math.abs(cols * pw - W) < 0.05) {
+        pushOption(cols, 1, pw === 6 ? 'લોકપ્રિય' : '100% ફિટ');
+      }
+    });
+
+    // If W doesn't divide evenly by standard widths (e.g., 65" or 70"), pick cleanest exact splits around ~6"-12"
+    if (options.length < 3) {
+      const targetCols = [
+        Math.max(2, Math.round(W / 6)),
+        Math.max(2, Math.round(W / 8)),
+        Math.max(2, Math.round(W / 10)),
+        Math.max(2, Math.round(W / 12)),
+      ];
+      targetCols.forEach((c, i) => {
+        if (options.length < 4) {
+          pushOption(c, 1, i === 0 ? 'સૂચવેલ' : '100% ફિટ');
+        }
+      });
+    }
+
+    // 2-row horizontal tile / brick grid when height >= 20"
+    if (H >= 20) {
+      const gridCols = Math.max(2, Math.min(8, Math.round(W / 12)));
+      pushOption(gridCols, 2, '2-રો ગ્રીડ');
+    }
+
+    return options.slice(0, 5);
+  }
+
+  if (bedbackType === 'bhag' && bhagMode === 'varied') {
+    const options = [];
+    if (W >= 30) {
+      const stripW = W >= 60 ? 6 : Math.max(4, round2(W / 12));
+      const sidePairs = Math.max(1, Math.min(4, Math.floor((W * 0.5) / (stripW * 2))));
+      const sideCount = sidePairs * 2;
+      const centerW = round2(W - sideCount * stripW);
+      if (centerW >= stripW) {
+        options.push({
+          id: 'var-center',
+          label: `${sideCount}×(${stripW}"×${H}") + 1×(${centerW}"×${H}")`,
+          badge: 'વચ્ચે મોટો',
+          groups: [
+            { id: 'sg-1', count: String(sideCount), width: String(stripW), height: String(H) },
+            { id: 'sg-2', count: '1', width: String(centerW), height: String(H) },
+          ],
+        });
+      }
+    }
+    if (W >= 36) {
+      const sideW = round2(W * 0.25);
+      const midW = round2(W - sideW * 2);
+      if (sideW >= 4 && midW >= 4) {
+        options.push({
+          id: 'var-3panel',
+          label: `2×(${sideW}"×${H}") + 1×(${midW}"×${H}")`,
+          badge: '૩ પેનલ',
+          groups: [
+            { id: 'sg-1', count: '2', width: String(sideW), height: String(H) },
+            { id: 'sg-2', count: '1', width: String(midW), height: String(H) },
+          ],
+        });
+      }
+    }
+    if (H >= 24 && W >= 36) {
+      const halfH = round2(H / 2);
+      const sideW = round2(Math.min(12, W * 0.2));
+      const midW = round2(W - sideW * 2);
+      options.push({
+        id: 'var-2tier',
+        label: `2×(${sideW}"×${H}") + 2 આડા (${midW}"×${halfH}")`,
+        badge: 'ડિઝાઇન',
+        groups: [
+          { id: 'sg-1', count: '2', width: String(sideW), height: String(H) },
+          { id: 'sg-2', count: '2', width: String(midW), height: String(halfH) },
+        ],
+      });
+    }
+    return options;
+  }
+
+  if (bedbackType === 'sidho' && sidhoMultiPart) {
+    const options = [];
+    const halfW = round2(W / 2);
+    options.push({
+      id: 'sidho-2v',
+      label: `2 સરખા ઊભા (${halfW}"×${H}")`,
+      badge: '100% ફિટ',
+      parts: [
+        { id: 'sp-1', width: String(halfW), height: String(H) },
+        { id: 'sp-2', width: String(halfW), height: String(H) },
+      ],
+    });
+    if (W >= 45) {
+      const thirdW = round2(W / 3);
+      const lastW = round2(W - thirdW * 2);
+      options.push({
+        id: 'sidho-3v',
+        label: `3 ઊભા (${thirdW}"×${H}")`,
+        badge: '૩ ભાગ',
+        parts: [
+          { id: 'sp-1', width: String(thirdW), height: String(H) },
+          { id: 'sp-2', width: String(thirdW), height: String(H) },
+          { id: 'sp-3', width: String(lastW), height: String(H) },
+        ],
+      });
+    }
+    if (H >= 20) {
+      const halfH = round2(H / 2);
+      options.push({
+        id: 'sidho-2h',
+        label: `2 આડા (${W}"×${halfH}")`,
+        badge: 'આડા ભાગ',
+        parts: [
+          { id: 'sp-1', width: String(W), height: String(halfH) },
+          { id: 'sp-2', width: String(W), height: String(halfH) },
+        ],
+      });
+    }
+    return options;
+  }
+
+  if (bedbackType === 'tanka') {
+    const candidates = [
+      { targetW: 6, targetH: 6.5, badge: 'નાના બોક્સ' },
+      { targetW: 8, targetH: 8, badge: 'મધ્યમ બોક્સ' },
+      { targetW: 12, targetH: 12, badge: 'મોટા બોક્સ' },
+    ];
+    const seen = new Set();
+    const options = [];
+    candidates.forEach((c) => {
+      const cols = Math.max(1, Math.round(W / c.targetW));
+      const rows = Math.max(1, Math.round(H / c.targetH));
+      const boxW = round2(W / cols);
+      const boxH = round2(H / rows);
+      const key = `${cols}x${rows}`;
+      if (seen.has(key) || boxW <= 0 || boxH <= 0) return;
+      seen.add(key);
+      options.push({
+        id: `tk-${key}`,
+        label: `${cols}×${rows} (${cols * rows} બોક્સ · ${boxW}"×${boxH}")`,
+        badge: c.badge,
+        boxWidth: String(boxW),
+        boxHeight: String(boxH),
+      });
+    });
+    return options;
+  }
+
+  return [];
+}
+
+/**
+ * Auto-adjusts equal `bhag` part dimensions & count when the user changes overall
+ * `widthInches` or `heightInches`, keeping panels aligned with the new overall board size.
+ */
+export function computeSyncedEqualBhagOnDimChange({
+  oldW,
+  oldH,
+  nextW,
+  nextH,
+  bhagPartWidth,
+  bhagPartHeight,
+  bhagCount,
+}) {
+  const wNext = Math.max(0, num(nextW));
+  const hNext = Math.max(0, num(nextH));
+  if (wNext <= 0 || hNext <= 0) return {};
+
+  const wOld = Math.max(0, num(oldW));
+  const hOld = Math.max(0, num(oldH));
+  const curPW = Math.max(0, num(bhagPartWidth));
+  const curPH = Math.max(0, num(bhagPartHeight));
+  const curCnt = Math.max(1, Math.floor(num(bhagCount)) || 1);
+
+  const patch = {};
+  const rows = hOld > 0 && curPH > 0 ? Math.max(1, Math.round(hOld / curPH)) : 1;
+  const newPH = round2(hNext / rows);
+  if (curPH <= 0 || hOld <= 0 || Math.abs(rows * curPH - hOld) < 0.5 || curPH > hNext) {
+    patch.bhagPartHeight = String(newPH);
+  }
+
+  const effectivePW = curPW > 0 ? Math.min(wNext, curPW) : Math.min(6, wNext);
+  const oldCols = wOld > 0 && curPW > 0 ? Math.max(1, Math.round(curCnt / rows)) : 0;
+  const wasFullWidthFill =
+    wOld <= 0 ||
+    curCnt <= 1 ||
+    wOld < curPW ||
+    (curPW > 0 && Math.abs(oldCols * curPW - wOld) < 1);
+  const maxCols = effectivePW > 0 ? Math.max(1, Math.floor(wNext / effectivePW)) : 1;
+
+  if (wasFullWidthFill) {
+    // Prefer exact divisor close to effectivePW when standard strip leaves a gap
+    if (
+      wNext >= 12 &&
+      curPW > 0 &&
+      Math.abs(maxCols * effectivePW - wNext) > 0.25 &&
+      wNext / curPW >= 2
+    ) {
+      const exactCols = Math.max(2, Math.round(wNext / curPW));
+      const cleanPW = round2(wNext / exactCols);
+      if (cleanPW >= 4) {
+        patch.bhagPartWidth = String(cleanPW);
+        patch.bhagCount = String(exactCols * rows);
+        return patch;
+      }
+    }
+    patch.bhagCount = String(maxCols * rows);
+  } else if (curCnt > maxCols * rows) {
+    patch.bhagCount = String(maxCols * rows);
+  }
+
+  return patch;
+}

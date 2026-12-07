@@ -7,6 +7,7 @@ import {
   calcBreakdown,
   normalizeQuotationSummaries,
   computeReceivablesSummary,
+  groupCustomerSummaries,
 } from '../src/utils/calculations.js';
 import {
   DEFAULT_SETTINGS,
@@ -206,5 +207,45 @@ describe('calculations', () => {
     });
     expect(rows[0].value).toBe('150" (12.5 ft) × ₹2000/ft');
     expect(rows[0].amount).toBe(25000);
+  });
+
+  it('groups sofa and curtain quotes by customer phone/name for combined billing', () => {
+    const items = normalizeQuotationSummaries(
+      [
+        {
+          id: '301',
+          customerName: 'નરેશભાઈ',
+          customerPhone: '79840 83528',
+          date: '2026-12-06',
+          serviceLabel: 'સોફા બનાવટ',
+          totals: { grand: 20000 },
+          advance: 5000,
+        },
+      ],
+      [
+        {
+          id: '305',
+          customer: { name: 'નરેશભાઈ', phone: '+91 7984083528', date: '2026-12-07' },
+          typeName: 'આઇલેટ પડદા',
+          grandTotal: 12000,
+          advance: 2000,
+        },
+        {
+          id: '250',
+          customer: { name: 'મહેશભાઈ', phone: '9876543210', date: '2026-12-05' },
+          typeName: 'રોમન પડદા',
+          grandTotal: 6000,
+          advance: 0,
+        },
+      ]
+    );
+    const groups = groupCustomerSummaries(items);
+    expect(groups).toHaveLength(2);
+    expect(groups[0].name).toBe('નરેશભાઈ');
+    expect(groups[0].sofaCount).toBe(1);
+    expect(groups[0].curtainCount).toBe(1);
+    expect(groups[0].total).toBe(32000);
+    expect(groups[0].advance).toBe(7000);
+    expect(groups[0].balance).toBe(25000);
   });
 });

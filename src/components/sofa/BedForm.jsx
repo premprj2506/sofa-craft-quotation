@@ -84,7 +84,7 @@ export default function BedForm({
             <input
               type="text"
               value={fd.sizeSummary || ''}
-              placeholder='દા.ત. 6×5 ફૂટ · 1 બેડ અથવા 72"×26" ભાગ વાળો ટેકો'
+              placeholder="દા.ત. માસ્ટર બેડરૂમ (6×5 ફૂટ) અથવા ગેસ્ટ રૂમ ટેકો"
               onChange={(e) => onChangeField('sizeSummary', e.target.value)}
             />
           </div>

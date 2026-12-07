@@ -1,4 +1,5 @@
 import { formatDimHint } from '../../utils/formatters';
+import CollapsibleCard from '../common/CollapsibleCard';
 
 export default function BedSectionForm({
   bedUnit = 'ft',
@@ -151,10 +152,12 @@ export default function BedSectionForm({
       </div>
 
       {showDiagram && (
-        <div className="form-card no-print">
-          <div className="form-section-title">
-            ૨. બેડ ૩ બાજુ મઢવાનો નકશો ({sizeBadge} · પટ્ટો {hIn}")
-          </div>
+        <CollapsibleCard
+          title="૨. બેડ ૩ બાજુ મઢવાનો નકશો"
+          summary={`${sizeBadge} · પટ્ટો ${hIn}"`}
+          defaultOpenMobile={false}
+          className="no-print"
+        >
           <div className="bed-diagram-wrap">
             <svg
               viewBox="0 0 340 192"
@@ -279,7 +282,7 @@ export default function BedSectionForm({
               </text>
             </svg>
           </div>
-        </div>
+        </CollapsibleCard>
       )}
     </>
   );

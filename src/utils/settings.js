@@ -102,7 +102,6 @@ export const DEFAULT_SETTINGS = {
   shopName: 'Sofa Craft',
   shopTagline: 'સોફા અને પડદા કોટેશન સિસ્ટમ',
   shopPhone: '',
-  workshopPhone: '',
   shopAddress: '',
   quoteNote: 'આ કોટેશન અંદાજિત છે. કામ શરૂ કરતા પહેલા માપ અને ડિઝાઇન કન્ફર્મ કરવામાં આવશે.',
   rates: {
@@ -202,7 +201,6 @@ export function normalizeSettings(parsed) {
   return {
     ...DEFAULT_SETTINGS,
     ...parsed,
-    workshopPhone: String(parsed.workshopPhone || '').trim(),
     rates: {
       ...DEFAULT_SETTINGS.rates,
       ...(parsed.rates || {}),

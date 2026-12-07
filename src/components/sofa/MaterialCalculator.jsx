@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   generatePresetSections,
   calculateAllMaterials,
+  calculateTotalSofaInches,
   COVER_DEFAULT_HANDLE_INCHES,
   COVER_HANDLE_ALLOWANCE,
   DEFAULT_SEAT_DEPTH_INCHES,
@@ -25,7 +26,7 @@ import {
 } from '../../utils/formatters';
 import {
   buildKarigarWhatsAppMessage,
-  shareOnWhatsApp,
+  shareWithOptions,
 } from '../../utils/whatsappShare';
 import { exportKarigarPDF } from '../../utils/pdfExport';
 import {
@@ -71,12 +72,23 @@ export default function MaterialCalculator({
 }) {
   const savedMd = settings?.materialDefaults || {};
   const [draft] = useState(() => loadStorageDraft(MATERIAL_DRAFT_KEY));
+  const initialPreset = generatePresetSections(16, 'straight');
+  const initialSections =
+    Array.isArray(draft?.sections) && draft.sections.length > 0
+      ? draft.sections
+      : initialPreset.sections;
+  const initialHandleCount =
+    draft?.handleCount !== undefined ? draft.handleCount : initialPreset.handleCount;
+  const initialTotalInches = calculateTotalSofaInches(
+    initialSections,
+    initialHandleCount
+  );
 
   const [purpose, setPurpose] = useState(draft?.purpose || 'full_sofa');
   const [mode, setMode] = useState(draft?.mode || 'total');
   const [dimUnit, setDimUnit] = useState(draft?.dimUnit === 'in' ? 'in' : 'ft'); // 'ft' | 'in'
-  const [totalFeet, setTotalFeet] = useState(draft?.totalFeet ?? 16);
-  const [totalInches, setTotalInches] = useState(draft?.totalInches ?? 192);
+  const [totalFeet, setTotalFeet] = useState(() => round2(initialTotalInches / 12));
+  const [totalInches, setTotalInches] = useState(initialTotalInches);
   const [shape, setShape] = useState(draft?.shape !== undefined ? draft.shape : 'straight');
 
   // Full Sofa options (initialized from saved settings)
@@ -119,15 +131,8 @@ export default function MaterialCalculator({
     }
   };
 
-  const initialPreset = generatePresetSections(16, 'straight');
-  const [sections, setSections] = useState(() =>
-    Array.isArray(draft?.sections) && draft.sections.length > 0
-      ? draft.sections
-      : initialPreset.sections
-  );
-  const [handleCount, setHandleCount] = useState(
-    draft?.handleCount !== undefined ? draft.handleCount : initialPreset.handleCount
-  );
+  const [sections, setSections] = useState(initialSections);
+  const [handleCount, setHandleCount] = useState(initialHandleCount);
 
   const draftSnapshot = useMemo(
     () => ({
@@ -274,17 +279,17 @@ export default function MaterialCalculator({
     if (showToast) showToast('ડિફોલ્ટ માપ પર રિસેટ કર્યું');
   };
 
+  const syncTotalFromParts = (nextSections, nextHandles = handleCount) => {
+    const nextTotalIn = calculateTotalSofaInches(nextSections, nextHandles);
+    setTotalInches(nextTotalIn);
+    setTotalFeet(round2(nextTotalIn / 12));
+  };
+
   const syncSectionsMeta = (
     nextSections,
     { switchTotalToManual = false, fallbackHandles = num(handleCount) } = {}
   ) => {
     const matchedShape = detectMatchingPresetShape(nextSections);
-    const seatInSum = nextSections.reduce((sum, s) => {
-      const d = resolveSectionDims(s);
-      if (s.type === 'l_corner') return sum + d.mainIn + d.cornerIn;
-      return sum + d.seatIn;
-    }, 0);
-
     let nextHandles = fallbackHandles;
     if (matchedShape) {
       setShape(matchedShape);
@@ -295,10 +300,8 @@ export default function MaterialCalculator({
         setMode('manual');
       }
     }
-    const nextTotalIn = round2(seatInSum + nextHandles * 12);
     setHandleCount(nextHandles);
-    setTotalInches(nextTotalIn);
-    setTotalFeet(round2(nextTotalIn / 12));
+    syncTotalFromParts(nextSections, nextHandles);
   };
 
   const handleSectionDimChange = (id, baseKey, val) => {
@@ -321,6 +324,7 @@ export default function MaterialCalculator({
       };
     });
     setSections(nextSections);
+    syncTotalFromParts(nextSections, handleCount);
   };
 
   const getSecDimValue = (sec, baseKey) => {
@@ -551,7 +555,7 @@ export default function MaterialCalculator({
 
   const handleKarigarWhatsApp = () => {
     const message = buildKarigarWhatsAppMessage(buildKarigarParams());
-    shareOnWhatsApp({ phone: settings?.workshopPhone || '', message, showToast });
+    shareWithOptions({ title: 'સોફા મટિરિયલ લિસ્ટ', message, showToast });
   };
 
   const handleKarigarPDF = () => {
@@ -654,11 +658,15 @@ export default function MaterialCalculator({
                       const matched = detectMatchingPresetShape(sections);
                       if (matched) {
                         setShape(matched);
+                        syncTotalFromParts(sections, handleCount);
                       } else if (!shape) {
                         const preset = generatePresetSections(num(totalFeet) || 16, 'straight');
                         setShape('straight');
                         setSections(preset.sections);
                         setHandleCount(preset.handleCount);
+                        syncTotalFromParts(preset.sections, preset.handleCount);
+                      } else {
+                        syncTotalFromParts(sections, handleCount);
                       }
                     }}
                   >
@@ -962,9 +970,11 @@ export default function MaterialCalculator({
                   min="0"
                   step="1"
                   value={handleCount}
-                  onChange={(e) =>
-                    setHandleCount(e.target.value === '' ? '' : Number(e.target.value))
-                  }
+                  onChange={(e) => {
+                    const nextVal = e.target.value === '' ? '' : Number(e.target.value);
+                    setHandleCount(nextVal);
+                    syncTotalFromParts(sections, nextVal);
+                  }}
                 />
               </div>
               <div className="calc-handle-hint">
@@ -1263,6 +1273,7 @@ export default function MaterialCalculator({
           madarpat={madarpat}
           recron={recron}
           stapler={stapler}
+          settings={settings}
           onTransferToQuote={handleTransferWithSnapshot}
           onKarigarWhatsApp={handleKarigarWhatsApp}
           onKarigarPDF={handleKarigarPDF}
@@ -1299,6 +1310,7 @@ export default function MaterialCalculator({
         }
         secondaryActionLabel="મોકલો"
         onSecondaryAction={handleKarigarWhatsApp}
+        secondaryIcon="share"
         actionLabel={
           purpose === 'sofa_cover' ? 'કવર કોટેશન →' : 'સોફા કોટેશન →'
         }

@@ -6,15 +6,16 @@ import {
   calculateBedMaterial,
   calculateBedbackMaterial,
   calculateCombinedBedMaterial,
+  estimateBedMaterialCost,
   round2,
   summarizeBedEntries,
 } from '../../utils/bedMaterialCalculator';
-import { feetToInches, num } from '../../utils/formatters';
+import { feetToInches, fmt, num } from '../../utils/formatters';
 import { generateId } from '../../utils/id';
 import { exportBedMaterialPDF } from '../../utils/pdfExport';
 import {
   buildBedMaterialWhatsAppMessage,
-  shareOnWhatsApp,
+  shareWithOptions,
 } from '../../utils/whatsappShare';
 import {
   BED_MATERIAL_DRAFT_KEY,
@@ -30,7 +31,7 @@ import {
   PlusIcon,
   PrintIcon,
   RestoreIcon,
-  WhatsAppIcon,
+  ShareIcon,
 } from '../common/Icons';
 import MobileStickyBar from '../common/MobileStickyBar';
 import MaterialToolSwitcher from '../common/MaterialToolSwitcher';
@@ -174,6 +175,7 @@ export default function BedMaterialCalculator({
   useAutoSaveDraft(BED_MATERIAL_DRAFT_KEY, draftSnapshot, true);
 
   const [showDetails, setShowDetails] = useState(false);
+  const [showCostHelper, setShowCostHelper] = useState(false);
 
   const updateBedbackField = (field, value) => {
     setBedbackState((prev) => ({ ...prev, [field]: value }));
@@ -281,6 +283,15 @@ export default function BedMaterialCalculator({
     [allEntries]
   );
 
+  const bedCostEstimate = useMemo(
+    () =>
+      estimateBedMaterialCost({
+        summary: multiSummary,
+        rates: settings?.rates?.bed,
+      }),
+    [multiSummary, settings?.rates?.bed]
+  );
+
   const isMultiMode = addedEntries.length > 0;
 
   const activeExportPayload = useMemo(() => {
@@ -352,7 +363,7 @@ export default function BedMaterialCalculator({
 
   const handleWhatsApp = () => {
     const message = buildBedMaterialWhatsAppMessage(effectiveExportPayload, settings);
-    shareOnWhatsApp({ phone: settings?.workshopPhone || '', message, showToast });
+    shareWithOptions({ title: 'બેડ / હેડબોર્ડ મટિરિયલ લિસ્ટ', message, showToast });
   };
 
   const handlePDF = () => {
@@ -847,10 +858,10 @@ export default function BedMaterialCalculator({
                 <div className="calc-util-row" style={{ marginTop: '10px' }}>
                   <button
                     type="button"
-                    className="btn btn-whatsapp"
+                    className="btn btn-outline"
                     onClick={handleWhatsApp}
                   >
-                    <WhatsAppIcon size={15} />
+                    <ShareIcon size={15} />
                     <span>મટિરિયલ મોકલો</span>
                   </button>
                   <button
@@ -870,6 +881,53 @@ export default function BedMaterialCalculator({
                     <RestoreIcon size={15} />
                     <span>રિસેટ</span>
                   </button>
+                </div>
+              </div>
+
+              {/* Karigar-Only Material Cost Reference */}
+              <button
+                type="button"
+                className="calc-details-toggle no-print"
+                aria-expanded={showCostHelper}
+                onClick={() => setShowCostHelper((prev) => !prev)}
+                style={{ marginBottom: showCostHelper ? 0 : '10px' }}
+              >
+                <span className="calc-details-title">
+                  <span>અંદાજિત મટિરિયલ ખર્ચ (ફક્ત કારીગર માટે)</span>
+                  <span className="calc-details-tag">
+                    ₹ {fmt(bedCostEstimate.total)}
+                  </span>
+                </span>
+                <span className="calc-details-action">
+                  {showCostHelper ? 'બંધ કરો ▲' : 'ખર્ચ જુઓ ▼'}
+                </span>
+              </button>
+
+              <div
+                className={`collapsible-body calc-details-panel no-print ${
+                  showCostHelper ? '' : 'is-collapsed'
+                }`}
+                style={{ marginBottom: showCostHelper ? '10px' : 0 }}
+              >
+                {bedCostEstimate.items.map((row) => (
+                  <div key={row.label} className="mat-line-detail">
+                    <span>
+                      {row.label} ({row.qty} {row.unit} × ₹{fmt(row.rate)})
+                    </span>
+                    <strong>₹ {fmt(row.amount)}</strong>
+                  </div>
+                ))}
+                <div
+                  className="mat-sub-block"
+                  style={{ paddingBottom: 0, borderBottom: 'none' }}
+                >
+                  <div className="mat-sub-header">
+                    <span>કુલ અંદાજિત માલ ખર્ચ (મજૂરી વગર)</span>
+                    <strong>₹ {fmt(bedCostEstimate.total)}</strong>
+                  </div>
+                  <div className="dim-hint-text">
+                    સેટિંગ્સમાંના બેડ દરો મુજબ — આ ફક્ત તમારા અંદાજ માટે છે, ગ્રાહક બિલમાં નહીં આવે.
+                  </div>
                 </div>
               </div>
 
@@ -1099,6 +1157,7 @@ export default function BedMaterialCalculator({
         }
         secondaryActionLabel="મોકલો"
         onSecondaryAction={handleWhatsApp}
+        secondaryIcon="share"
         actionLabel={
           allEntries.length > 1
             ? `બધા (${allEntries.length}) કોટેશન →`

@@ -219,8 +219,8 @@
   }
   .form-row {
     grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-bottom: 10px;
+    gap: 8px;
+    margin-bottom: 8px;
   }
   .form-row.single,
   .form-row.mobile-stack {
@@ -232,19 +232,22 @@
   .form-row.three.customer-grid .customer-name-col {
     grid-column: 1 / -1;
   }
+  .form-group {
+    gap: 3px;
+  }
   .form-row.three.compact-three {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
+    gap: 6px;
   }
   .form-row.curtain-dims-row {
     grid-template-columns: 1fr 1fr;
-    gap: 10px;
+    gap: 8px;
   }
   .form-row.curtain-dims-row .curtain-fullness-col {
     grid-column: 1 / -1;
   }
   .form-row.three.compact-three label {
-    font-size: 11px;
+    font-size: 10.5px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -254,24 +257,29 @@
   }
   .mobile-field-tag {
     display: block;
-    font-size: 10px;
+    font-size: 9.5px;
     font-weight: 600;
     color: var(--text3);
-    margin-bottom: 2px;
+    margin-bottom: 1px;
   }
   .item-row {
     grid-template-columns: 1fr 1fr;
-    gap: 6px 10px;
-    padding: 10px;
-    margin-bottom: 8px;
+    gap: 4px 8px;
+    padding: 7px 9px;
+    margin-bottom: 5px;
     background: var(--surface-soft);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: 9px;
+  }
+  .item-row input {
+    min-height: 34px !important;
+    padding: 5px 8px !important;
+    font-size: 13px !important;
   }
   .item-row .item-label {
     grid-column: 1 / 2;
     padding: 0;
-    font-size: 13px;
+    font-size: 12.5px;
     align-self: center;
   }
   .item-row .item-amt {
@@ -279,8 +287,8 @@
     justify-self: end;
     align-self: center;
     width: auto;
-    padding: 3px 9px !important;
-    font-size: 12.5px !important;
+    padding: 2px 8px !important;
+    font-size: 12px !important;
   }
   .item-row .item-rate {
     grid-column: 1 / 2;
@@ -288,9 +296,13 @@
   .item-row .item-qty {
     grid-column: 2 / 3;
   }
+  .labour-highlight {
+    padding: 8px 10px;
+    margin-top: 2px;
+  }
   .labour-row {
     grid-template-columns: 1fr 1fr;
-    gap: 6px 10px;
+    gap: 4px 8px;
   }
   .labour-row .labour-title-cell {
     grid-column: 1 / 2;
@@ -301,10 +313,15 @@
     justify-self: end;
     align-self: center;
     width: auto;
-    padding: 3px 9px !important;
+    padding: 2px 8px !important;
+    font-size: 12.5px !important;
   }
   .labour-row .labour-input-cell {
     grid-column: 1 / -1;
+  }
+  .labour-row .labour-input-cell input {
+    min-height: 34px !important;
+    padding: 5px 8px !important;
   }
   .shape-selector-grid {
     grid-template-columns: 1fr 1fr;
@@ -335,41 +352,65 @@
     bottom: calc(66px + env(safe-area-inset-bottom, 0px));
   }
   .form-header {
-    margin-bottom: 12px;
-    gap: 8px 10px;
+    margin-bottom: 9px;
+    gap: 6px 8px;
     align-items: center;
   }
+  .back-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+  }
   .form-header > div:has(.form-title) {
-    flex: 1 1 calc(100% - 48px);
+    flex: 1 1 calc(100% - 44px);
     min-width: 0;
   }
   .form-title {
-    font-size: 18px;
+    font-size: 17px;
     line-height: 1.25;
   }
-  .form-card {
-    padding: 14px;
-    margin-bottom: 12px;
-    border-radius: 14px;
-  }
-  .form-section-title {
+  .calc-subtitle {
     font-size: 11.5px;
-    margin-bottom: 10px;
-    padding-bottom: 7px;
+    line-height: 1.3;
+  }
+  .form-card {
+    padding: 11px 12px;
+    margin-bottom: 9px;
+    border-radius: 12px;
+  }
+  .form-card.customer-compact-card {
+    padding: 10px 12px;
+  }
+  .form-section-title,
+  .collapsible-title {
+    font-size: 11px;
+    margin-bottom: 8px;
+    padding-bottom: 5px;
+  }
+  .collapsible-header .collapsible-title {
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+  .collapsible-body {
+    margin-top: 8px;
+    padding-top: 8px;
   }
   .form-group label {
-    font-size: 11.5px;
+    font-size: 11px;
   }
+  .form-card input:not([type='checkbox']):not([type='radio']):not([type='file']):not(.sec-name-input),
+  .form-card select,
   .form-group input,
   .form-group select {
-    padding: 8px 10px;
-    min-height: 38px;
+    padding: 6px 9px;
+    min-height: 36px;
     font-size: 13.5px;
   }
   .tab-group {
     display: flex;
     width: 100%;
-    margin-bottom: 12px;
+    margin-bottom: 9px;
+    padding: 3px;
   }
   .sec-editor-head .tab-group {
     width: auto;
@@ -381,23 +422,43 @@
     align-items: center;
     justify-content: center;
     text-align: center;
-    padding: 7px 10px;
+    padding: 6px 8px;
     font-size: 12px;
-    line-height: 1.3;
+    line-height: 1.25;
   }
   .tab-group.curtain-type-tabs {
-    flex-direction: column;
+    flex-direction: row;
+    flex-wrap: wrap;
     width: 100%;
     gap: 4px;
   }
   .tab-group.curtain-type-tabs .tab {
-    width: 100%;
-    justify-content: flex-start;
-    text-align: left;
-    padding: 8px 12px;
+    flex: 1 1 auto;
+    justify-content: center;
+    text-align: center;
+    padding: 7px 8px;
+    font-size: 11.5px;
   }
   .totals-card {
-    padding: 16px;
+    padding: 12px 13px;
+    margin-bottom: 10px;
+  }
+  .total-row {
+    padding: 6px 0;
+    font-size: 13px;
+  }
+  .total-row.grand {
+    padding: 9px 11px;
+    margin-top: 6px;
+    font-size: 14.5px;
+  }
+  .total-row.grand span:last-child {
+    font-size: 17px;
+  }
+  .info-box {
+    padding: 8px 11px;
+    font-size: 12px;
+    margin-bottom: 9px;
   }
   .header {
     padding: 10px 14px;
@@ -542,16 +603,64 @@
 
 
 @media (max-width: 650px) {
+  .calc-top-bars {
+    gap: 6px;
+    margin-bottom: 9px;
+  }
+  .calc-card-head-row {
+    gap: 6px;
+    padding-bottom: 7px;
+    margin-bottom: 9px;
+  }
   .calc-feet-bar,
   .calc-handles-row {
     grid-template-columns: 1fr;
-    gap: 8px;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .calc-handles-row {
+    margin-top: 8px;
+    padding-top: 8px;
+  }
+  .calc-feet-summary,
+  .calc-handle-hint {
+    padding: 6px 10px;
+    min-height: 36px;
+  }
+  .calc-subdivider {
+    margin: 9px 0;
+  }
+  .sections-list.compact {
+    gap: 6px;
+  }
+  .section-editor-card.compact {
+    padding: 8px 10px;
+  }
+  .section-editor-card.compact .sec-editor-head {
+    margin-bottom: 6px;
+    gap: 6px;
+  }
+  .bedback-subpanel {
+    margin-top: 8px;
+    padding: 9px;
   }
   .shape-selector-grid.compact {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .shape-option.compact {
+    padding: 7px 5px;
+  }
+  .shape-option.compact .shape-title {
+    font-size: 12px;
+  }
+  .shape-option.compact .shape-desc {
+    font-size: 9.5px;
+    line-height: 1.2;
   }
   .calc-util-row {
     grid-template-columns: 1fr 1fr;
+    gap: 6px;
   }
   .calc-util-row .btn-secondary {
     grid-column: 1 / -1;
@@ -563,6 +672,45 @@
   .receivables-bar .recv-card.balance,
   .receivables-bar .recv-card.settled {
     grid-column: 1 / -1;
+  }
+  .settings-excel-bar {
+    padding: 10px 11px;
+  }
+  .settings-excel-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .settings-excel-actions .btn {
+    width: 100%;
+    padding: 7px 8px !important;
+    font-size: 11.5px !important;
+  }
+  .list-top-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .list-top-actions .btn {
+    width: 100%;
+  }
+  .bedback-part-row {
+    gap: 6px;
+    padding: 8px;
+  }
+  .bedback-part-row .form-group {
+    min-width: 90px;
+  }
+  .bedback-suggest-chip {
+    max-width: 100%;
+    white-space: normal;
+    text-align: left;
+  }
+  .customer-group-actions .btn,
+  .backup-nudge-actions .btn {
+    flex: 1 1 auto;
   }
 }
 

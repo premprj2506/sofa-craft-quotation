@@ -11,7 +11,7 @@ export default function CustomerNameField({
   onChangeName,
   onChangePhone,
   savedCustomers = [],
-  placeholder = 'દા.ત. રમેશભાઈ પટેલ',
+  placeholder = 'દા.ત. નરેશભાઈ',
 }) {
   const [open, setOpen] = useState(false);
 

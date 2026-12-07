@@ -1,4 +1,4 @@
-import { WhatsAppIcon } from './Icons';
+import { ShareIcon, WhatsAppIcon } from './Icons';
 
 export default function MobileStickyBar({
   label,
@@ -9,6 +9,7 @@ export default function MobileStickyBar({
   onAction,
   secondaryActionLabel,
   onSecondaryAction,
+  secondaryIcon = 'whatsapp',
   targetSideId,
   variant = 'accent',
 }) {
@@ -42,12 +43,18 @@ export default function MobileStickyBar({
           {secondaryActionLabel && onSecondaryAction && (
             <button
               type="button"
-              className="btn btn-whatsapp msb-sec-btn"
+              className={`btn ${
+                secondaryIcon === 'share' ? 'btn-outline' : 'btn-whatsapp'
+              } msb-sec-btn`}
               onClick={onSecondaryAction}
               title={secondaryActionLabel}
               aria-label={secondaryActionLabel}
             >
-              <WhatsAppIcon size={15} />
+              {secondaryIcon === 'share' ? (
+                <ShareIcon size={15} />
+              ) : (
+                <WhatsAppIcon size={15} />
+              )}
               <span>{secondaryActionLabel}</span>
             </button>
           )}

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { fmt, num } from '../../utils/formatters';
 import { ORDER_STATUSES, getStatusMeta } from '../../constants/orderStatus';
 import { formatMattressWarrantyLabel } from '../../utils/settings';
-import { exportSofaPDF, exportKarigarPDF, exportBedMaterialPDF } from '../../utils/pdfExport';
+import { exportSofaPDF, shareSofaPDF, exportKarigarPDF, exportBedMaterialPDF } from '../../utils/pdfExport';
 import { calculateAllMaterials } from '../../utils/sofaMaterialCalculator';
 import TotalsSummaryRows from '../common/TotalsSummaryRows';
 import ConfirmModal from '../common/ConfirmModal';
@@ -20,6 +20,7 @@ import {
   WhatsAppIcon,
   EditIcon,
   CopyIcon,
+  ShareIcon,
 } from '../common/Icons';
 
 function exportQuoteKarigarSnapshot(snap, quote, settings, mode, showToast) {
@@ -118,6 +119,11 @@ export default function QuotationDetail({
 
   const handleDownloadPDF = () => {
     exportSofaPDF(quote, showToast, settings);
+  };
+
+  const handleSharePDF = () => {
+    const message = buildSofaWhatsAppMessage(quote, settings);
+    shareSofaPDF(quote, showToast, settings, message);
   };
 
   const handleWhatsApp = () => {
@@ -368,6 +374,10 @@ export default function QuotationDetail({
         <button type="button" className="btn btn-primary" onClick={handleDownloadPDF}>
           <DownloadIcon size={17} />
           <span>PDF ડાઉનલોડ</span>
+        </button>
+        <button type="button" className="btn btn-outline" onClick={handleSharePDF}>
+          <ShareIcon size={17} />
+          <span>PDF શેર</span>
         </button>
         <button type="button" className="btn btn-whatsapp" onClick={handleWhatsApp}>
           <WhatsAppIcon size={17} />

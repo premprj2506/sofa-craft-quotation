@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { num } from '../../utils/formatters';
-import { INCHES_PER_METER } from '../../utils/sofaMaterialCalculator';
+import { fmt, num } from '../../utils/formatters';
+import {
+  INCHES_PER_METER,
+  estimateSofaMaterialCost,
+} from '../../utils/sofaMaterialCalculator';
 import {
   ArrowRightIcon,
   RestoreIcon,
   PrintIcon,
-  WhatsAppIcon,
+  ShareIcon,
 } from '../common/Icons';
 
 function TwoLaneGrid({ packed }) {
@@ -68,16 +71,33 @@ export default function MaterialSummaryPanel({
   madarpat,
   recron,
   stapler,
+  settings,
   onTransferToQuote,
   onKarigarWhatsApp,
   onKarigarPDF,
   onReset,
 }) {
   const [showDetails, setShowDetails] = useState(false);
+  const [showCostHelper, setShowCostHelper] = useState(false);
 
   const isCover = purpose === 'sofa_cover';
   const totalFabricMeters = isCover ? coverKapad.totalMeters : kapad.totalMeters;
   const bestSheet4 = foam4.recommendedSheet;
+  const costEstimate = estimateSofaMaterialCost({
+    purpose,
+    coverSubType,
+    kapad,
+    coverKapad,
+    foam4,
+    foam2,
+    foam1,
+    stanzo,
+    fevicol,
+    madarpat,
+    recron,
+    stapler,
+    rates: settings?.rates,
+  });
 
   return (
     <aside id="material-summary-side" className="workspace-side">
@@ -242,10 +262,10 @@ export default function MaterialSummaryPanel({
             <div className="calc-util-row">
               <button
                 type="button"
-                className="btn btn-whatsapp"
+                className="btn btn-outline"
                 onClick={onKarigarWhatsApp}
               >
-                <WhatsAppIcon size={15} />
+                <ShareIcon size={15} />
                 <span>મટિરિયલ મોકલો</span>
               </button>
               <button
@@ -265,6 +285,48 @@ export default function MaterialSummaryPanel({
                 <RestoreIcon size={15} />
                 <span>રિસેટ</span>
               </button>
+            </div>
+          </div>
+
+          {/* Karigar-Only Material Cost Reference */}
+          <button
+            type="button"
+            className="calc-details-toggle no-print"
+            aria-expanded={showCostHelper}
+            onClick={() => setShowCostHelper((prev) => !prev)}
+            style={{ marginBottom: showCostHelper ? 0 : '10px' }}
+          >
+            <span className="calc-details-title">
+              <span>અંદાજિત મટિરિયલ ખર્ચ (ફક્ત કારીગર માટે)</span>
+              <span className="calc-details-tag">₹ {fmt(costEstimate.total)}</span>
+            </span>
+            <span className="calc-details-action">
+              {showCostHelper ? 'બંધ કરો ▲' : 'ખર્ચ જુઓ ▼'}
+            </span>
+          </button>
+
+          <div
+            className={`collapsible-body calc-details-panel no-print ${
+              showCostHelper ? '' : 'is-collapsed'
+            }`}
+            style={{ marginBottom: showCostHelper ? '10px' : 0 }}
+          >
+            {costEstimate.items.map((row) => (
+              <div key={row.label} className="mat-line-detail">
+                <span>
+                  {row.label} ({row.qty} {row.unit} × ₹{fmt(row.rate)})
+                </span>
+                <strong>₹ {fmt(row.amount)}</strong>
+              </div>
+            ))}
+            <div className="mat-sub-block" style={{ paddingBottom: 0, borderBottom: 'none' }}>
+              <div className="mat-sub-header">
+                <span>કુલ અંદાજિત માલ ખર્ચ (મજૂરી વગર)</span>
+                <strong>₹ {fmt(costEstimate.total)}</strong>
+              </div>
+              <div className="dim-hint-text">
+                સેટિંગ્સમાંના દરો મુજબ — આ ફક્ત તમારા અંદાજ માટે છે, ગ્રાહક બિલમાં નહીં આવે.
+              </div>
             </div>
           </div>
 

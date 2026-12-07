@@ -7,6 +7,10 @@ const DRAFT_STORAGE_KEY = 'sofa_quote_draft_v1';
 export const CURTAIN_DRAFT_KEY = 'curtain_calc_draft_v1';
 export const MATERIAL_DRAFT_KEY = 'sofa_material_draft_v1';
 export const BED_MATERIAL_DRAFT_KEY = 'bed_material_draft_v1';
+export const BACKUP_META_KEY = 'sofa_craft_backup_meta_v1';
+const BACKUP_REMINDER_DAYS = 15;
+const BACKUP_REMINDER_QUOTE_DELTA = 10;
+const BACKUP_SNOOZE_DAYS = 7;
 const MAX_BACKUP_BYTES = 10 * 1024 * 1024; // 10 MB safety limit
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -31,6 +35,7 @@ export function sanitizeParsedJson(value) {
 
 export function loadSofaQuotations() {
   try {
+    if (typeof localStorage === 'undefined') return [];
     const raw = localStorage.getItem(SOFA_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
@@ -47,6 +52,7 @@ export function loadSofaQuotations() {
 
 export function saveSofaQuotations(list) {
   try {
+    if (typeof localStorage === 'undefined') return false;
     localStorage.setItem(
       SOFA_STORAGE_KEY,
       JSON.stringify(Array.isArray(list) ? list : [])
@@ -60,6 +66,7 @@ export function saveSofaQuotations(list) {
 
 export function loadCurtainQuotations() {
   try {
+    if (typeof localStorage === 'undefined') return [];
     const raw = localStorage.getItem(CURTAIN_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
@@ -76,6 +83,7 @@ export function loadCurtainQuotations() {
 
 export function saveCurtainQuotations(list) {
   try {
+    if (typeof localStorage === 'undefined') return false;
     localStorage.setItem(
       CURTAIN_STORAGE_KEY,
       JSON.stringify(Array.isArray(list) ? list : [])
@@ -133,7 +141,86 @@ export function clearQuoteDraft() {
   clearStorageDraft(DRAFT_STORAGE_KEY);
 }
 
-export function exportBackupData({ sofaQuotations, curtainQuotations, settings }) {
+export function loadBackupMeta() {
+  try {
+    if (typeof localStorage === 'undefined') {
+      return { lastBackupAt: null, countAtBackup: 0, snoozedUntil: null };
+    }
+    const raw = localStorage.getItem(BACKUP_META_KEY);
+    if (!raw) return { lastBackupAt: null, countAtBackup: 0, snoozedUntil: null };
+    const parsed = sanitizeParsedJson(JSON.parse(raw));
+    return {
+      lastBackupAt: parsed?.lastBackupAt || null,
+      countAtBackup: Number(parsed?.countAtBackup || 0),
+      snoozedUntil: parsed?.snoozedUntil || null,
+    };
+  } catch {
+    return { lastBackupAt: null, countAtBackup: 0, snoozedUntil: null };
+  }
+}
+
+export function recordBackupMeta({ totalCount = 0, now = Date.now() } = {}) {
+  try {
+    if (typeof localStorage === 'undefined') return false;
+    const meta = {
+      lastBackupAt: new Date(now).toISOString(),
+      countAtBackup: Math.max(0, Number(totalCount) || 0),
+      snoozedUntil: null,
+    };
+    localStorage.setItem(BACKUP_META_KEY, JSON.stringify(meta));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function snoozeBackupReminder({ now = Date.now() } = {}) {
+  try {
+    if (typeof localStorage === 'undefined') return false;
+    const cur = loadBackupMeta();
+    const snoozedUntil = new Date(
+      now + BACKUP_SNOOZE_DAYS * 24 * 60 * 60 * 1000
+    ).toISOString();
+    localStorage.setItem(
+      BACKUP_META_KEY,
+      JSON.stringify({ ...cur, snoozedUntil })
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function shouldSuggestBackup({ totalCount = 0, now = Date.now() } = {}) {
+  if (totalCount < 5) {
+    return { suggest: false, reason: null, daysSince: 0, newQuotesSince: 0 };
+  }
+  const meta = loadBackupMeta();
+  if (meta.snoozedUntil) {
+    const snoozeMs = Date.parse(meta.snoozedUntil);
+    if (!Number.isNaN(snoozeMs) && now < snoozeMs) {
+      return { suggest: false, reason: 'snoozed', daysSince: 0, newQuotesSince: 0 };
+    }
+  }
+  if (!meta.lastBackupAt) {
+    return { suggest: true, reason: 'never', daysSince: null, newQuotesSince: totalCount };
+  }
+  const lastMs = Date.parse(meta.lastBackupAt);
+  const daysSince = Number.isNaN(lastMs)
+    ? BACKUP_REMINDER_DAYS
+    : Math.floor((now - lastMs) / (24 * 60 * 60 * 1000));
+  const newQuotesSince = Math.max(0, totalCount - (meta.countAtBackup || 0));
+
+  if (daysSince >= BACKUP_REMINDER_DAYS) {
+    return { suggest: true, reason: 'days', daysSince, newQuotesSince };
+  }
+  if (newQuotesSince >= BACKUP_REMINDER_QUOTE_DELTA) {
+    return { suggest: true, reason: 'count', daysSince, newQuotesSince };
+  }
+  return { suggest: false, reason: null, daysSince, newQuotesSince };
+}
+
+export function buildBackupPayload({ sofaQuotations, curtainQuotations, settings }) {
   const payload = {
     app: 'sofa-curtain-craft',
     version: 1,
@@ -142,18 +229,33 @@ export function exportBackupData({ sofaQuotations, curtainQuotations, settings }
     curtainQuotations: curtainQuotations || [],
     settings: settings || null,
   };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], {
+  const dateStr = getLocalDateStr();
+  const fileName = `sofa-craft-backup-${dateStr}.json`;
+  const json = JSON.stringify(payload, null, 2);
+  const totalCount =
+    (Array.isArray(sofaQuotations) ? sofaQuotations.length : 0) +
+    (Array.isArray(curtainQuotations) ? curtainQuotations.length : 0);
+  return { fileName, json, totalCount };
+}
+
+export function exportBackupData({ sofaQuotations, curtainQuotations, settings }) {
+  const { fileName, json, totalCount } = buildBackupPayload({
+    sofaQuotations,
+    curtainQuotations,
+    settings,
+  });
+  const blob = new Blob([json], {
     type: 'application/json',
   });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  const dateStr = getLocalDateStr();
   a.href = url;
-  a.download = `sofa-craft-backup-${dateStr}.json`;
+  a.download = fileName;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  recordBackupMeta({ totalCount });
 }
 
 function isPlainObj(val) {

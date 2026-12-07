@@ -137,14 +137,14 @@ export function useQuotations({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSaveSettings = (newSettings) => {
+  const handleSaveSettings = (newSettings, { stayOnPage = false, silent = false } = {}) => {
     if (!saveSettings(newSettings)) {
       showToast('સ્ટોરેજ ભરાઈ ગયું છે! સેટિંગ્સ સેવ ન થઈ શકી.');
       return;
     }
     setSettings(newSettings);
-    showToast('સેટિંગ્સ સેવ થઈ ગઈ!');
-    goToPage('home');
+    if (!silent) showToast('સેટિંગ્સ સેવ થઈ ગઈ!');
+    if (!stayOnPage) goToPage('home');
   };
 
   const handleUpdateMaterialDefaults = (patch) => {

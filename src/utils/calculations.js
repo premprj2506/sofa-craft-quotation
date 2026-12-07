@@ -378,3 +378,63 @@ export function computeReceivablesSummary(items = []) {
     { total: 0, advance: 0, balance: 0 }
   );
 }
+
+/**
+ * Groups normalized quotation summaries by customer phone (preferred when >=7 digits)
+ * or trimmed customer name, enabling a combined Sofa + Curtain customer bill.
+ */
+export function groupCustomerSummaries(items = []) {
+  const map = new Map();
+
+  (items || []).forEach((q) => {
+    const digits = String(q._phone || '').replace(/\D/g, '');
+    const cleanPhone = digits.length >= 10 ? digits.slice(-10) : digits;
+    const cleanName = String(q._name || '').trim();
+    const key =
+      cleanPhone.length >= 7
+        ? `phone:${cleanPhone}`
+        : `name:${cleanName.toLowerCase() || 'unknown'}`;
+
+    if (!map.has(key)) {
+      map.set(key, {
+        key,
+        name: cleanName || 'નામ વગર',
+        phone: String(q._phone || '').trim(),
+        items: [],
+        sofaCount: 0,
+        curtainCount: 0,
+        total: 0,
+        advance: 0,
+        balance: 0,
+        latestDate: q._date || '',
+        latestId: Number(q.id || 0),
+      });
+    }
+
+    const group = map.get(key);
+    if ((!group.name || group.name === 'નામ વગર') && cleanName) {
+      group.name = cleanName;
+    }
+    if (!group.phone && q._phone) {
+      group.phone = String(q._phone).trim();
+    }
+
+    group.items.push(q);
+    if (q._kind === 'curtain') {
+      group.curtainCount += 1;
+    } else {
+      group.sofaCount += 1;
+    }
+
+    group.total += num(q._amount);
+    group.advance += num(q._advance);
+    group.balance += num(q._balance);
+
+    if (Number(q.id || 0) >= group.latestId) {
+      group.latestId = Number(q.id || 0);
+      group.latestDate = q._date || group.latestDate;
+    }
+  });
+
+  return Array.from(map.values()).sort((a, b) => b.latestId - a.latestId);
+}

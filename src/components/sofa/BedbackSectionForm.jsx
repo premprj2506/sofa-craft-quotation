@@ -1,3 +1,9 @@
+import { useEffect, useMemo, useRef } from 'react';
+import {
+  computeSyncedEqualBhagOnDimChange,
+  suggestBedbackParts,
+} from '../../utils/bedMaterialCalculator';
+import BedbackLayoutDiagram from './BedbackLayoutDiagram';
 import {
   ArrowHorizontalIcon,
   ArrowVerticalIcon,
@@ -57,6 +63,12 @@ export default function BedbackSectionForm({
 
   const totalW = Number(widthInches) || 0;
   const totalH = Number(heightInches) || 0;
+  const lastPositiveDimRef = useRef({ w: totalW || 72, h: totalH || 26 });
+
+  useEffect(() => {
+    if (totalW > 0) lastPositiveDimRef.current.w = totalW;
+    if (totalH > 0) lastPositiveDimRef.current.h = totalH;
+  }, [totalW, totalH]);
 
   const isOverWidth = (val) => totalW > 0 && (Number(val) || 0) > totalW;
   const isOverHeight = (val) => totalH > 0 && (Number(val) || 0) > totalH;
@@ -225,20 +237,149 @@ export default function BedbackSectionForm({
     );
   };
 
+  const handleOverallDimChange = (nextWVal, nextHVal, targetType = bedbackType) => {
+    const prevW = totalW > 0 ? totalW : lastPositiveDimRef.current.w;
+    const prevH = totalH > 0 ? totalH : lastPositiveDimRef.current.h;
+    if (nextWVal !== undefined) onChangeField('widthInches', nextWVal);
+    if (nextHVal !== undefined) onChangeField('heightInches', nextHVal);
+
+    const resolvedW = Number(nextWVal !== undefined ? nextWVal : widthInches) || 0;
+    const resolvedH = Number(nextHVal !== undefined ? nextHVal : heightInches) || 0;
+    if (resolvedW > 0) lastPositiveDimRef.current.w = resolvedW;
+    if (resolvedH > 0) lastPositiveDimRef.current.h = resolvedH;
+    if (resolvedW <= 0 || resolvedH <= 0) return;
+
+    if (targetType === 'bhag' && bhagMode === 'equal') {
+      const patch = computeSyncedEqualBhagOnDimChange({
+        oldW: prevW,
+        oldH: prevH,
+        nextW: resolvedW,
+        nextH: resolvedH,
+        bhagPartWidth,
+        bhagPartHeight,
+        bhagCount,
+      });
+      Object.entries(patch).forEach(([k, v]) => onChangeField(k, v));
+    } else if (targetType === 'bhag' && bhagMode === 'varied' && prevH > 0 && resolvedH !== prevH) {
+      onChangeField(
+        'bhagGroups',
+        bhagGroups.map((g) =>
+          Math.abs((Number(g.height) || 0) - prevH) < 0.5
+            ? { ...g, height: String(resolvedH) }
+            : g
+        )
+      );
+    } else if (targetType === 'sidho' && sidhoMultiPart && prevH > 0 && resolvedH !== prevH) {
+      onChangeField(
+        'sidhoParts',
+        sidhoParts.map((p) =>
+          Math.abs((Number(p.height) || 0) - prevH) < 0.5
+            ? { ...p, height: String(resolvedH) }
+            : p
+        )
+      );
+    }
+  };
+
   const applyTypePreset = (nextType) => {
     onChangeField('bedbackType', nextType);
     const curKey = `${widthInches}x${heightInches}`;
-    if (!UNTOUCHED_DEFAULTS.has(curKey) && widthInches && heightInches) return;
-    if (nextType === 'sidho') {
-      onChangeField('widthInches', '100');
-      onChangeField('heightInches', '36');
-    } else if (nextType === 'bhag') {
-      onChangeField('widthInches', '72');
-      onChangeField('heightInches', '26');
-    } else if (nextType === 'tanka') {
-      onChangeField('widthInches', '36');
-      onChangeField('heightInches', '26');
+    const isUntouched = UNTOUCHED_DEFAULTS.has(curKey) || !widthInches || !heightInches;
+    if (!isUntouched) {
+      if (nextType === 'bhag' && bhagMode === 'equal') {
+        const patch = computeSyncedEqualBhagOnDimChange({
+          oldW: 72,
+          oldH: 26,
+          nextW: totalW,
+          nextH: totalH,
+          bhagPartWidth,
+          bhagPartHeight,
+          bhagCount,
+        });
+        Object.entries(patch).forEach(([k, v]) => onChangeField(k, v));
+      }
+      return;
     }
+    if (nextType === 'sidho') {
+      handleOverallDimChange('100', '36', 'sidho');
+    } else if (nextType === 'bhag') {
+      handleOverallDimChange('72', '26', 'bhag');
+    } else if (nextType === 'tanka') {
+      handleOverallDimChange('36', '26', 'tanka');
+    }
+  };
+
+  const partSuggestions = useMemo(
+    () =>
+      suggestBedbackParts({
+        widthInches: totalW,
+        heightInches: totalH,
+        bedbackType,
+        bhagMode,
+        sidhoMultiPart,
+      }),
+    [totalW, totalH, bedbackType, bhagMode, sidhoMultiPart]
+  );
+
+  const applySuggestedOption = (opt) => {
+    if (!opt) return;
+    if (bedbackType === 'bhag' && bhagMode === 'equal') {
+      onChangeField('bhagPartWidth', opt.partWidth);
+      onChangeField('bhagPartHeight', opt.partHeight);
+      onChangeField('bhagCount', opt.count);
+    } else if (bedbackType === 'bhag' && bhagMode === 'varied' && opt.groups) {
+      onChangeField(
+        'bhagGroups',
+        opt.groups.map((g, i) => ({ ...g, id: `bg-${Date.now()}-${i}` }))
+      );
+    } else if (bedbackType === 'sidho' && sidhoMultiPart && opt.parts) {
+      onChangeField(
+        'sidhoParts',
+        opt.parts.map((p, i) => ({ ...p, id: `sp-${Date.now()}-${i}` }))
+      );
+    } else if (bedbackType === 'tanka') {
+      onChangeField('tankaBoxWidth', opt.boxWidth);
+      onChangeField('tankaBoxHeight', opt.boxHeight);
+    }
+  };
+
+  const isSuggestionActive = (opt) => {
+    if (bedbackType === 'bhag' && bhagMode === 'equal') {
+      return (
+        String(bhagPartWidth) === opt.partWidth &&
+        String(bhagPartHeight) === opt.partHeight &&
+        String(bhagCount) === opt.count
+      );
+    }
+    if (bedbackType === 'tanka') {
+      return (
+        String(tankaBoxWidth) === opt.boxWidth &&
+        String(tankaBoxHeight) === opt.boxHeight
+      );
+    }
+    return false;
+  };
+
+  const renderSuggestionsStrip = () => {
+    if (!partSuggestions || partSuggestions.length === 0) return null;
+    return (
+      <div className="bedback-suggest-bar">
+        <span className="bedback-suggest-label">સૂચવેલ ભાગ ({totalW}" × {totalH}"):</span>
+        <div className="bedback-suggest-chips">
+          {partSuggestions.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              className={`bedback-suggest-chip ${isSuggestionActive(opt) ? 'active' : ''}`}
+              onClick={() => applySuggestedOption(opt)}
+            >
+              <span>{opt.label}</span>
+              {opt.badge && <small>{opt.badge}</small>}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -316,7 +457,7 @@ export default function BedbackSectionForm({
             step="0.5"
             value={widthInches}
             placeholder="દા.ત. 72"
-            onChange={(e) => onChangeField('widthInches', e.target.value)}
+            onChange={(e) => handleOverallDimChange(e.target.value, undefined)}
             onBlur={() => clampAllPartsToOverall(widthInches, heightInches)}
           />
         </div>
@@ -329,7 +470,7 @@ export default function BedbackSectionForm({
             step="0.5"
             value={heightInches}
             placeholder="દા.ત. 36"
-            onChange={(e) => onChangeField('heightInches', e.target.value)}
+            onChange={(e) => handleOverallDimChange(undefined, e.target.value)}
             onBlur={() => clampAllPartsToOverall(widthInches, heightInches)}
           />
         </div>
@@ -445,6 +586,7 @@ export default function BedbackSectionForm({
                   <span>બીજો ભાગ ઉમેરો</span>
                 </button>
               </div>
+              {renderSuggestionsStrip()}
             </div>
           )}
         </div>
@@ -622,6 +764,7 @@ export default function BedbackSectionForm({
                 : `બધા ગ્રુપનું કુલ માપ કુલ બેડ-બેક (${totalW}" × ${totalH}") કરતાં વધુ છે.`}
             </div>
           )}
+          {renderSuggestionsStrip()}
         </div>
       )}
 
@@ -679,6 +822,7 @@ export default function BedbackSectionForm({
               <strong>{bedbackResult.tankaGridInfo.cutHeight}"</strong> (બહાર +4", વચ્ચે +1.5" સીલાઈ)
             </div>
           )}
+          {renderSuggestionsStrip()}
         </div>
       )}
 
@@ -720,6 +864,9 @@ export default function BedbackSectionForm({
           </div>
         </div>
       )}
+
+      {/* Real-Time Graphical Headboard Preview */}
+      <BedbackLayoutDiagram state={state} bedbackResult={bedbackResult} />
     </div>
   );
 }
