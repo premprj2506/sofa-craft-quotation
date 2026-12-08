@@ -14,26 +14,43 @@ export default function TotalsSummaryRows({
   formatter = (val) => `₹ ${fmt(val)}`,
 }) {
   const adv = Math.max(0, num(advance));
+  const commPct = num(commissionPct);
+  const commAmt = num(commissionAmt);
+  const discAmt = num(discountAmt);
+  const gPct = num(gstPct);
+  const gAmt = num(gstAmt);
+  const showCommission = commPct > 0 || commAmt > 0;
+  const showDiscount = discAmt > 0;
+  const showGst = gPct > 0 || gAmt > 0;
+  const hasAnyAdjustment = showCommission || showDiscount || showGst;
   const balance = Math.max(0, num(grand) - adv);
 
   return (
     <>
-      <div className="total-row">
-        <span>પેટા-કુલ</span>
-        <span>{formatter(sub)}</span>
-      </div>
-      <div className="total-row">
-        <span>+ કમિશન{showPctLabels ? ` (${commissionPct || 0}%)` : ''}</span>
-        <span>{formatter(commissionAmt)}</span>
-      </div>
-      <div className="total-row">
-        <span>− ડિસ્કાઉન્ટ</span>
-        <span>- {formatter(discountAmt)}</span>
-      </div>
-      <div className="total-row">
-        <span>+ જીએસટી{showPctLabels ? ` (${gstPct || 0}%)` : ''}</span>
-        <span>{formatter(gstAmt)}</span>
-      </div>
+      {(hasAnyAdjustment || adv > 0) && (
+        <div className="total-row">
+          <span>પેટા-કુલ</span>
+          <span>{formatter(sub)}</span>
+        </div>
+      )}
+      {showCommission && (
+        <div className="total-row">
+          <span>+ કમિશન{showPctLabels ? ` (${commPct}%)` : ''}</span>
+          <span>{formatter(commAmt)}</span>
+        </div>
+      )}
+      {showDiscount && (
+        <div className="total-row">
+          <span>− ડિસ્કાઉન્ટ</span>
+          <span>- {formatter(discAmt)}</span>
+        </div>
+      )}
+      {showGst && (
+        <div className="total-row">
+          <span>+ જીએસટી{showPctLabels ? ` (${gPct}%)` : ''}</span>
+          <span>{formatter(gAmt)}</span>
+        </div>
+      )}
       <div className={`total-row grand ${grandClassName}`.trim()}>
         <span>કુલ રકમ</span>
         <span>{formatter(grand)}</span>

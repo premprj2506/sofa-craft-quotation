@@ -240,11 +240,12 @@
     gap: 6px;
   }
   .form-row.curtain-dims-row {
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
+    grid-template-columns: 1fr 1fr 0.72fr;
+    gap: 6px;
   }
-  .form-row.curtain-dims-row .curtain-fullness-col {
-    grid-column: 1 / -1;
+  .form-row.curtain-dims-row label.dim-label-arrow,
+  .form-row.curtain-dims-row label {
+    font-size: 10.5px;
   }
   .form-row.three.compact-three label {
     font-size: 10.5px;
@@ -277,23 +278,27 @@
     font-size: 13px !important;
   }
   .item-row .item-label {
+    grid-row: 1;
     grid-column: 1 / 2;
     padding: 0;
     font-size: 12.5px;
     align-self: center;
   }
   .item-row .item-amt {
+    grid-row: 1;
     grid-column: 2 / 3;
     justify-self: end;
-    align-self: center;
+    align-self: start;
     width: auto;
     padding: 2px 8px !important;
     font-size: 12px !important;
   }
   .item-row .item-rate {
+    grid-row: 2;
     grid-column: 1 / 2;
   }
   .item-row .item-qty {
+    grid-row: 2;
     grid-column: 2 / 3;
   }
   .labour-highlight {
@@ -305,10 +310,12 @@
     gap: 4px 8px;
   }
   .labour-row .labour-title-cell {
+    grid-row: 1;
     grid-column: 1 / 2;
     align-self: center;
   }
   .labour-row .labour-amt-cell {
+    grid-row: 1;
     grid-column: 2 / 3;
     justify-self: end;
     align-self: center;
@@ -317,6 +324,7 @@
     font-size: 12.5px !important;
   }
   .labour-row .labour-input-cell {
+    grid-row: 2;
     grid-column: 1 / -1;
   }
   .labour-row .labour-input-cell input {
@@ -336,7 +344,11 @@
     gap: 10px;
   }
   .step-selector {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .step-option {
+    padding: 14px 10px;
   }
   .main {
     padding: 12px 12px 88px;
@@ -412,9 +424,31 @@
     margin-bottom: 9px;
     padding: 3px;
   }
-  .sec-editor-head .tab-group {
+  .calc-card-head-row .tab-group.calc-mode-pills {
     width: auto;
-    flex: 1 1 auto;
+    flex: 0 0 auto;
+    margin-bottom: 0;
+  }
+  .sec-editor-head {
+    gap: 6px;
+  }
+  .sec-editor-head .sec-num {
+    order: 1;
+  }
+  .sec-editor-head .sec-name-input {
+    order: 2;
+    flex: 1 1 0;
+    min-width: 100px;
+  }
+  .sec-editor-head .btn-icon-del {
+    order: 3;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+  .sec-editor-head .tab-group {
+    order: 4;
+    width: 100%;
+    flex: 1 0 100%;
   }
   .tab {
     flex: 1 1 auto;
@@ -659,11 +693,39 @@
     line-height: 1.2;
   }
   .calc-util-row {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr 1fr auto;
     gap: 6px;
   }
-  .calc-util-row .btn-secondary {
-    grid-column: 1 / -1;
+  .calc-util-row .btn {
+    padding: 7px 8px;
+    font-size: 11.5px;
+  }
+  .calc-header-pills-wrap {
+    width: 100%;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px;
+    align-items: center;
+  }
+  .mat-hero-total {
+    padding: 9px 11px;
+  }
+  .mat-hero-top strong {
+    font-size: 18px;
+  }
+  .mat-kpi-grid {
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .mat-kpi-tile {
+    padding: 7px 8px;
+    border-radius: 8px;
+  }
+  .mat-kpi-val {
+    font-size: 13.5px;
+  }
+  .bedback-live-svg {
+    max-height: 185px;
   }
   .receivables-bar {
     grid-template-columns: 1fr 1fr;
@@ -695,6 +757,18 @@
   }
   .list-top-actions .btn {
     width: 100%;
+  }
+  .material-tools-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .dash-summary-strip {
+    padding: 9px 11px;
+    font-size: 12px;
+    gap: 6px;
+  }
+  .studio-hero.compact-hero {
+    padding: 13px 14px;
   }
   .bedback-part-row {
     gap: 6px;

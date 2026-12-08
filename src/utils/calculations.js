@@ -4,7 +4,13 @@ import {
   BED_WORK_TYPE_LABELS,
   REUPHOLSTERY_ITEMS,
 } from '../constants/services.js';
-import { num, roundToCustomFeet, fmt } from './formatters.js';
+import {
+  evalLabour,
+  isMathExpression,
+  num,
+  roundToCustomFeet,
+  fmt,
+} from './formatters.js';
 
 export function calcReupholsteryMaterialCost(formData) {
   const fd = formData || {};
@@ -51,7 +57,7 @@ export function calcBedCost(fd) {
     return 0;
   }
 
-  return Number(calcBedMaterialCost(fd)) + Number(num(fd?.labour));
+  return Number(calcBedMaterialCost(fd)) + Number(evalLabour(fd?.labour));
 }
 
 function resolveSofaBillingFeet(fd) {
@@ -72,7 +78,7 @@ export function calcSubtotal({ selectedService, formData, coverType }) {
 
   if (s === 'reupholstery') {
     const matCost = calcReupholsteryMaterialCost(fd);
-    const labour = num(fd.labour);
+    const labour = evalLabour(fd.labour);
     return Number(matCost) + Number(labour);
   }
 
@@ -84,7 +90,7 @@ export function calcSubtotal({ selectedService, formData, coverType }) {
     const kapad = num(fd.kapad_rate) * num(fd.kapad_meter);
     const stanzo = coverType === 'sponge' ? num(fd.stanzo_rate) * num(fd.stanzo_meter) : 0;
     const fevicol = coverType === 'sponge' ? num(fd.fevicol_rate) * num(fd.fevicol_qty) : 0;
-    return kapad + stanzo + fevicol + num(fd.labour);
+    return kapad + stanzo + fevicol + evalLabour(fd.labour);
   }
 
   if (s === 'mattress') {
@@ -169,8 +175,8 @@ export function calcBreakdown({
     });
     items.push({
       label: 'મજૂરી',
-      value: 'ફિક્સ દર',
-      amount: num(fd.labour),
+      value: isMathExpression(fd.labour) ? String(fd.labour).trim() : 'ફિક્સ દર',
+      amount: evalLabour(fd.labour),
     });
   }
 
@@ -206,8 +212,8 @@ export function calcBreakdown({
     }
     items.push({
       label: 'મજૂરી',
-      value: 'ફિક્સ દર',
-      amount: num(fd.labour),
+      value: isMathExpression(fd.labour) ? String(fd.labour).trim() : 'ફિક્સ દર',
+      amount: evalLabour(fd.labour),
     });
   }
 
@@ -270,8 +276,8 @@ export function calcBreakdown({
 
       items.push({
         label: 'મજૂરી',
-        value: 'ફિક્સ દર',
-        amount: num(fd.labour),
+        value: isMathExpression(fd.labour) ? String(fd.labour).trim() : 'ફિક્સ દર',
+        amount: evalLabour(fd.labour),
       });
     }
   }

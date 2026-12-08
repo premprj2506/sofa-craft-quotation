@@ -1,4 +1,10 @@
-import { num, fmt } from '../../utils/formatters';
+import {
+  evalLabour,
+  fmt,
+  isMathExpression,
+  num,
+  sanitizeMathExprInput,
+} from '../../utils/formatters';
 
 export default function CoverForm({
   coverType,
@@ -12,7 +18,8 @@ export default function CoverForm({
   const kapadAmt = num(fd.kapad_rate) * num(fd.kapad_meter);
   const stanzoAmt = ct === 'sponge' ? num(fd.stanzo_rate) * num(fd.stanzo_meter) : 0;
   const fevicolAmt = ct === 'sponge' ? num(fd.fevicol_rate) * num(fd.fevicol_qty) : 0;
-  const labour = num(fd.labour);
+  const labour = evalLabour(fd.labour);
+  const labourIsExpr = isMathExpression(fd.labour);
   const matCost = kapadAmt + stanzoAmt + fevicolAmt;
   const total = matCost + labour;
 
@@ -126,16 +133,20 @@ export default function CoverForm({
 
       <div className="form-row">
         <div className="form-group">
-          <label htmlFor="cover-labour">મજૂરી (₹)</label>
+          <label htmlFor="cover-labour">મજૂરી (₹) · (+, −, *, /)</label>
           <input
             id="cover-labour"
-            type="number"
-            inputMode="decimal"
-            min="0"
+            type="text"
+            inputMode="text"
             value={fd.labour !== undefined ? fd.labour : 1000}
-            placeholder="1000"
-            onChange={(e) => onChangeField('labour', e.target.value)}
+            placeholder="1000 અથવા 200*5"
+            onChange={(e) =>
+              onChangeField('labour', sanitizeMathExprInput(e.target.value))
+            }
           />
+          {labourIsExpr && (
+            <div className="dim-hint-text">= ₹ {fmt(labour)}</div>
+          )}
         </div>
         <div className="form-group">
           <label>કુલ રકમ</label>

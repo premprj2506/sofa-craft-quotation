@@ -71,4 +71,18 @@ describe('CURTAIN_CONFIG calculations', () => {
     expect(items[3].panels).toBe(0);
     expect(items[3].meter).toBe(0);
   });
+
+  it('supports +, -, *, / arithmetic expressions in curtain majuri fields', () => {
+    const items = CURTAIN_CONFIG.eyelet.calc({
+      width: 60,
+      height: 84,
+      fullness: 2,
+      beltRate: '20+20',
+      sewingRate: '120/2',
+      fittingCost: '150+50*2',
+    });
+    expect(items[2].value).toBeCloseTo(400); // belt: 5 * 2 * 40
+    expect(items[4].value).toBeCloseTo(450); // sewing: 5 * 1.5 * 60
+    expect(items[5].value).toBe(250); // fitting: 150 + 100
+  });
 });

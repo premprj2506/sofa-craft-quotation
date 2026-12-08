@@ -444,53 +444,72 @@ export default function BedMaterialCalculator({
 
       {projectBanner}
 
-      {/* Top Material Switcher + Work-Type Tabs */}
+      {/* Top Material Switcher + Work-Type Tabs + Optional Kapad/Leather Pill */}
       <div className="calc-top-bars no-print">
         <MaterialToolSwitcher activeTool="bedMaterial" onSwitch={onSwitchCalculator} />
 
-        <div className="tab-group calc-purpose-tabs">
-          <button
-            type="button"
-            className={`tab ${workType === 'bed' ? 'active' : ''}`}
-            onClick={() => setWorkType('bed')}
-          >
-            ફક્ત બેડ
-          </button>
-          <button
-            type="button"
-            className={`tab ${workType === 'bedback' ? 'active' : ''}`}
-            onClick={() => setWorkType('bedback')}
-          >
-            ફક્ત બેડ-બેક (ટેકો)
-          </button>
-          <button
-            type="button"
-            className={`tab ${workType === 'combine' ? 'active' : ''}`}
-            onClick={() => setWorkType('combine')}
-          >
-            બેડ + બેડ-બેક (બંને સાથે)
-          </button>
+        <div className="calc-top-right-bars">
+          <div className="tab-group calc-purpose-tabs">
+            <button
+              type="button"
+              className={`tab ${workType === 'bed' ? 'active' : ''}`}
+              onClick={() => setWorkType('bed')}
+            >
+              ફક્ત બેડ
+            </button>
+            <button
+              type="button"
+              className={`tab ${workType === 'bedback' ? 'active' : ''}`}
+              onClick={() => setWorkType('bedback')}
+            >
+              ફક્ત બેડ-બેક (ટેકો)
+            </button>
+            <button
+              type="button"
+              className={`tab ${workType === 'combine' ? 'active' : ''}`}
+              onClick={() => setWorkType('combine')}
+            >
+              બેડ + બેડ-બેક (બંને સાથે)
+            </button>
+          </div>
+
+          {workType !== 'bed' && (
+            <div
+              className="tab-group calc-mode-pills calc-material-pills"
+              role="group"
+              aria-label="કાપડ કે લેધર પસંદ કરો"
+            >
+              <button
+                type="button"
+                className={`tab ${bedbackState.materialType === 'kapad' ? 'active' : ''}`}
+                onClick={() => updateBedbackField('materialType', 'kapad')}
+              >
+                કાપડ (એક દિશા)
+              </button>
+              <button
+                type="button"
+                className={`tab ${bedbackState.materialType === 'leather' ? 'active' : ''}`}
+                onClick={() => updateBedbackField('materialType', 'leather')}
+              >
+                લેધર (મિક્સ)
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
       <div className="workspace-grid">
         {/* Left Column */}
         <div className="workspace-main">
-          <div className="form-card no-print" style={{ paddingBottom: '14px' }}>
-            <div className="form-row single" style={{ marginBottom: 0 }}>
-              <div className="form-group">
-                <label htmlFor="bed-room-name">
-                  રૂમ / બેડનું નામ (વૈકલ્પિક — એકથી વધુ બેડ ઉમેરવા માટે)
-                </label>
-                <input
-                  id="bed-room-name"
-                  type="text"
-                  value={roomName}
-                  placeholder="દા.ત. માસ્ટર બેડરૂમ, ગેસ્ટ રૂમ"
-                  onChange={(e) => setRoomName(e.target.value)}
-                />
-              </div>
-            </div>
+          <div className="bed-room-inline no-print">
+            <label htmlFor="bed-room-name">રૂમ / બેડ નામ:</label>
+            <input
+              id="bed-room-name"
+              type="text"
+              value={roomName}
+              placeholder="વૈકલ્પિક — દા.ત. માસ્ટર બેડરૂમ, ગેસ્ટ રૂમ"
+              onChange={(e) => setRoomName(e.target.value)}
+            />
           </div>
 
           {workType === 'bed' && (
@@ -519,36 +538,12 @@ export default function BedMaterialCalculator({
               onChangeField={updateBedbackField}
               bedbackResult={bedbackResult}
               stepLabel="૧."
+              hideMaterialToggle
             />
           )}
 
           {workType === 'combine' && (
             <>
-              <div className="form-card no-print">
-                <div className="form-section-title">
-                  ૧. કાપડ કે લેધર પસંદ કરો (54" પનો)
-                </div>
-                <div className="tab-group" style={{ marginBottom: '6px' }}>
-                  <button
-                    type="button"
-                    className={`tab ${bedbackState.materialType === 'kapad' ? 'active' : ''}`}
-                    onClick={() => updateBedbackField('materialType', 'kapad')}
-                  >
-                    કાપડ (એક જ દિશા · શેડ મુજબ)
-                  </button>
-                  <button
-                    type="button"
-                    className={`tab ${bedbackState.materialType === 'leather' ? 'active' : ''}`}
-                    onClick={() => updateBedbackField('materialType', 'leather')}
-                  >
-                    લેધર (ઊભા-આડા મિક્સ · ઓછું મીટર)
-                  </button>
-                </div>
-                <div style={{ fontSize: '12px', color: 'var(--text3)' }}>
-                  બેડના ૩ પટ્ટા અને બેડ-બેકના બધા ટુકડા એક જ 54" પનાની શીટમાં સાથે ગોઠવાઈને વેસ્ટેજ બચાવે છે.
-                </div>
-              </div>
-
               <BedSectionForm
                 bedUnit={bedUnit}
                 onChangeBedUnit={handleBedUnitChange}
@@ -564,14 +559,14 @@ export default function BedMaterialCalculator({
                 setBedCount={setBedCount}
                 bedResult={bedResult}
                 showDiagram={false}
-                stepLabel="૨."
+                stepLabel="૧."
               />
 
               <BedbackSectionForm
                 state={bedbackState}
                 onChangeField={updateBedbackField}
                 bedbackResult={bedbackResult}
-                stepLabel="૩."
+                stepLabel="૨."
                 hideMaterialToggle
               />
             </>
@@ -782,8 +777,15 @@ export default function BedMaterialCalculator({
                     </div>
                   </div>
 
-                  {/* All 3 2" Foam sheet sizes */}
-                  {renderFoam2SheetsGrid(bedbackResult.foam2)}
+                  {/* Concise best 2" Foam sheet badge; full 3-sheet grid sits in details panel */}
+                  <div className="bed-best-sheet-note">
+                    <span>
+                      શ્રેષ્ઠ 2" ફોમ: <strong>{activeBestFoam2?.label || '3×6'}</strong> (
+                      {activeBestFoam2?.sheetsNeeded ?? 0} શીટ · વધેલ:{' '}
+                      {activeBestFoam2?.wasteSqft ?? 0}')
+                    </span>
+                    <span className="bed-best-sheet-sub">અન્ય ૩ માપ નીચે ગણતરીમાં</span>
+                  </div>
                 </>
               )}
 
@@ -830,7 +832,14 @@ export default function BedMaterialCalculator({
                     </div>
                   </div>
 
-                  {renderFoam2SheetsGrid(combineResult.foam2)}
+                  <div className="bed-best-sheet-note">
+                    <span>
+                      શ્રેષ્ઠ 2" ફોમ: <strong>{activeBestFoam2?.label || '3×6'}</strong> (
+                      {activeBestFoam2?.sheetsNeeded ?? 0} શીટ · વધેલ:{' '}
+                      {activeBestFoam2?.wasteSqft ?? 0}')
+                    </span>
+                    <span className="bed-best-sheet-sub">અન્ય ૩ માપ નીચે ગણતરીમાં</span>
+                  </div>
                 </>
               )}
 

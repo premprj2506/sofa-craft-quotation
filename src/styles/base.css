@@ -309,6 +309,14 @@ select:focus-visible {
   margin-bottom: 3px;
 }
 
+.studio-hero.compact-hero {
+  padding: 15px 20px;
+}
+
+.studio-hero.compact-hero .page-title {
+  font-size: 20px;
+}
+
 .studio-hero .hero-creator {
   font-size: 12.5px;
   font-weight: 500;

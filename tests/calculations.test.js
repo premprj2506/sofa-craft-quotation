@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  evalMathExpr,
+  evalLabour,
+  isMathExpression,
+  sanitizeMathExprInput,
+} from '../src/utils/formatters.js';
+import {
   calcBedCost,
   calcBedMaterialCost,
   calcSubtotal,
@@ -247,5 +253,57 @@ describe('calculations', () => {
     expect(groups[0].total).toBe(32000);
     expect(groups[0].advance).toBe(7000);
     expect(groups[0].balance).toBe(25000);
+  });
+
+  it('evaluates +, -, *, / arithmetic expressions cleanly for all majuri (labour) fields', () => {
+    expect(evalMathExpr('16+200')).toBe(216);
+    expect(evalMathExpr('1000-250')).toBe(750);
+    expect(evalMathExpr('16*200')).toBe(3200);
+    expect(evalMathExpr('16×200')).toBe(3200);
+    expect(evalMathExpr('1500/3')).toBe(500);
+    expect(evalMathExpr('1500÷3')).toBe(500);
+    expect(evalMathExpr('100 + 20 * 5')).toBe(200);
+    expect(evalMathExpr('(100 + 20) * 5')).toBe(600);
+    expect(evalMathExpr('16+')).toBe(16);
+    expect(evalMathExpr('100/0')).toBe(0);
+    expect(evalMathExpr('invalid')).toBe(0);
+    expect(evalLabour('100-500')).toBe(0);
+    expect(isMathExpression('16+200')).toBe(true);
+    expect(isMathExpression('500')).toBe(false);
+    expect(sanitizeMathExprInput('16+200abc')).toBe('16+200');
+
+    // Old Sofa (Reupholstery)
+    expect(
+      calcSubtotal({
+        selectedService: 'reupholstery',
+        formData: { kapad_rate: 450, kapad_qty: 2, labour: '16+200' },
+      })
+    ).toBe(1116);
+
+    // Bed
+    expect(
+      calcBedCost({
+        kapad_rate: 450,
+        kapad_qty: 2,
+        labour: '10*250-500',
+      })
+    ).toBe(2900);
+
+    // Sofa Cover
+    expect(
+      calcSubtotal({
+        selectedService: 'cover',
+        coverType: 'simple',
+        formData: { kapad_rate: 400, kapad_meter: 2, labour: '3000/2' },
+      })
+    ).toBe(2300);
+
+    const rows = calcBreakdown({
+      selectedService: 'reupholstery',
+      formData: { labour: '16+200' },
+    });
+    const majuriRow = rows.find((r) => r.label === 'મજૂરી');
+    expect(majuriRow?.amount).toBe(216);
+    expect(majuriRow?.value).toBe('16+200');
   });
 });

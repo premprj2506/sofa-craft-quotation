@@ -3,7 +3,13 @@ import {
   BED_MATERIAL_ITEMS,
 } from '../../constants/services';
 import { calcBedMaterialCost } from '../../utils/calculations';
-import { fmt, num } from '../../utils/formatters';
+import {
+  evalLabour,
+  fmt,
+  isMathExpression,
+  num,
+  sanitizeMathExprInput,
+} from '../../utils/formatters';
 import { getBedRatePresetsFromSettings } from '../../utils/settings';
 
 const WORK_TYPES = [
@@ -27,7 +33,8 @@ export default function BedForm({
   const foam2SheetSize = fd.foam2SheetSize || '3x6';
 
   const matCost = calcBedMaterialCost(fd);
-  const labour = num(fd.labour);
+  const labour = evalLabour(fd.labour);
+  const labourIsExpr = isMathExpression(fd.labour);
   const total = Number(matCost) + Number(labour);
 
   const patch = (next) => {
@@ -220,17 +227,20 @@ export default function BedForm({
               </div>
             </div>
             <div className="form-group labour-input-cell" style={{ margin: 0 }}>
-              <label style={{ fontSize: '11px' }}>મજૂરી રકમ (₹)</label>
+              <label style={{ fontSize: '11px' }}>મજૂરી રકમ (₹) · (+, −, *, /)</label>
               <input
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="1"
+                type="text"
+                inputMode="text"
                 value={fd.labour !== undefined ? fd.labour : 0}
-                placeholder="0"
-                onChange={(e) => onChangeField('labour', e.target.value)}
+                placeholder="0 અથવા 16+200"
+                onChange={(e) =>
+                  onChangeField('labour', sanitizeMathExprInput(e.target.value))
+                }
                 style={{ padding: '8px 10px' }}
               />
+              {labourIsExpr && (
+                <div className="dim-hint-text">= ₹ {fmt(labour)}</div>
+              )}
             </div>
             <div
               className="calc-result labour-amt-cell"

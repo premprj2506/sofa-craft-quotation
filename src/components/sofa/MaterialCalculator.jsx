@@ -37,6 +37,7 @@ import {
 import { useAutoSaveDraft } from '../../hooks/useAutoSaveDraft';
 import SofaLayoutDiagram from './SofaLayoutDiagram';
 import MaterialSummaryPanel from './MaterialSummaryPanel';
+import CollapsibleCard from '../common/CollapsibleCard';
 import MobileStickyBar from '../common/MobileStickyBar';
 import MaterialToolSwitcher from '../common/MaterialToolSwitcher';
 import {
@@ -993,9 +994,17 @@ export default function MaterialCalculator({
             </div>
           </div>
 
-          {/* Card 2: Design & Cutting Options */}
-          <div className="form-card no-print">
-            <div className="form-section-title">૨. ડિઝાઇન અને કટિંગ સેટિંગ્સ</div>
+          {/* Card 2: Design & Cutting Options (Collapsed by default for clean UI) */}
+          <CollapsibleCard
+            title="૨. ડિઝાઇન અને પનો"
+            summary={
+              purpose === 'full_sofa'
+                ? `${tekoModeLabel} · ${madarpatPano}" પનો`
+                : `${coverSubType === 'sponge' ? 'સ્પંચવાળા (+20")' : 'સાદા (+15")'} · હેન્ડલ ${num(handleInches)}"`
+            }
+            defaultOpen={false}
+            className="no-print"
+          >
 
             {purpose === 'full_sofa' ? (
               <div className="calc-options-stack">
@@ -1161,9 +1170,8 @@ export default function MaterialCalculator({
                       </div>
 
                       {tekoMode !== 'lining12mm' && (
-                        <div className="calc-fixed-note">
-                          <span>1" બેઠક પહોળાઈ (નક્કી માપ)</span>
-                          <strong>36" (પૂરી સીટ)</strong>
+                        <div className="dim-hint-text" style={{ alignSelf: 'center', paddingTop: '14px' }}>
+                          1" બેઠક પહોળાઈ: <strong>36" (નક્કી માપ)</strong>
                         </div>
                       )}
                     </div>
@@ -1246,7 +1254,7 @@ export default function MaterialCalculator({
                 </div>
               </div>
             )}
-          </div>
+          </CollapsibleCard>
 
           <SofaLayoutDiagram
             sections={sections}
@@ -1294,12 +1302,8 @@ export default function MaterialCalculator({
                 { label: '2"', value: foam2.sheetsNeeded },
                 { label: '1"', value: foam1.totalSheets },
                 ...(stanzo.active
-                  ? [{ label: 'સ્ટેન્ઝો', value: `${stanzo.meters.toFixed(2)}m` }]
-                  : []),
-                { label: 'માદર', value: `${madarpat.meters}m` },
-                { label: 'રેક', value: `${recron.meters}m` },
-                { label: 'ફેવિ', value: `${fevicol.liters}L` },
-                { label: 'પિન', value: stapler.boxes },
+                  ? [{ label: 'સ્ટેન્ઝો', value: `${stanzo.meters.toFixed(1)}m` }]
+                  : [{ label: 'ફેવિ', value: `${fevicol.liters}L` }]),
               ]
             : []
         }

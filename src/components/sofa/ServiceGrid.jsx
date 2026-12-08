@@ -45,12 +45,12 @@ export default function ServiceGrid({
 
   return (
     <div className="home-container">
-      {/* Rich Craft Studio Hero Header */}
-      <section className="studio-hero">
+      {/* Compact Craft Studio Hero */}
+      <section className="studio-hero compact-hero">
         <div className="studio-hero-content">
           <span className="hero-eyebrow">{shopName}</span>
           <h2 className="page-title">નવું કોટેશન અને ગણતરી</h2>
-          <p className="hero-creator">Created by Prem Prajapati (નરેશભાઈ)</p>
+          <p className="hero-creator">ઝડપી એસ્ટિમેટ અને મટિરિયલ લિસ્ટ · Created by Prem Prajapati (નરેશભાઈ)</p>
         </div>
 
         <div className="studio-hero-actions">
@@ -60,66 +60,51 @@ export default function ServiceGrid({
             onClick={() => onNavigate('quotes')}
           >
             <QuotesIcon size={16} />
-            <span>સેવ કરેલા કોટેશન ({totalQuotesCount})</span>
+            <span>કોટેશન ({totalQuotesCount})</span>
           </button>
         </div>
       </section>
 
-      {/* Live Business Summary KPIs */}
+      {/* Compact 1-Line Business Summary Strip */}
       {allSummaries.length > 0 && (
-        <section
-          className="dash-kpi-grid"
+        <button
+          type="button"
+          className="dash-summary-strip"
           onClick={() => onNavigate('quotes')}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              onNavigate('quotes');
-            }
-          }}
           title="બધા કોટેશન અને બાકી હિસાબ જુઓ"
         >
-          <div className="dash-kpi-card">
-            <span className="dash-kpi-label">કુલ બિલ ({allSummaries.length})</span>
-            <strong className="dash-kpi-val">₹{fmt(receivables.total)}</strong>
-          </div>
-          <div className="dash-kpi-card paid">
-            <span className="dash-kpi-label">મળેલ એડવાન્સ</span>
-            <strong className="dash-kpi-val">₹{fmt(receivables.advance)}</strong>
-          </div>
-          <div
-            className={`dash-kpi-card ${
-              receivables.balance > 0 ? 'due' : 'settled'
-            }`}
-          >
-            <span className="dash-kpi-label">કુલ બાકી ઉઘરાણી</span>
-            <strong className="dash-kpi-val">₹{fmt(receivables.balance)}</strong>
-          </div>
-        </section>
+          <span className="dss-item">
+            <span className="dss-lbl">બિલ ({allSummaries.length}):</span>
+            <strong>₹{fmt(receivables.total)}</strong>
+          </span>
+          <span className="dss-dot" aria-hidden="true">·</span>
+          <span className="dss-item paid">
+            <span className="dss-lbl">બાનું:</span>
+            <strong>₹{fmt(receivables.advance)}</strong>
+          </span>
+          <span className="dss-dot" aria-hidden="true">·</span>
+          <span className={`dss-item ${receivables.balance > 0 ? 'due' : 'settled'}`}>
+            <span className="dss-lbl">બાકી:</span>
+            <strong>₹{fmt(receivables.balance)}</strong>
+          </span>
+          <span className="dss-arrow">જુઓ →</span>
+        </button>
       )}
 
       {/* Pillar 1: Fast Shop Material Calculators */}
       <section className="home-section">
         <div className="section-heading">
           <h3>૧. દુકાન માટે મટિરિયલ લિસ્ટ</h3>
-          <span>સોફા / બેડ બનાવવા માટે કાપડ, ફોમ અને મટિરિયલ ઝડપથી દુકાને મોકલો</span>
+          <span>ઝડપી ગણતરી કરીને મોકલો</span>
         </div>
 
-        <div className="services-grid streamlined">
+        <div className="material-tools-grid">
           {materialTools.map((tool) => (
-            <div
+            <button
               key={tool.id}
-              className="service-card primary-tool"
+              type="button"
+              className="service-card primary-tool compact-tool"
               onClick={() => onSelectService(tool.id)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onSelectService(tool.id);
-                }
-              }}
             >
               <div className="primary-tool-left">
                 <div className="service-icon">
@@ -127,17 +112,13 @@ export default function ServiceGrid({
                 </div>
                 <div className="primary-tool-text">
                   <h3>{tool.label}</h3>
-                  <p>{tool.desc}</p>
+                  <p>{tool.sub}</p>
                 </div>
               </div>
-              <div className="primary-tool-right">
-                <span className="service-sub-pill">{tool.sub}</span>
-                <span className="service-cta">મટિરિયલ ગણો</span>
-                <span className="service-arrow">
-                  <ArrowRightIcon size={16} />
-                </span>
-              </div>
-            </div>
+              <span className="service-arrow">
+                <ArrowRightIcon size={16} />
+              </span>
+            </button>
           ))}
         </div>
       </section>
@@ -146,23 +127,16 @@ export default function ServiceGrid({
       <section className="home-section">
         <div className="section-heading">
           <h3>૨. ગ્રાહક માટે ઝડપી અંદાજ</h3>
-          <span>ઓછા સમયમાં ગ્રાહકને સોફા, બેડ, ગાદલા કે પડદાનો અંદાજિત ખર્ચ આપો</span>
+          <span>અંદાજિત ખર્ચ અને બિલ બનાવો</span>
         </div>
 
         <div className="services-grid streamlined">
           {quoteServices.map((s) => (
-            <div
+            <button
               key={s.id}
-              className="service-card tile"
+              type="button"
+              className="service-card tile compact-tile"
               onClick={() => onSelectService(s.id)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onSelectService(s.id);
-                }
-              }}
             >
               <div className="featured-top">
                 <div className="service-icon">
@@ -172,13 +146,7 @@ export default function ServiceGrid({
               </div>
               <h3>{s.label}</h3>
               <p>{s.desc}</p>
-              <div className="service-footer">
-                <span className="service-cta">અંદાજ બનાવો</span>
-                <span className="service-arrow">
-                  <ArrowRightIcon size={16} />
-                </span>
-              </div>
-            </div>
+            </button>
           ))}
         </div>
       </section>

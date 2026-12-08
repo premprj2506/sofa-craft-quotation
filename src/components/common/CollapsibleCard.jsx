@@ -3,15 +3,18 @@ import { useState } from 'react';
 export default function CollapsibleCard({
   title,
   summary = '',
+  defaultOpen,
   defaultOpenMobile = false,
   className = '',
   children,
 }) {
-  const [isOpen, setIsOpen] = useState(
-    () =>
+  const [isOpen, setIsOpen] = useState(() => {
+    if (defaultOpen !== undefined) return Boolean(defaultOpen);
+    return (
       defaultOpenMobile ||
       (typeof window !== 'undefined' && window.innerWidth > 650)
-  );
+    );
+  });
 
   return (
     <div className={`form-card ${className}`.trim()}>

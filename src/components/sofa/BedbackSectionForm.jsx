@@ -447,7 +447,7 @@ export default function BedbackSectionForm({
       )}
 
       {/* Overall Dimensions + Count */}
-      <div className="form-row three">
+      <div className="form-row three compact-three">
         <div className="form-group">
           <DimArrowLabel axis="h">કુલ પહોળાઈ (ઇંચ)</DimArrowLabel>
           <input

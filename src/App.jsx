@@ -789,27 +789,29 @@ export default function App() {
                           <span>{builder.editingQuoteId ? 'અપડેટ કરો' : 'સીધું સેવ કરો'}</span>
                         </button>
                       </div>
-                      <button
-                        type="button"
-                        className="btn btn-outline btn-full"
-                        onClick={builder.handleAddAnotherService}
-                      >
-                        <CartPlusIcon size={17} />
-                        <span>બીજી સેવા ઉમેરો</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-full"
-                        onClick={() => {
-                          if (builder.cartItems.length > 0) {
-                            builder.cancelCart();
-                          } else {
-                            handleNavigate('home');
-                          }
-                        }}
-                      >
-                        રદ કરો
-                      </button>
+                      <div className="calc-util-row" style={{ gridTemplateColumns: '1fr auto' }}>
+                        <button
+                          type="button"
+                          className="btn btn-outline"
+                          onClick={builder.handleAddAnotherService}
+                        >
+                          <CartPlusIcon size={16} />
+                          <span>બીજી સેવા ઉમેરો</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={() => {
+                            if (builder.cartItems.length > 0) {
+                              builder.cancelCart();
+                            } else {
+                              handleNavigate('home');
+                            }
+                          }}
+                        >
+                          રદ કરો
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </aside>

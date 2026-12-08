@@ -1,6 +1,16 @@
 import { useMemo, useState } from 'react';
-import { CURTAIN_CONFIG } from '../../constants/curtainConfig';
-import { num, fmtCurtain, getLocalDateStr } from '../../utils/formatters';
+import {
+  CURTAIN_CONFIG,
+  CURTAIN_LABOUR_FIELD_KEYS,
+} from '../../constants/curtainConfig';
+import {
+  evalLabour,
+  fmtCurtain,
+  getLocalDateStr,
+  isMathExpression,
+  num,
+  sanitizeMathExprInput,
+} from '../../utils/formatters';
 import { calcTotals } from '../../utils/calculations';
 import { generateId } from '../../utils/id';
 import {
@@ -202,11 +212,16 @@ export default function CurtainCalculator({
   };
 
   const handleDynamicChange = (key, val) => {
+    const nextVal = CURTAIN_LABOUR_FIELD_KEYS.has(key)
+      ? sanitizeMathExprInput(val)
+      : val === ''
+      ? ''
+      : Number(val);
     setDynamicValues((prev) => ({
       ...prev,
       [currentType]: {
         ...prev[currentType],
-        [key]: val === '' ? '' : Number(val),
+        [key]: nextVal,
       },
     }));
   };
@@ -619,34 +634,36 @@ export default function CurtainCalculator({
             </div>
           </div>
 
-          <CollapsibleCard
-            title={`દરો અને ખર્ચ (${cfg.name})`}
-            summary={`કાપડ ₹${dynamicValues[currentType]?.fabricRate ?? 240} · પનો ${dynamicValues[currentType]?.panoWidth ?? 54}"`}
-            defaultOpenMobile={false}
-          >
+          <div className="form-card">
+            <div className="form-section-title">દરો અને ખર્ચ ({cfg.name})</div>
             <div className="form-row" style={{ marginBottom: 0 }}>
               {cfg.fields.map((f) => {
+                const isLabourField = CURTAIN_LABOUR_FIELD_KEYS.has(f.key);
                 const currentVal =
                   dynamicValues[currentType]?.[f.key] !== undefined
                     ? dynamicValues[currentType][f.key]
                     : f.def;
+                const evaluatedVal = isLabourField ? evalLabour(currentVal) : currentVal;
                 return (
                   <div key={f.key} className="form-group">
                     <label htmlFor={`curtain-dyn-${f.key}`}>{f.label}</label>
                     <input
                       id={`curtain-dyn-${f.key}`}
-                      type="number"
-                      inputMode="decimal"
-                      min="0"
-                      step="0.5"
+                      type={isLabourField ? 'text' : 'number'}
+                      inputMode={isLabourField ? 'text' : 'decimal'}
+                      min={isLabourField ? undefined : '0'}
+                      step={isLabourField ? undefined : '0.5'}
                       value={currentVal}
                       onChange={(e) => handleDynamicChange(f.key, e.target.value)}
                     />
+                    {isLabourField && isMathExpression(currentVal) && (
+                      <div className="dim-hint-text">= {fmtCurtain(evaluatedVal)}</div>
+                    )}
                   </div>
                 );
               })}
             </div>
-          </CollapsibleCard>
+          </div>
 
           <CollapsibleCard
             title="કમિશન · જીએસટી · બાનું · સ્ટેટસ"
@@ -659,7 +676,7 @@ export default function CurtainCalculator({
             ]
               .filter(Boolean)
               .join(' · ')}
-            defaultOpenMobile={false}
+            defaultOpen={false}
             className="no-print"
           >
             <div className="form-row three compact-three">
@@ -788,14 +805,16 @@ export default function CurtainCalculator({
               <div className="form-section-title">
                 વિગતવાર ગણતરી ({roomName || 'હાલની બારી'})
               </div>
-              {activeItems.map((item, idx) => (
-                <div key={idx} className="total-row">
-                  <span>{item.label}</span>
-                  <span>{fmtCurtain(item.value)}</span>
-                </div>
-              ))}
+              {activeItems
+                .filter((item) => num(item.value) > 0 || item.label.includes('કાપડ'))
+                .map((item, idx) => (
+                  <div key={idx} className="total-row">
+                    <span>{item.label}</span>
+                    <span>{fmtCurtain(item.value)}</span>
+                  </div>
+                ))}
 
-              <div style={{ marginTop: '14px', borderTop: '1px solid var(--border)', paddingTop: '10px' }}>
+              <div style={{ marginTop: '10px', borderTop: '1px solid var(--border)', paddingTop: '8px' }}>
                 {addedWindows.length > 0 && (
                   <div className="total-row">
                     <span>અગાઉની બારીઓ ({addedWindows.length})</span>
@@ -847,22 +866,24 @@ export default function CurtainCalculator({
                   <CheckIcon size={17} />
                   <span>{isEditing ? 'કોટેશન અપડેટ કરો' : 'કોટેશન સેવ કરો'}</span>
                 </button>
-                <button
-                  type="button"
-                  className="btn btn-whatsapp btn-full"
-                  onClick={handleWhatsApp}
-                >
-                  <WhatsAppIcon size={17} />
-                  <span>WhatsApp મોકલો</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-full"
-                  onClick={handlePrint}
-                >
-                  <PrintIcon size={17} />
-                  <span>PDF ડાઉનલોડ</span>
-                </button>
+                <div className="calc-util-row" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                  <button
+                    type="button"
+                    className="btn btn-whatsapp"
+                    onClick={handleWhatsApp}
+                  >
+                    <WhatsAppIcon size={16} />
+                    <span>WhatsApp</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={handlePrint}
+                  >
+                    <PrintIcon size={16} />
+                    <span>PDF ડાઉનલોડ</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>

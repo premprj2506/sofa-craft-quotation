@@ -142,6 +142,7 @@ export default function SettingsPage({ settings, onSave, onBack, showToast }) {
   const [activeTab, setActiveTab] = useState('shop'); // 'shop' | 'sofa' | 'bed' | 'mattress' | 'curtains'
   const [curtainSubTab, setCurtainSubTab] = useState('eyelet');
   const [confirmState, setConfirmState] = useState(null);
+  const [showExcelTools, setShowExcelTools] = useState(false);
   const [excelImportPreview, setExcelImportPreview] = useState(null);
   const excelInputRef = useRef(null);
 
@@ -442,62 +443,78 @@ export default function SettingsPage({ settings, onSave, onBack, showToast }) {
         </span>
       </div>
 
-      {/* Simple Excel Download, Print & Upload Bar */}
+      {/* Collapsible Excel Download, Print & Upload Bar */}
       <div className="settings-excel-bar no-print">
-        <div className="settings-excel-title">
-          <strong>રેટ શીટ (Excel ડાઉનલોડ · પ્રિન્ટ · અપડેટ)</strong>
-          <span>
-            હાલનો ટેબ અથવા બધા ૫ ટેબ ડાઉનલોડ કરી, નવા બજાર ભાવ ભરી ફરી અપલોડ કરો
+        <button
+          type="button"
+          className="settings-excel-head-toggle"
+          aria-expanded={showExcelTools}
+          onClick={() => setShowExcelTools((prev) => !prev)}
+        >
+          <div className="settings-excel-title">
+            <strong>Excel / A4 પ્રિન્ટ દ્વારા બધા દરો અપડેટ કરો</strong>
+            <span>
+              હાલનો કે બધા ૫ ટેબ Excel માં ડાઉનલોડ, પ્રિન્ટ અથવા અપલોડ કરો
+            </span>
+          </div>
+          <span className="calc-details-action">
+            {showExcelTools ? 'બંધ કરો ▲' : 'વિકલ્પો ▼'}
           </span>
-        </div>
-        <div className="settings-excel-actions">
-          <button
-            type="button"
-            className="btn btn-outline"
-            style={{ padding: '7px 11px', fontSize: '12.5px' }}
-            onClick={() => downloadSettingsExcel(draft, activeTab, showToast)}
-            title={`ફક્ત ${SETTINGS_TAB_LABELS[activeTab] || ''} ડાઉનલોડ કરો`}
-          >
-            <DownloadIcon size={15} />
-            <span>આ ટેબ Excel</span>
-          </button>
-          <button
-            type="button"
-            className="btn btn-outline"
-            style={{ padding: '7px 11px', fontSize: '12.5px' }}
-            onClick={() => downloadSettingsExcel(draft, 'all', showToast)}
-            title="બધા ૫ ટેબની અલગ-અલગ શીટ સાથે Excel ડાઉનલોડ કરો"
-          >
-            <DownloadIcon size={15} />
-            <span>બધા ૫ ટેબ Excel</span>
-          </button>
-          <button
-            type="button"
-            className="btn btn-outline"
-            style={{ padding: '7px 11px', fontSize: '12.5px' }}
-            onClick={() => window.print()}
-            title="A4 કાગળ પર રેટ શીટ પ્રિન્ટ કરો"
-          >
-            <PrintIcon size={15} />
-            <span>રેટ શીટ પ્રિન્ટ (A4)</span>
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            style={{ padding: '7px 12px', fontSize: '12.5px' }}
-            onClick={() => excelInputRef.current?.click()}
-            title="સુધારેલી .xlsx ફાઈલ અપલોડ કરો"
-          >
-            <UploadIcon size={15} />
-            <span>Excel અપલોડ</span>
-          </button>
-          <input
-            ref={excelInputRef}
-            type="file"
-            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            style={{ display: 'none' }}
-            onChange={handleExcelFileSelected}
-          />
+        </button>
+
+        <div
+          className={`collapsible-body ${showExcelTools ? '' : 'is-collapsed'}`}
+          style={{ marginTop: 0, paddingTop: '10px' }}
+        >
+          <div className="settings-excel-actions">
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ padding: '7px 11px', fontSize: '12.5px' }}
+              onClick={() => downloadSettingsExcel(draft, activeTab, showToast)}
+              title={`ફક્ત ${SETTINGS_TAB_LABELS[activeTab] || ''} ડાઉનલોડ કરો`}
+            >
+              <DownloadIcon size={15} />
+              <span>આ ટેબ Excel</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ padding: '7px 11px', fontSize: '12.5px' }}
+              onClick={() => downloadSettingsExcel(draft, 'all', showToast)}
+              title="બધા ૫ ટેબની અલગ-અલગ શીટ સાથે Excel ડાઉનલોડ કરો"
+            >
+              <DownloadIcon size={15} />
+              <span>બધા ૫ ટેબ Excel</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ padding: '7px 11px', fontSize: '12.5px' }}
+              onClick={() => window.print()}
+              title="A4 કાગળ પર રેટ શીટ પ્રિન્ટ કરો"
+            >
+              <PrintIcon size={15} />
+              <span>રેટ શીટ પ્રિન્ટ (A4)</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ padding: '7px 12px', fontSize: '12.5px' }}
+              onClick={() => excelInputRef.current?.click()}
+              title="સુધારેલી .xlsx ફાઈલ અપલોડ કરો"
+            >
+              <UploadIcon size={15} />
+              <span>Excel અપલોડ</span>
+            </button>
+            <input
+              ref={excelInputRef}
+              type="file"
+              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              style={{ display: 'none' }}
+              onChange={handleExcelFileSelected}
+            />
+          </div>
         </div>
       </div>
 

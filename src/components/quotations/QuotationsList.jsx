@@ -55,6 +55,7 @@ export default function QuotationsList({
   const [filterType, setFilterType] = useState('all'); // 'all' | 'sofa' | 'curtains'
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'confirmed' | 'done'
   const [groupByCustomer, setGroupByCustomer] = useState(false);
+  const [showBackupMenu, setShowBackupMenu] = useState(false);
   const [backupBannerHidden, setBackupBannerHidden] = useState(false);
   const [pendingDeleteCurtainId, setPendingDeleteCurtainId] = useState(null);
   const fileInputRef = useRef(null);
@@ -178,36 +179,16 @@ export default function QuotationsList({
             કુલ {(quotations || []).length} સોફા અને {(curtainQuotations || []).length} પડદા કોટેશન સેવ છે
           </p>
         </div>
-        <div className="list-top-actions no-print">
+        <div className="list-top-actions simple-actions no-print">
           <button
             type="button"
             className="btn btn-outline"
             style={{ padding: '8px 13px', fontSize: '13px' }}
-            onClick={handleExportBackup}
-            title="બધો ડેટા JSON માં સેવ કરો"
+            onClick={() => setShowBackupMenu((prev) => !prev)}
+            aria-expanded={showBackupMenu}
           >
             <DownloadIcon size={16} />
-            <span>બેકઅપ</span>
-          </button>
-          <button
-            type="button"
-            className="btn btn-outline"
-            style={{ padding: '8px 13px', fontSize: '13px' }}
-            onClick={handleShareBackup}
-            title="બેકઅપ Drive કે WhatsApp માં મોકલો"
-          >
-            <ShareIcon size={16} />
-            <span>શેર બેકઅપ</span>
-          </button>
-          <button
-            type="button"
-            className="btn btn-outline"
-            style={{ padding: '8px 13px', fontSize: '13px' }}
-            onClick={() => fileInputRef.current?.click()}
-            title="બેકઅપ ફાઈલ રિસ્ટોર કરો"
-          >
-            <UploadIcon size={16} />
-            <span>રિસ્ટોર</span>
+            <span>બેકઅપ / રિસ્ટોર {showBackupMenu ? '▲' : '▼'}</span>
           </button>
           <input
             ref={fileInputRef}
@@ -226,6 +207,38 @@ export default function QuotationsList({
           </button>
         </div>
       </div>
+
+      {showBackupMenu && (
+        <div className="backup-drawer-bar no-print">
+          <button
+            type="button"
+            className="btn btn-outline"
+            style={{ padding: '7px 12px', fontSize: '12.5px' }}
+            onClick={handleExportBackup}
+          >
+            <DownloadIcon size={15} />
+            <span>બેકઅપ ડાઉનલોડ</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline"
+            style={{ padding: '7px 12px', fontSize: '12.5px' }}
+            onClick={handleShareBackup}
+          >
+            <ShareIcon size={15} />
+            <span>શેર બેકઅપ</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline"
+            style={{ padding: '7px 12px', fontSize: '12.5px' }}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <UploadIcon size={15} />
+            <span>ફાઈલ રિસ્ટોર કરો</span>
+          </button>
+        </div>
+      )}
 
       {backupNudge && (
         <div className="backup-nudge-banner no-print" role="status">
@@ -262,29 +275,49 @@ export default function QuotationsList({
         </div>
       )}
 
-      {/* Category Tabs + Search */}
+      {/* Unified View Tabs + Search */}
       <div className="quotes-toolbar no-print">
         <div className="tab-group" style={{ marginBottom: 0 }}>
           <button
             type="button"
-            className={`tab ${filterType === 'all' ? 'active' : ''}`}
-            onClick={() => setFilterType('all')}
+            className={`tab ${!groupByCustomer && filterType === 'all' ? 'active' : ''}`}
+            onClick={() => {
+              setGroupByCustomer(false);
+              setFilterType('all');
+            }}
           >
             બધા ({(quotations || []).length + (curtainQuotations || []).length})
           </button>
           <button
             type="button"
-            className={`tab ${filterType === 'sofa' ? 'active' : ''}`}
-            onClick={() => setFilterType('sofa')}
+            className={`tab ${!groupByCustomer && filterType === 'sofa' ? 'active' : ''}`}
+            onClick={() => {
+              setGroupByCustomer(false);
+              setFilterType('sofa');
+            }}
           >
             સોફા ({(quotations || []).length})
           </button>
           <button
             type="button"
-            className={`tab maroon ${filterType === 'curtains' ? 'active' : ''}`}
-            onClick={() => setFilterType('curtains')}
+            className={`tab maroon ${!groupByCustomer && filterType === 'curtains' ? 'active' : ''}`}
+            onClick={() => {
+              setGroupByCustomer(false);
+              setFilterType('curtains');
+            }}
           >
             પડદા ({(curtainQuotations || []).length})
+          </button>
+          <button
+            type="button"
+            className={`tab ${groupByCustomer ? 'active' : ''}`}
+            onClick={() => {
+              setFilterType('all');
+              setGroupByCustomer(true);
+            }}
+            title="એક જ ગ્રાહકના સોફા અને પડદા બિલ સાથે જુઓ"
+          >
+            ગ્રાહક મુજબ સંયુક્ત
           </button>
         </div>
 
@@ -310,9 +343,9 @@ export default function QuotationsList({
         </div>
       </div>
 
-      {/* Status Filter Row & Customer Grouping Toggle */}
-      <div className="grouped-view-toggle-wrap no-print">
-        <div className="status-filter-row" style={{ marginBottom: 0 }}>
+      {/* Status Filter Row */}
+      {!groupByCustomer && (
+        <div className="status-filter-row no-print">
           <button
             type="button"
             className={`status-filter-pill ${statusFilter === 'all' ? 'active' : ''}`}
@@ -334,18 +367,7 @@ export default function QuotationsList({
             );
           })}
         </div>
-
-        {filtered.length > 0 && (
-          <button
-            type="button"
-            className={`grouped-toggle-btn ${groupByCustomer ? 'active' : ''}`}
-            onClick={() => setGroupByCustomer((prev) => !prev)}
-            title="એક જ ગ્રાહકના સોફા અને પડદા બિલ સાથે જુઓ"
-          >
-            <span>ગ્રાહક મુજબ સંયુક્ત ({groupedCustomers.length})</span>
-          </button>
-        )}
-      </div>
+      )}
 
       {/* Receivables Summary Bar */}
       {filtered.length > 0 && (

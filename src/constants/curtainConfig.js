@@ -1,3 +1,11 @@
+import { evalLabour } from '../utils/formatters';
+
+export const CURTAIN_LABOUR_FIELD_KEYS = new Set([
+  'beltRate',
+  'sewingRate',
+  'fittingCost',
+]);
+
 function calcCurtainWindow(v, meta) {
   const width = Number(v.width) || 0;
   const height = Number(v.height) || 0;
@@ -8,14 +16,14 @@ function calcCurtainWindow(v, meta) {
   const hardwareCost =
     (Number(v[meta.hwRateKey]) || 0) * (Number(v[meta.hwQtyKey]) || 0);
   const beltFeet = Wft * fullness;
-  const beltCost = beltFeet * (Number(v.beltRate) || 0);
+  const beltCost = beltFeet * evalLabour(v.beltRate);
   const pano = Number(v.panoWidth) || 54;
   const panels = Math.ceil((width * fullness) / pano);
   const meter = pano > 0 ? (panels * height) / 39.37 : 0;
   const fabricCost = meter * (Number(v.fabricRate) || 0);
   const sewingFeet = Wft * 1.5;
-  const sewingCost = sewingFeet * (Number(v.sewingRate) || 0);
-  const fittingCost = Number(v.fittingCost) || 0;
+  const sewingCost = sewingFeet * evalLabour(v.sewingRate);
+  const fittingCost = evalLabour(v.fittingCost);
 
   return [
     { label: meta.rodLabel, value: rodCost },

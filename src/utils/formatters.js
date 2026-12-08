@@ -3,6 +3,117 @@ export function num(v) {
   return isNaN(n) ? 0 : n;
 }
 
+/**
+ * Strips characters other than digits, decimals, operators (+, -, *, /, ×, ÷), parentheses, and spaces.
+ */
+export function sanitizeMathExprInput(val) {
+  return String(val ?? '').replace(/[^0-9+\-*/×÷().\s]/g, '');
+}
+
+/**
+ * Checks whether a value looks like an arithmetic expression rather than a plain number.
+ */
+export function isMathExpression(val) {
+  const raw = String(val ?? '').trim();
+  if (!raw) return false;
+  return /[+\-*/×÷()]/.test(raw.replace(/^-/, ''));
+}
+
+/**
+ * Evaluates a safe arithmetic expression supporting +, -, *, / (and ×, ÷) plus parentheses.
+ * Returns 0 for empty/invalid expressions or division by zero.
+ */
+export function evalMathExpr(val) {
+  if (typeof val === 'number') {
+    return Number.isFinite(val) ? Math.round(val * 100) / 100 : 0;
+  }
+  const normalized = String(val ?? '')
+    .trim()
+    .replace(/×/g, '*')
+    .replace(/÷/g, '/')
+    .replace(/,/g, '')
+    .replace(/\s+/g, '')
+    // Gracefully evaluate partial expressions typed mid-entry (e.g. "16+" -> "16")
+    .replace(/[+\-*/(.]+$/g, '');
+
+  if (!normalized) return 0;
+  if (/[^0-9+\-*/().]/.test(normalized)) return 0;
+
+  let pos = 0;
+
+  function parseExpression() {
+    let left = parseTerm();
+    while (pos < normalized.length && (normalized[pos] === '+' || normalized[pos] === '-')) {
+      const op = normalized[pos++];
+      const right = parseTerm();
+      left = op === '+' ? left + right : left - right;
+    }
+    return left;
+  }
+
+  function parseTerm() {
+    let left = parseFactor();
+    while (pos < normalized.length && (normalized[pos] === '*' || normalized[pos] === '/')) {
+      const op = normalized[pos++];
+      const right = parseFactor();
+      if (op === '/') {
+        if (right === 0) throw new Error('Division by zero');
+        left = left / right;
+      } else {
+        left = left * right;
+      }
+    }
+    return left;
+  }
+
+  function parseFactor() {
+    if (pos >= normalized.length) return 0;
+    if (normalized[pos] === '+') {
+      pos++;
+      return parseFactor();
+    }
+    if (normalized[pos] === '-') {
+      pos++;
+      return -parseFactor();
+    }
+    if (normalized[pos] === '(') {
+      pos++;
+      const inner = parseExpression();
+      if (normalized[pos] === ')') pos++;
+      return inner;
+    }
+    const start = pos;
+    let dotSeen = false;
+    while (
+      pos < normalized.length &&
+      ((normalized[pos] >= '0' && normalized[pos] <= '9') ||
+        (normalized[pos] === '.' && !dotSeen))
+    ) {
+      if (normalized[pos] === '.') dotSeen = true;
+      pos++;
+    }
+    if (start === pos) throw new Error('Unexpected token');
+    const parsed = Number(normalized.slice(start, pos));
+    if (!Number.isFinite(parsed)) throw new Error('Invalid number');
+    return parsed;
+  }
+
+  try {
+    const result = parseExpression();
+    if (pos !== normalized.length || !Number.isFinite(result)) return 0;
+    return Math.round(result * 100) / 100;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Evaluates a labour (મજૂરી) amount or arithmetic expression, clamped to >= 0.
+ */
+export function evalLabour(val) {
+  return Math.max(0, evalMathExpr(val));
+}
+
 export function roundToCustomFeet(value) {
   const val = num(value);
   const floor = Math.floor(val);

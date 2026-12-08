@@ -1,11 +1,18 @@
 import { REUPHOLSTERY_ITEMS } from '../../constants/services';
-import { num, fmt } from '../../utils/formatters';
+import {
+  evalLabour,
+  fmt,
+  isMathExpression,
+  num,
+  sanitizeMathExprInput,
+} from '../../utils/formatters';
 import { calcReupholsteryMaterialCost } from '../../utils/calculations';
 
 export default function ReupholsteryForm({ formData, onChangeField }) {
   const fd = formData || {};
   const matCost = calcReupholsteryMaterialCost(fd);
-  const labour = num(fd.labour);
+  const labour = evalLabour(fd.labour);
+  const labourIsExpr = isMathExpression(fd.labour);
   const total = Number(matCost) + Number(labour);
 
   return (
@@ -78,17 +85,20 @@ export default function ReupholsteryForm({ formData, onChangeField }) {
             </div>
           </div>
           <div className="form-group labour-input-cell" style={{ margin: 0 }}>
-            <label style={{ fontSize: '11px' }}>મજૂરી રકમ (₹)</label>
+            <label style={{ fontSize: '11px' }}>મજૂરી રકમ (₹) · (+, −, *, /)</label>
             <input
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="1"
+              type="text"
+              inputMode="text"
               value={fd.labour !== undefined ? fd.labour : 0}
-              placeholder="0"
-              onChange={(e) => onChangeField('labour', e.target.value)}
+              placeholder="0 અથવા 16*200"
+              onChange={(e) =>
+                onChangeField('labour', sanitizeMathExprInput(e.target.value))
+              }
               style={{ padding: '8px 10px' }}
             />
+            {labourIsExpr && (
+              <div className="dim-hint-text">= ₹ {fmt(labour)}</div>
+            )}
           </div>
           <div
             className="calc-result labour-amt-cell"

@@ -83,7 +83,7 @@ describe('Full component render & edge-case smoke suite', () => {
       })
     );
     expect(listHtml).toContain('ગ્રાહક મુજબ સંયુક્ત');
-    expect(listHtml).toContain('શેર બેકઅપ');
+    expect(listHtml).toContain('બેકઅપ / રિસ્ટોર');
     expect(listHtml).toContain('નકલ');
 
     const sofaDetailHtml = renderToStaticMarkup(

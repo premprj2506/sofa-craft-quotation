@@ -96,7 +96,7 @@ export default function StandardServiceForm({
 
   return (
     <div className="form-card">
-      <div className="calc-card-head-row" style={{ marginBottom: '12px' }}>
+      <div className="calc-card-head-row" style={{ marginBottom: '10px' }}>
         <div
           className="form-section-title"
           style={{ marginBottom: 0, paddingBottom: 0, borderBottom: 'none' }}
@@ -122,7 +122,7 @@ export default function StandardServiceForm({
       </div>
 
       {setSofaCompany && (
-        <div style={{ marginBottom: '12px' }}>
+        <div style={{ marginBottom: '10px' }}>
           <label
             style={{
               display: 'block',
@@ -150,7 +150,7 @@ export default function StandardServiceForm({
       )}
 
       {setSofaType && (
-        <div style={{ marginBottom: '12px' }}>
+        <div style={{ marginBottom: '10px' }}>
           <label
             style={{
               display: 'block',
@@ -219,11 +219,18 @@ export default function StandardServiceForm({
           />
         </div>
       </div>
-      <div className="form-row single">
-        <div className="form-group">
-          <label>કુલ રકમ</label>
-          <div className="calc-result">₹ {fmt(total)}</div>
-        </div>
+      <div
+        className="calc-result"
+        style={{
+          marginTop: '4px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '10px 14px',
+        }}
+      >
+        <span style={{ fontSize: '12.5px', fontWeight: 600 }}>કુલ રકમ</span>
+        <span>₹ {fmt(total)}</span>
       </div>
     </div>
   );

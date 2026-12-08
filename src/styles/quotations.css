@@ -8,6 +8,8 @@
 }
 
 .service-card {
+  width: 100%;
+  font-family: inherit;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -1561,16 +1563,113 @@
 /* Settings Excel & A4 Rate Sheet Controls */
 .settings-excel-bar {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   gap: 10px;
-  flex-wrap: wrap;
-  padding: 12px 14px;
-  margin-bottom: 14px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
+}
+
+.settings-excel-head-toggle {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.dash-summary-strip {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dash-summary-strip:hover {
+  border-color: var(--accent);
+  box-shadow: var(--shadow);
+}
+
+.dss-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dss-lbl {
+  color: var(--text2);
+  font-weight: 500;
+}
+
+.dss-item.paid strong {
+  color: var(--accent);
+}
+
+.dss-item.due strong {
+  color: #b45309;
+}
+
+.dss-item.settled strong {
+  color: var(--teal);
+}
+
+.dss-dot {
+  color: var(--border2);
+}
+
+.dss-arrow {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.material-tools-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.service-card.primary-tool.compact-tool {
+  grid-column: auto;
+  padding: 14px 16px;
+}
+
+.service-card.tile.compact-tile {
+  padding: 14px 15px;
+  gap: 6px;
+}
+
+.backup-drawer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 12px;
 }
 
 .settings-excel-title {
