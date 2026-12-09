@@ -16,6 +16,11 @@ import { REUPHOLSTERY_ITEMS } from '../../constants/services';
 import { CURTAIN_CONFIG } from '../../constants/curtainConfig';
 import { generateId } from '../../utils/id';
 import {
+  DEFAULT_GEMINI_MODEL,
+  GEMINI_MODELS,
+  testGeminiConnection,
+} from '../../utils/aiGemini';
+import {
   ArrowLeftIcon,
   CheckIcon,
   CopyIcon,
@@ -23,6 +28,7 @@ import {
   PlusIcon,
   PrintIcon,
   RestoreIcon,
+  SparklesIcon,
   TrashIcon,
   UploadIcon,
 } from './Icons';
@@ -53,6 +59,10 @@ function prepareDraft(src) {
   cloned.materialDefaults = {
     ...DEFAULT_MATERIAL_DEFAULTS,
     ...(cloned.materialDefaults || {}),
+  };
+  cloned.ai = {
+    geminiApiKey: String(cloned.ai?.geminiApiKey || ''),
+    model: String(cloned.ai?.model || DEFAULT_GEMINI_MODEL),
   };
   return cloned;
 }
@@ -134,17 +144,32 @@ function sanitizeForSave(draft) {
       curtains: cleanedCurtains,
     },
     materialDefaults: cleanMd,
+    ai: {
+      geminiApiKey: String(draft.ai?.geminiApiKey || '').trim(),
+      model: String(draft.ai?.model || DEFAULT_GEMINI_MODEL).trim() || DEFAULT_GEMINI_MODEL,
+    },
   };
 }
 
-export default function SettingsPage({ settings, onSave, onBack, showToast }) {
+export default function SettingsPage({
+  settings,
+  onSave,
+  onSaveAi,
+  onBack,
+  showToast,
+}) {
   const [draft, setDraft] = useState(() => prepareDraft(settings));
   const [activeTab, setActiveTab] = useState('shop'); // 'shop' | 'sofa' | 'bed' | 'mattress' | 'curtains'
   const [curtainSubTab, setCurtainSubTab] = useState('eyelet');
   const [confirmState, setConfirmState] = useState(null);
   const [showExcelTools, setShowExcelTools] = useState(false);
   const [excelImportPreview, setExcelImportPreview] = useState(null);
+  const [showAiKey, setShowAiKey] = useState(false);
+  const [editingAiKey, setEditingAiKey] = useState(false);
+  const [testingAi, setTestingAi] = useState(false);
+  const [aiTestMsg, setAiTestMsg] = useState(null);
   const excelInputRef = useRef(null);
+  const aiInputRef = useRef(null);
 
   const initialNormalized = useMemo(
     () => JSON.stringify(sanitizeForSave(prepareDraft(settings))),
@@ -393,7 +418,10 @@ export default function SettingsPage({ settings, onSave, onBack, showToast }) {
       danger: true,
       confirmLabel: 'હા, રિસેટ કરો',
       onConfirm: () => {
-        setDraft(prepareDraft(DEFAULT_SETTINGS));
+        setDraft((prev) => ({
+          ...prepareDraft(DEFAULT_SETTINGS),
+          ai: prev.ai,
+        }));
       },
     });
   };
@@ -429,18 +457,47 @@ export default function SettingsPage({ settings, onSave, onBack, showToast }) {
     }
   };
 
+  const hasAiKey = Boolean(String(draft.ai?.geminiApiKey || '').trim());
+
   return (
-    <div className={hasChanges ? 'settings-has-dirty' : ''}>
-      <div className="form-header no-print">
-        <button type="button" className="back-btn" onClick={onBack} title="પાછા જાઓ">
-          <ArrowLeftIcon size={18} />
-        </button>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <h2 className="form-title">દુકાન સેટિંગ્સ અને દરો</h2>
+    <div className="settings-shell">
+      <div className="settings-hero no-print">
+        <div className="settings-hero-left">
+          <button type="button" className="back-btn" onClick={onBack} title="પાછા જાઓ">
+            <ArrowLeftIcon size={18} />
+          </button>
+          <div style={{ minWidth: 0 }}>
+            <h2 className="form-title">દુકાન સેટિંગ્સ અને દરો</h2>
+            <p className="calc-subtitle">
+              બિલ હેડર, મટિરિયલ દરો, Excel રેટ શીટ અને AI કનેક્શન
+            </p>
+          </div>
         </div>
-        <span className={`settings-status-pill ${hasChanges ? 'dirty' : 'saved'}`}>
-          {hasChanges ? '● ફેરફાર સેવ બાકી' : '✓ બધા દરો સેવ છે'}
-        </span>
+        {hasChanges ? (
+          <div className="settings-hero-save-actions">
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ padding: '6px 11px', minHeight: '34px', fontSize: '12px' }}
+              onClick={handleDiscardChanges}
+            >
+              રદ કરો
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ padding: '6px 13px', minHeight: '34px', fontSize: '12.5px' }}
+              onClick={handleSaveClick}
+            >
+              <CheckIcon size={14} />
+              <span>ફેરફારો સેવ કરો</span>
+            </button>
+          </div>
+        ) : (
+          <span className="settings-status-pill saved">
+            ✓ બધા દરો સેવ છે
+          </span>
+        )}
       </div>
 
       {/* Collapsible Excel Download, Print & Upload Bar */}
@@ -452,12 +509,12 @@ export default function SettingsPage({ settings, onSave, onBack, showToast }) {
           onClick={() => setShowExcelTools((prev) => !prev)}
         >
           <div className="settings-excel-title">
-            <strong>Excel / A4 પ્રિન્ટ દ્વારા બધા દરો અપડેટ કરો</strong>
+            <strong>📊 Excel / A4 પ્રિન્ટ દ્વારા બધા દરો અપડેટ કરો</strong>
             <span>
               હાલનો કે બધા ૫ ટેબ Excel માં ડાઉનલોડ, પ્રિન્ટ અથવા અપલોડ કરો
             </span>
           </div>
-          <span className="calc-details-action">
+          <span className="settings-excel-pill">
             {showExcelTools ? 'બંધ કરો ▲' : 'વિકલ્પો ▼'}
           </span>
         </button>
@@ -470,7 +527,7 @@ export default function SettingsPage({ settings, onSave, onBack, showToast }) {
             <button
               type="button"
               className="btn btn-outline"
-              style={{ padding: '7px 11px', fontSize: '12.5px' }}
+              style={{ padding: '8px 12px', fontSize: '12.5px' }}
               onClick={() => downloadSettingsExcel(draft, activeTab, showToast)}
               title={`ફક્ત ${SETTINGS_TAB_LABELS[activeTab] || ''} ડાઉનલોડ કરો`}
             >
@@ -480,7 +537,7 @@ export default function SettingsPage({ settings, onSave, onBack, showToast }) {
             <button
               type="button"
               className="btn btn-outline"
-              style={{ padding: '7px 11px', fontSize: '12.5px' }}
+              style={{ padding: '8px 12px', fontSize: '12.5px' }}
               onClick={() => downloadSettingsExcel(draft, 'all', showToast)}
               title="બધા ૫ ટેબની અલગ-અલગ શીટ સાથે Excel ડાઉનલોડ કરો"
             >
@@ -490,7 +547,7 @@ export default function SettingsPage({ settings, onSave, onBack, showToast }) {
             <button
               type="button"
               className="btn btn-outline"
-              style={{ padding: '7px 11px', fontSize: '12.5px' }}
+              style={{ padding: '8px 12px', fontSize: '12.5px' }}
               onClick={() => window.print()}
               title="A4 કાગળ પર રેટ શીટ પ્રિન્ટ કરો"
             >
@@ -500,7 +557,7 @@ export default function SettingsPage({ settings, onSave, onBack, showToast }) {
             <button
               type="button"
               className="btn btn-primary"
-              style={{ padding: '7px 12px', fontSize: '12.5px' }}
+              style={{ padding: '8px 12px', fontSize: '12.5px' }}
               onClick={() => excelInputRef.current?.click()}
               title="સુધારેલી .xlsx ફાઈલ અપલોડ કરો"
             >
@@ -518,123 +575,303 @@ export default function SettingsPage({ settings, onSave, onBack, showToast }) {
         </div>
       </div>
 
-      {/* Category Tabs */}
-      <div className="form-card settings-nav-card no-print">
-        <div className="tab-group" style={{ marginBottom: 0 }}>
-          <button
-            type="button"
-            className={`tab ${activeTab === 'shop' ? 'active' : ''}`}
-            onClick={() => setActiveTab('shop')}
-          >
-            દુકાનની વિગત
-          </button>
-          <button
-            type="button"
-            className={`tab ${activeTab === 'sofa' ? 'active' : ''}`}
-            onClick={() => setActiveTab('sofa')}
-          >
-            સોફા અને કવર દરો
-          </button>
-          <button
-            type="button"
-            className={`tab ${activeTab === 'bed' ? 'active' : ''}`}
-            onClick={() => setActiveTab('bed')}
-          >
-            બેડ / હેડબોર્ડ દરો
-          </button>
-          <button
-            type="button"
-            className={`tab purple ${activeTab === 'mattress' ? 'active' : ''}`}
-            onClick={() => setActiveTab('mattress')}
-          >
-            ગાદલા કંપની ({companies.length})
-          </button>
-          <button
-            type="button"
-            className={`tab maroon ${activeTab === 'curtains' ? 'active' : ''}`}
-            onClick={() => setActiveTab('curtains')}
-          >
-            પડદા દરો
-          </button>
-        </div>
+      {/* Category Navigation Pills */}
+      <div className="settings-nav-wrap no-print" role="tablist" aria-label="સેટિંગ્સ વિભાગો">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'shop'}
+          className={`settings-nav-pill ${activeTab === 'shop' ? 'active' : ''}`}
+          onClick={() => setActiveTab('shop')}
+        >
+          <span>🏪</span>
+          <span>દુકાન અને AI</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'sofa'}
+          className={`settings-nav-pill ${activeTab === 'sofa' ? 'active' : ''}`}
+          onClick={() => setActiveTab('sofa')}
+        >
+          <span>🛋️</span>
+          <span>સોફા અને કવર</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'bed'}
+          className={`settings-nav-pill ${activeTab === 'bed' ? 'active' : ''}`}
+          onClick={() => setActiveTab('bed')}
+        >
+          <span>🛏️</span>
+          <span>બેડ / હેડબોર્ડ</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'mattress'}
+          className={`settings-nav-pill purple ${activeTab === 'mattress' ? 'active' : ''}`}
+          onClick={() => setActiveTab('mattress')}
+        >
+          <span>🧵</span>
+          <span>ગાદલા ({companies.length})</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'curtains'}
+          className={`settings-nav-pill maroon ${activeTab === 'curtains' ? 'active' : ''}`}
+          onClick={() => setActiveTab('curtains')}
+        >
+          <span>🪟</span>
+          <span>પડદા દરો</span>
+        </button>
       </div>
 
       {/* Interactive Settings Body (Hidden on A4 Rate Sheet Print) */}
       <div className="no-print">
-      {/* Tab 1: Shop Details + Live Header Preview */}
+      {/* Tab 1: Shop Details + AI Integration + Live Header Preview */}
       {activeTab === 'shop' && (
-        <>
-          <div className="form-card">
-            <div className="form-section-title">દુકાન / બિલ હેડર વિગતો</div>
-            <div className="form-row">
-              <div className="form-group">
-                <label>દુકાનનું નામ</label>
-                <input
-                  type="text"
-                  value={draft.shopName || ''}
-                  onChange={(e) => updateShop('shopName', e.target.value)}
-                  placeholder="દા.ત. Sofa Craft"
-                />
+        <div className="settings-shop-grid">
+          <div className="settings-col">
+            <div className="form-card settings-card-modern">
+              <div className="settings-card-header">
+                <div>
+                  <div className="form-section-title" style={{ marginBottom: 0, borderBottom: 'none', paddingBottom: 0 }}>
+                    દુકાન / બિલ હેડર વિગતો
+                  </div>
+                  <p className="settings-card-sub">ગ્રાહકને મોકલાતા PDF અને WhatsApp બિલ પર દેખાતી માહિતી</p>
+                </div>
               </div>
-              <div className="form-group">
-                <label>ટેગલાઇન</label>
-                <input
-                  type="text"
-                  value={draft.shopTagline || ''}
-                  onChange={(e) => updateShop('shopTagline', e.target.value)}
-                  placeholder="દા.ત. સોફા અને પડદા કોટેશન સિસ્ટમ"
-                />
+              <div className="form-row">
+                <div className="form-group">
+                  <label>દુકાનનું નામ</label>
+                  <input
+                    type="text"
+                    value={draft.shopName || ''}
+                    onChange={(e) => updateShop('shopName', e.target.value)}
+                    placeholder="દા.ત. Sofa Craft"
+                  />
+                </div>
+                <div className="form-group">
+                  <label>ટેગલાઇન</label>
+                  <input
+                    type="text"
+                    value={draft.shopTagline || ''}
+                    onChange={(e) => updateShop('shopTagline', e.target.value)}
+                    placeholder="દા.ત. સોફા અને પડદા કોટેશન સિસ્ટમ"
+                  />
+                </div>
+              </div>
+
+              <div className="form-row">
+                <div className="form-group">
+                  <label>ફોન નંબર (બિલ પર બતાવવા માટે)</label>
+                  <input
+                    type="text"
+                    value={draft.shopPhone || ''}
+                    onChange={(e) => updateShop('shopPhone', e.target.value)}
+                    placeholder="દા.ત. 7984083528"
+                  />
+                </div>
+                <div className="form-group">
+                  <label>સરનામું / શહેર</label>
+                  <input
+                    type="text"
+                    value={draft.shopAddress || ''}
+                    onChange={(e) => updateShop('shopAddress', e.target.value)}
+                    placeholder="દા.ત. અમદાવાદ"
+                  />
+                </div>
+              </div>
+
+              <div className="form-row single" style={{ marginBottom: 0 }}>
+                <div className="form-group">
+                  <label>બિલ નીચેની નોંધ (શરતો / નોટ)</label>
+                  <input
+                    type="text"
+                    value={draft.quoteNote || ''}
+                    onChange={(e) => updateShop('quoteNote', e.target.value)}
+                  />
+                </div>
               </div>
             </div>
 
-            <div className="form-row">
-              <div className="form-group">
-                <label>ફોન નંબર (બિલ પર બતાવવા માટે)</label>
-                <input
-                  type="text"
-                  value={draft.shopPhone || ''}
-                  onChange={(e) => updateShop('shopPhone', e.target.value)}
-                  placeholder="દા.ત. 7984083528"
-                />
-              </div>
-              <div className="form-group">
-                <label>સરનામું / શહેર</label>
-                <input
-                  type="text"
-                  value={draft.shopAddress || ''}
-                  onChange={(e) => updateShop('shopAddress', e.target.value)}
-                  placeholder="દા.ત. અમદાવાદ"
-                />
-              </div>
-            </div>
-
-            <div className="form-row single" style={{ marginBottom: 0 }}>
-              <div className="form-group">
-                <label>બિલ નીચેની નોંધ (શરતો / નોટ)</label>
-                <input
-                  type="text"
-                  value={draft.quoteNote || ''}
-                  onChange={(e) => updateShop('quoteNote', e.target.value)}
-                />
+            <div className="form-card settings-card-modern settings-bill-preview-card">
+              <div className="form-section-title">બિલ અને PDF હેડર પ્રિવ્યૂ</div>
+              <div className="settings-receipt-preview">
+                <div className="logo-text">{draft.shopName || 'Sofa Craft'}</div>
+                <div className="sub">
+                  {draft.shopTagline || 'સોફા અને પડદા કોટેશન સિસ્ટમ'}
+                </div>
+                {(draft.shopPhone || draft.shopAddress) && (
+                  <div className="sub meta">
+                    {[draft.shopPhone, draft.shopAddress].filter(Boolean).join(' · ')}
+                  </div>
+                )}
               </div>
             </div>
           </div>
 
-          <div className="form-card">
-            <div className="form-section-title">બિલ અને PDF હેડર પ્રિવ્યૂ</div>
-            <div className="quote-view-header" style={{ padding: '12px 0 14px', marginBottom: 0, borderBottom: 'none' }}>
-              <div className="logo-text">{draft.shopName || 'Sofa Craft'}</div>
-              <div className="sub">
-                {draft.shopTagline || 'સોફા અને પડદા કોટેશન સિસ્ટમ'}
+          <div className="settings-col">
+            <div className="form-card settings-card-modern settings-ai-card">
+              <div className="settings-card-header">
+                <div>
+                  <div className="form-section-title" style={{ marginBottom: 0, borderBottom: 'none', paddingBottom: 0, display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <SparklesIcon size={16} />
+                    <span>AI સહાયક (Google Gemini API)</span>
+                  </div>
+                  <p className="settings-card-sub">
+                    ચિઠ્ઠી સ્કેન, વોઇસ નોટ અને રૂમ ફોટો કલર સલાહ માટે
+                  </p>
+                </div>
+                <span className={`settings-ai-badge ${hasAiKey ? 'ready' : ''}`}>
+                  {hasAiKey ? '✓ Key સેટ છે' : 'Key બાકી'}
+                </span>
               </div>
-              {(draft.shopPhone || draft.shopAddress) && (
-                <div className="sub" style={{ marginTop: '4px' }}>
-                  {[draft.shopPhone, draft.shopAddress].filter(Boolean).join(' · ')}
+
+              <div className="form-group" style={{ marginBottom: '12px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <label htmlFor="ai-studio-setting">Gemini API Key</label>
+                  <a
+                    href="https://aistudio.google.com/apikey"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="settings-ai-link"
+                  >
+                    મફત Key મેળવો ↗
+                  </a>
+                </div>
+                <div className="settings-key-input-wrap">
+                  {!showAiKey && !editingAiKey && hasAiKey ? (
+                    <div
+                      role="textbox"
+                      tabIndex={0}
+                      aria-label="Gemini API Key"
+                      className="settings-key-mask-box"
+                      onClick={() => {
+                        setEditingAiKey(true);
+                        setTimeout(() => aiInputRef.current?.focus(), 0);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setEditingAiKey(true);
+                          setTimeout(() => aiInputRef.current?.focus(), 0);
+                        }
+                      }}
+                    >
+                      <span>
+                        {`${String(draft.ai?.geminiApiKey || '').slice(0, 4)}••••••••••••${String(draft.ai?.geminiApiKey || '').slice(-4)}`}
+                      </span>
+                    </div>
+                  ) : (
+                    <textarea
+                      ref={aiInputRef}
+                      id="ai-studio-setting"
+                      name="studio_config_ref"
+                      rows={1}
+                      className="settings-studio-textarea"
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={draft.ai?.geminiApiKey || ''}
+                      placeholder="અહીં Key પેસ્ટ કરો (દા.ત. AIza...)"
+                      onFocus={() => setEditingAiKey(true)}
+                      onBlur={() => setEditingAiKey(false)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') e.preventDefault();
+                      }}
+                      onChange={(e) => {
+                        const cleanKey = e.target.value.replace(/[\r\n]+/g, '');
+                        const nextAi = {
+                          ...(draft.ai || {}),
+                          geminiApiKey: cleanKey,
+                        };
+                        setAiTestMsg(null);
+                        setDraft((prev) => ({ ...prev, ai: nextAi }));
+                        onSaveAi?.(nextAi);
+                      }}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    className="settings-key-eye-btn"
+                    onClick={() => {
+                      setShowAiKey((p) => !p);
+                      setEditingAiKey(true);
+                    }}
+                  >
+                    {showAiKey ? 'છુપાવો' : 'જુઓ'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="form-group" style={{ marginBottom: '12px' }}>
+                <label>AI મોડેલ પસંદ કરો</label>
+                <div className="tab-group" style={{ marginBottom: 0 }}>
+                  {GEMINI_MODELS.map((m) => {
+                    const active = (draft.ai?.model || DEFAULT_GEMINI_MODEL) === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        className={`tab ${active ? 'active' : ''}`}
+                        onClick={() => {
+                          const nextAi = { ...(draft.ai || {}), model: m.id };
+                          setAiTestMsg(null);
+                          setDraft((prev) => ({ ...prev, ai: nextAi }));
+                          onSaveAi?.(nextAi);
+                        }}
+                      >
+                        {m.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="settings-ai-footer">
+                <span className="settings-privacy-note">
+                  🔒 Key ફક્ત તમારા જ બ્રાઉઝર/ડિવાઇસમાં સેવ રહે છે.
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  disabled={testingAi || !hasAiKey}
+                  style={{ padding: '7px 14px', fontSize: '12.5px' }}
+                  onClick={async () => {
+                    setTestingAi(true);
+                    setAiTestMsg(null);
+                    try {
+                      const ok = await testGeminiConnection(
+                        draft.ai?.geminiApiKey,
+                        draft.ai?.model
+                      );
+                      const msg = ok ? 'Gemini AI કનેક્શન સફળ!' : 'કનેક્શન તપાસો.';
+                      setAiTestMsg({ ok, text: msg });
+                      if (showToast) showToast(msg);
+                    } catch (err) {
+                      const errText = err.message || 'કનેક્શન નિષ્ફળ ગયું.';
+                      setAiTestMsg({ ok: false, text: errText });
+                      if (showToast) showToast(errText);
+                    } finally {
+                      setTestingAi(false);
+                    }
+                  }}
+                >
+                  {testingAi ? 'તપાસ ચાલુ...' : 'કનેક્શન ટેસ્ટ'}
+                </button>
+              </div>
+
+              {aiTestMsg && (
+                <div className={`settings-ai-feedback ${aiTestMsg.ok ? 'ok' : 'err'}`}>
+                  {aiTestMsg.text}
                 </div>
               )}
             </div>
           </div>
-        </>
+        </div>
       )}
 
       {/* Tab 2: Sofa, Cover & Reupholstery Rates */}
@@ -1161,53 +1398,29 @@ export default function SettingsPage({ settings, onSave, onBack, showToast }) {
       </div>
 
       {/* Bottom Actions */}
-      <div className="actions no-print">
+      <div className="settings-footer-actions no-print">
         <button
           type="button"
-          className="btn btn-primary"
+          className="btn btn-primary btn-full"
           onClick={handleSaveClick}
         >
           <CheckIcon size={17} />
           <span>સેટિંગ્સ સેવ કરો</span>
         </button>
-        <button
-          type="button"
-          className="btn btn-secondary"
-          onClick={handleReset}
-        >
-          <RestoreIcon size={17} />
-          <span>ડિફોલ્ટ રિસેટ કરો</span>
-        </button>
-        <button type="button" className="btn btn-outline" onClick={onBack}>
-          <span>પાછા જાઓ</span>
-        </button>
-      </div>
-
-      {/* Floating Unsaved Changes Save Bar */}
-      {hasChanges && (
-        <div className="settings-sticky-bar no-print">
-          <span className="ssb-text">● ફેરફારો સેવ કરવા બાકી છે</span>
-          <div className="ssb-actions">
-            <button
-              type="button"
-              className="btn btn-outline"
-              style={{ padding: '7px 12px', minHeight: '36px', fontSize: '12.5px' }}
-              onClick={handleDiscardChanges}
-            >
-              રદ કરો
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              style={{ padding: '7px 14px', minHeight: '36px', fontSize: '12.5px' }}
-              onClick={handleSaveClick}
-            >
-              <CheckIcon size={15} />
-              <span>સેવ કરો</span>
-            </button>
-          </div>
+        <div className="settings-footer-subrow">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={handleReset}
+          >
+            <RestoreIcon size={16} />
+            <span>ડિફોલ્ટ રિસેટ કરો</span>
+          </button>
+          <button type="button" className="btn btn-outline" onClick={onBack}>
+            <span>પાછા જાઓ</span>
+          </button>
         </div>
-      )}
+      </div>
 
       <ConfirmModal
         open={Boolean(confirmState)}

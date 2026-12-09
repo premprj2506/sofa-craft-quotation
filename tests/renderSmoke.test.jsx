@@ -11,6 +11,16 @@ import QuotationsList from '../src/components/quotations/QuotationsList';
 import QuotationDetail from '../src/components/quotations/QuotationDetail';
 import CurtainDetail from '../src/components/curtains/CurtainDetail';
 import SettingsPage from '../src/components/common/SettingsPage';
+import AiAssistantPage from '../src/components/ai/AiAssistantPage';
+import App from '../src/App';
+import StandardServiceForm from '../src/components/sofa/StandardServiceForm';
+import ReupholsteryForm from '../src/components/sofa/ReupholsteryForm';
+import BedForm from '../src/components/sofa/BedForm';
+import CoverForm from '../src/components/sofa/CoverForm';
+import MattressWizard from '../src/components/sofa/MattressWizard';
+import AdjustmentsForm from '../src/components/sofa/AdjustmentsForm';
+import LiveTotalsCard from '../src/components/sofa/LiveTotalsCard';
+import QuotationPreview from '../src/components/quotations/QuotationPreview';
 import MobileStickyBar from '../src/components/common/MobileStickyBar';
 import { DEFAULT_SETTINGS } from '../src/utils/settings';
 import { calculateBedbackMaterial } from '../src/utils/bedMaterialCalculator';
@@ -172,6 +182,23 @@ describe('Full component render & edge-case smoke suite', () => {
     expect(settingsHtml).toContain('રેટ શીટ પ્રિન્ટ (A4)');
     expect(settingsHtml).toContain('Excel અપલોડ');
     expect(settingsHtml).toContain('rate-sheet-print-only');
+    expect(settingsHtml).toContain('AI સહાયક (Google Gemini API)');
+
+    const aiHtml = renderToStaticMarkup(
+      createElement(AiAssistantPage, {
+        settings: DEFAULT_SETTINGS,
+        onBackToHome: noop,
+        onOpenSettings: noop,
+        onApplySofaMaterial: noop,
+        onApplyBedMaterial: noop,
+        onApplyCurtains: noop,
+        onSetCustomer: noop,
+        showToast: vi.fn(),
+      })
+    );
+    expect(aiHtml).toContain('AI સહાયક');
+    expect(aiHtml).toContain('ચિઠ્ઠી / વોઇસ સ્કેનર');
+    expect(aiHtml).toContain('રૂમ ફોટો કલર સલાહ');
 
     const stickyHtml = renderToStaticMarkup(
       createElement(MobileStickyBar, {
@@ -261,5 +288,106 @@ describe('Full component render & edge-case smoke suite', () => {
     expect(horizSvg).toContain('72&quot;×4&quot;');
     expect(horizSvg).toContain('કવરેજ 100%');
     expect(horizSvg).not.toContain('bedback-diagram-pill warn');
+  });
+
+  it('renders App and all quote/form components with zero console errors or React warnings', () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    try {
+      const appHtml = renderToStaticMarkup(createElement(App));
+      expect(appHtml).toContain('નવું કોટેશન અને ગણતરી');
+
+      renderToStaticMarkup(
+        createElement(StandardServiceForm, {
+          selectedService: 'sofa',
+          sofaCompany: 'kurlon',
+          setSofaCompany: noop,
+          sofaType: 'structure',
+          setSofaType: noop,
+          formData: { feet: 10, rate: 1950 },
+          onChangeField: noop,
+          settings: DEFAULT_SETTINGS,
+        })
+      );
+      renderToStaticMarkup(
+        createElement(ReupholsteryForm, {
+          formData: { labour: '16+200', kapad_rate: 450, kapad_qty: 2 },
+          onChangeField: noop,
+        })
+      );
+      renderToStaticMarkup(
+        createElement(BedForm, {
+          bedType: 'bed',
+          setBedType: noop,
+          formData: { labour: '500', kapad_rate: 450, kapad_qty: 2 },
+          onChangeField: noop,
+          settings: DEFAULT_SETTINGS,
+        })
+      );
+      renderToStaticMarkup(
+        createElement(CoverForm, {
+          coverType: 'sponge',
+          setCoverType: noop,
+          formData: { labour: '200*5' },
+          onChangeField: noop,
+        })
+      );
+      [1, 2, 3].forEach((step) => {
+        renderToStaticMarkup(
+          createElement(MattressWizard, {
+            mattressStep: step,
+            setMattressStep: noop,
+            mattressCompany: 'sleepwell',
+            setMattressCompany: noop,
+            mattressThickness: '4inch',
+            setMattressThickness: noop,
+            mattressWarranty: '10year',
+            setMattressWarranty: noop,
+            formData: { width: 72, height: 60, rate: 240 },
+            onChangeField: noop,
+            onBackToServices: noop,
+            settings: DEFAULT_SETTINGS,
+          })
+        );
+      });
+      renderToStaticMarkup(
+        createElement(AdjustmentsForm, {
+          commission: 0,
+          gst: 0,
+          discount: 0,
+          advance: 0,
+          status: 'pending',
+          onChangeAdjustment: noop,
+        })
+      );
+      renderToStaticMarkup(
+        createElement(LiveTotalsCard, {
+          totals: { sub: 1000, commission: 0, disc: 0, gstAmt: 0, grand: 1000 },
+        })
+      );
+      renderToStaticMarkup(
+        createElement(QuotationPreview, {
+          customerName: 'નરેશભાઈ',
+          customerPhone: '7984083528',
+          quotationDate: '2026-12-09',
+          service: { id: 'sofa', label: 'સોફા બનાવટ' },
+          serviceLabel: 'સોફા બનાવટ',
+          breakdown: SAMPLE_SOFA_QUOTE.breakdown,
+          totals: SAMPLE_SOFA_QUOTE.totals,
+          settings: DEFAULT_SETTINGS,
+          onSave: noop,
+          onEdit: noop,
+          onPrint: noop,
+          showToast: vi.fn(),
+        })
+      );
+
+      expect(errSpy).not.toHaveBeenCalled();
+      expect(warnSpy).not.toHaveBeenCalled();
+    } finally {
+      errSpy.mockRestore();
+      warnSpy.mockRestore();
+    }
   });
 });

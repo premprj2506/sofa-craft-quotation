@@ -88,8 +88,16 @@ describe('whatsappShare builders & deep-link formatting', () => {
       { shopName: 'My Shop' }
     );
 
-    expect(msg).toContain('*My Shop — બેડ મટિરિયલ શીટ*');
-    expect(msg).toContain('4.50 મી.');
+    expect(msg).toBe(
+      [
+        '*બેડનું માપ : 6×5 ફૂટ*',
+        'જરૂરી મટિરિયલ:',
+        '* કુલ કાપડ : 4.50 મીટર',
+        '* 1" સ્પંચ: 1 શીટ (3×6)',
+        '* ફેવિકોલ: 1 લિટર',
+        '* સ્ટેપલર પિન: 2 બોક્સ',
+      ].join('\n')
+    );
   });
 
   it('normalizes 10-digit and 0-prefixed 11-digit Indian phone numbers in shareOnWhatsApp', () => {
@@ -130,7 +138,9 @@ describe('whatsappShare builders & deep-link formatting', () => {
       customerName: 'રમેશભાઈ પટેલ',
       settings: { shopName: 'My Shop' },
     });
-    expect(sofaMsg).toContain('👤 ગ્રાહક: રમેશભાઈ પટેલ');
+    expect(sofaMsg).toContain('*સોફાનું માપ : 8 ફૂટ · 2 હેન્ડલ*');
+    expect(sofaMsg).toContain('જરૂરી મટિરિયલ (રમેશભાઈ પટેલ):');
+    expect(sofaMsg).toContain('* કુલ કાપડ : 5.50 મીટર');
 
     const multiBedMsg = buildBedMaterialWhatsAppMessage(
       {
@@ -159,9 +169,13 @@ describe('whatsappShare builders & deep-link formatting', () => {
       },
       { shopName: 'My Shop' }
     );
-    expect(multiBedMsg).toContain('👤 ગ્રાહક: રમેશભાઈ પટેલ');
-    expect(multiBedMsg).toContain('માસ્ટર રૂમ');
-    expect(multiBedMsg).toContain('કુલ કાપડ: *7.20 મી.*');
+    expect(multiBedMsg).toContain('*બેડ / હેડબોર્ડ માપ : 1 ભાગ*');
+    expect(multiBedMsg).toContain('જરૂરી મટિરિયલ (રમેશભાઈ પટેલ):');
+    expect(multiBedMsg).toContain('* કુલ કાપડ : 7.20 મીટર');
+    expect(multiBedMsg).toContain('* 1" સ્પંચ: 3 શીટ (3×6)');
+    expect(multiBedMsg).toContain('* 2" ફોમ: 2 શીટ');
+    expect(multiBedMsg).toContain('* ફેવિકોલ: 4 લિટર');
+    expect(multiBedMsg).toContain('* સ્ટેપલર પિન: 6 બોક્સ');
   });
 
   describe('shareWithOptions', () => {

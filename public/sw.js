@@ -1,6 +1,6 @@
 const RAW_CACHE_VERSION = '__SOFA_CRAFT_CACHE_VERSION__';
 const CACHE_NAME = RAW_CACHE_VERSION.startsWith('__')
-  ? 'sofa-craft-v6'
+  ? 'sofa-craft-v7'
   : RAW_CACHE_VERSION;
 const FONT_CACHE_NAME = 'sofa-craft-fonts-v1';
 
@@ -9,10 +9,10 @@ const SHELL_ASSETS = [
   '/index.html',
   '/manifest.webmanifest',
   '/icon-192.png',
-  '/icon-192.png?v=4',
+  '/icon-192.png?v=5',
   '/icon-512.png',
   '/icon-maskable-512.png',
-  '/favicon.svg?v=4',
+  '/favicon.svg?v=5',
 ];
 
 const BUILT_ASSETS = /* __PRECACHE_ASSETS__ */ [];

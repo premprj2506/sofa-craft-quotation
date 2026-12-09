@@ -144,6 +144,10 @@ export const DEFAULT_SETTINGS = {
     curtains: buildDefaultCurtainRates(),
   },
   materialDefaults: { ...DEFAULT_MATERIAL_DEFAULTS },
+  ai: {
+    geminiApiKey: '',
+    model: 'gemini-3.5-flash-lite',
+  },
 };
 
 export function normalizeSettings(parsed) {
@@ -225,11 +229,25 @@ export function normalizeSettings(parsed) {
       ...(parsed.materialDefaults || {}),
       madarpatPano: parsed.materialDefaults?.madarpatPano === '90' ? '90' : '60',
     },
+    ai: {
+      geminiApiKey: String(parsed.ai?.geminiApiKey || '').trim(),
+      model: (() => {
+        const raw = String(parsed.ai?.model || 'gemini-3.5-flash-lite').trim();
+        if (raw === 'gemini-2.5-flash' || raw === 'gemini-2.0-flash' || !raw) {
+          return 'gemini-3.5-flash-lite';
+        }
+        if (raw === 'gemini-2.5-pro') return 'gemini-3.6-flash';
+        return raw;
+      })(),
+    },
   };
 }
 
 export function loadSettings() {
   try {
+    if (typeof localStorage === 'undefined') {
+      return structuredClone(DEFAULT_SETTINGS);
+    }
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return structuredClone(DEFAULT_SETTINGS);
     const parsed = JSON.parse(raw);
@@ -242,6 +260,7 @@ export function loadSettings() {
 
 export function saveSettings(settings) {
   try {
+    if (typeof localStorage === 'undefined') return false;
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
     return true;
   } catch (e) {

@@ -147,6 +147,20 @@ export function useQuotations({
     if (!stayOnPage) goToPage('home');
   };
 
+  const handleSaveAiSettings = (aiPatch) => {
+    setSettings((prev) => {
+      const next = normalizeSettings({
+        ...prev,
+        ai: {
+          ...(prev.ai || {}),
+          ...(aiPatch || {}),
+        },
+      });
+      saveSettings(next);
+      return next;
+    });
+  };
+
   const handleUpdateMaterialDefaults = (patch) => {
     setSettings((prev) => {
       const next = normalizeSettings({
@@ -184,7 +198,17 @@ export function useQuotations({
     let okSettings = true;
     let nextSettings = null;
     if (okSofa && okCurtain && backup.settings) {
-      nextSettings = normalizeSettings(backup.settings);
+      const mergedBackupSettings = {
+        ...backup.settings,
+        ai: {
+          ...(prevSettings?.ai || {}),
+          ...(backup.settings?.ai || {}),
+          geminiApiKey:
+            String(backup.settings?.ai?.geminiApiKey || '').trim() ||
+            String(prevSettings?.ai?.geminiApiKey || '').trim(),
+        },
+      };
+      nextSettings = normalizeSettings(mergedBackupSettings);
       okSettings = saveSettings(nextSettings);
     }
 
@@ -227,6 +251,7 @@ export function useQuotations({
     handleUpdateCurtainQuoteMeta,
     handleEditCurtainQuote,
     handleSaveSettings,
+    handleSaveAiSettings,
     handleUpdateMaterialDefaults,
     handleImportBackup,
   };

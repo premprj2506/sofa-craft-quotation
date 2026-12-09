@@ -1,5 +1,4 @@
 import { resolveSectionDims } from '../../utils/sofaMaterialCalculator';
-import CollapsibleCard from '../common/CollapsibleCard';
 
 function isLShapePair(sections) {
   if (sections.length !== 2) return false;
@@ -174,12 +173,11 @@ export default function SofaLayoutDiagram({
       : `કુલ હેન્ડલ: ${handleCount} નંગ (1 ફૂટ/નંગ)`;
 
   return (
-    <CollapsibleCard
-      title="સોફાનો નકશો (લેઆઉટ)"
-      summary={`${sections.length} ભાગ · ${handleCount} હેન્ડલ`}
-      defaultOpenMobile={false}
-      className="diagram-card"
-    >
+    <div className="form-card diagram-card">
+      <div className="form-section-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <span>સોફાનો નકશો (લેઆઉટ)</span>
+        <span className="calc-meta-pill">{sections.length} ભાગ · {handleCount} હેન્ડલ</span>
+      </div>
       {isPresetSingleStraight && (
         <div className="diagram-wrap">
           <svg
@@ -465,6 +463,6 @@ export default function SofaLayoutDiagram({
             dimUnit={dimUnit}
           />
         )}
-    </CollapsibleCard>
+    </div>
   );
 }

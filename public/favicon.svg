@@ -1,31 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <defs>
-    <linearGradient id="sofaStudioBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#064e3b" />
-      <stop offset="55%" stop-color="#065f46" />
-      <stop offset="100%" stop-color="#059669" />
+    <linearGradient id="scLogoBg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#032623" />
+      <stop offset="52%" stop-color="#065f46" />
+      <stop offset="100%" stop-color="#0d9488" />
+    </linearGradient>
+    <radialGradient id="scLogoGlow" cx="50%" cy="44%" r="46%">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.26" />
+      <stop offset="100%" stop-color="#065f46" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="scGoldGrad" x1="14" y1="14" x2="50" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fef08a" />
+      <stop offset="50%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#fbbf24" />
+    </linearGradient>
+    <linearGradient id="scCushionGrad" x1="32" y1="20" x2="32" y2="35" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#a7f3d0" />
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="15" fill="url(#sofaStudioBg)" />
-  <rect
-    x="1.5"
-    y="1.5"
-    width="61"
-    height="61"
-    rx="13.5"
-    fill="none"
-    stroke="#ffffff"
-    stroke-opacity="0.14"
-    stroke-width="1.5"
-  />
-  <!-- Backrest cushion -->
-  <rect x="15" y="15" width="34" height="16" rx="6" fill="#a7f3d0" />
-  <!-- Seat deck -->
-  <rect x="14" y="33" width="36" height="11" rx="3.5" fill="#ffffff" />
-  <!-- Armrests -->
-  <rect x="9" y="25" width="9" height="19" rx="4.5" fill="#ffffff" />
-  <rect x="46" y="25" width="9" height="19" rx="4.5" fill="#ffffff" />
-  <!-- Legs -->
-  <rect x="15" y="45" width="5" height="5" rx="2" fill="#d1fae5" />
-  <rect x="44" y="45" width="5" height="5" rx="2" fill="#d1fae5" />
+  <rect width="64" height="64" rx="16" fill="url(#scLogoBg)" />
+  <rect width="64" height="64" rx="16" fill="url(#scLogoGlow)" />
+  <rect x="2.5" y="2.5" width="59" height="59" rx="13.5" stroke="url(#scGoldGrad)" stroke-opacity="0.32" stroke-width="0.9" />
+  <path d="M14.5 29.5 C14.5 14.5, 49.5 14.5, 49.5 29.5" stroke="url(#scGoldGrad)" stroke-opacity="0.82" stroke-width="1.4" stroke-linecap="round" />
+  <rect x="16.5" y="21" width="31" height="13.5" rx="5.5" fill="url(#scCushionGrad)" />
+  <line x1="26.8" y1="23.2" x2="26.8" y2="32.8" stroke="#065f46" stroke-opacity="0.22" stroke-width="1" stroke-linecap="round" />
+  <line x1="37.2" y1="23.2" x2="37.2" y2="32.8" stroke="#065f46" stroke-opacity="0.22" stroke-width="1" stroke-linecap="round" />
+  <rect x="14.5" y="34" width="35" height="9.2" rx="3.2" fill="#ffffff" />
+  <rect x="9.5" y="27" width="7.8" height="17" rx="3.9" fill="#ffffff" />
+  <rect x="46.7" y="27" width="7.8" height="17" rx="3.9" fill="#ffffff" />
+  <line x1="17.5" y1="30.5" x2="17.5" y2="42" stroke="#065f46" stroke-opacity="0.14" stroke-width="0.9" stroke-linecap="round" />
+  <line x1="46.5" y1="30.5" x2="46.5" y2="42" stroke="#065f46" stroke-opacity="0.14" stroke-width="0.9" stroke-linecap="round" />
+  <rect x="12" y="43.8" width="40" height="2.2" rx="1.1" fill="url(#scGoldGrad)" />
+  <path d="M16.2 46 L19.4 46 L18 51.2 L15 51.2 Z" fill="#fde68a" />
+  <path d="M44.6 46 L47.8 46 L49 51.2 L46 51.2 Z" fill="#fde68a" />
 </svg>

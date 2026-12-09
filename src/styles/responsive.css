@@ -412,11 +412,19 @@
   }
   .form-card input:not([type='checkbox']):not([type='radio']):not([type='file']):not(.sec-name-input),
   .form-card select,
+  .form-card textarea:not(.settings-studio-textarea),
   .form-group input,
-  .form-group select {
+  .form-group select,
+  .form-group textarea:not(.settings-studio-textarea) {
     padding: 6px 9px;
     min-height: 36px;
     font-size: 13.5px;
+  }
+  .form-group textarea.ai-note-textarea {
+    padding: 11px 12px;
+    min-height: 108px;
+    font-size: 14px;
+    line-height: 1.55;
   }
   .tab-group {
     display: flex;
@@ -497,6 +505,18 @@
   .header {
     padding: 10px 14px;
   }
+  .header-logo {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+  }
+  .header h1 {
+    font-size: 17.5px;
+  }
+  .header-subtitle {
+    font-size: 9px;
+    letter-spacing: 0.11em;
+  }
   .home-container {
     gap: 14px;
   }
@@ -508,8 +528,17 @@
   .studio-hero .page-title {
     font-size: 19px;
   }
+  .studio-hero-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
   .studio-hero-btn {
     width: 100%;
+    padding: 8px 10px;
+    font-size: 12.5px;
+    justify-content: center;
   }
   .quote-view-header {
     margin: -14px -14px 16px;
@@ -785,6 +814,65 @@
   .customer-group-actions .btn,
   .backup-nudge-actions .btn {
     flex: 1 1 auto;
+  }
+  .settings-shop-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .settings-hero {
+    padding: 11px 12px;
+  }
+  .ai-hero-banner {
+    padding: 12px 13px;
+    border-radius: 14px;
+  }
+  .ai-hero-bar {
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .ai-hero-title {
+    font-size: 16px;
+  }
+  .ai-hero-sub {
+    font-size: 11.5px;
+  }
+  .ai-hero-status-col {
+    margin-left: auto;
+  }
+  .ai-mode-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .ai-mode-card {
+    padding: 9px 10px;
+    gap: 8px;
+  }
+  .ai-mode-icon {
+    width: 30px;
+    height: 30px;
+    font-size: 16px;
+  }
+  .ai-mode-copy strong {
+    font-size: 12px;
+  }
+  .ai-mode-copy span {
+    font-size: 10px;
+  }
+  .ai-upload-dropzone {
+    min-height: 135px;
+    padding: 10px;
+  }
+  .ai-empty-guide {
+    padding: 12px;
+  }
+  .ai-input-tools-row,
+  .ai-swatch-row {
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .ai-capture-tile {
+    padding: 9px;
+    gap: 8px;
   }
 }
 

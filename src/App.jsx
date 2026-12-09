@@ -36,9 +36,21 @@ import {
   parseAppHash,
   resolveInitialBootState,
 } from './utils/appRouting';
+import {
+  BED_MATERIAL_DRAFT_KEY,
+  CURTAIN_DRAFT_KEY,
+  MATERIAL_DRAFT_KEY,
+  saveStorageDraft,
+} from './utils/storage';
+import {
+  buildBedMaterialDraftFromAi,
+  buildCurtainDraftFromAi,
+  buildSofaMaterialDraftFromAi,
+} from './utils/aiGemini';
 import { fmt } from './utils/formatters';
 
 const SettingsPage = lazy(() => import('./components/common/SettingsPage'));
+const AiAssistantPage = lazy(() => import('./components/ai/AiAssistantPage'));
 const QuotationPreview = lazy(() => import('./components/quotations/QuotationPreview'));
 const QuotationsList = lazy(() => import('./components/quotations/QuotationsList'));
 const QuotationDetail = lazy(() => import('./components/quotations/QuotationDetail'));
@@ -64,6 +76,7 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState('');
   const [pendingTransfer, setPendingTransfer] = useState(null);
   const [editingCurtainCartState, setEditingCurtainCartState] = useState(null);
+  const [aiPrefillNonce, setAiPrefillNonce] = useState(0);
   const toastTimerRef = useRef(null);
 
   useEffect(() => {
@@ -432,7 +445,7 @@ export default function App() {
               key={
                 editingCurtainCartState?.cartItemId ||
                 quotes.editingCurtainState?.quote?.id ||
-                'new-curtain'
+                `new-curtain-${aiPrefillNonce}`
               }
               showToast={showToast}
               onBackToHome={() => {
@@ -472,6 +485,7 @@ export default function App() {
 
           {page === 'material' && (
             <MaterialCalculator
+              key={`mat-${aiPrefillNonce}`}
               onBackToHome={() => handleNavigate('home')}
               onSwitchCalculator={(target) => handleNavigate(target)}
               onTransferToQuote={requestMaterialTransfer}
@@ -485,6 +499,7 @@ export default function App() {
 
           {page === 'bedMaterial' && (
             <BedMaterialCalculator
+              key={`bed-mat-${aiPrefillNonce}`}
               onBackToHome={() => handleNavigate('home')}
               onSwitchCalculator={(target) => handleNavigate(target)}
               onTransferToQuote={requestMaterialTransfer}
@@ -496,10 +511,67 @@ export default function App() {
             />
           )}
 
+          {page === 'ai' && (
+            <AiAssistantPage
+              settings={quotes.settings}
+              onBackToHome={() => handleNavigate('home')}
+              onOpenSettings={() => handleNavigate('settings')}
+              onSetCustomer={(cust) => {
+                if (cust?.name) builder.handleCustomerChange('customerName', cust.name);
+                if (cust?.phone) builder.handleCustomerChange('customerPhone', cust.phone);
+              }}
+              onApplySofaMaterial={(parsedSofa, cust) => {
+                if (cust?.name) builder.handleCustomerChange('customerName', cust.name);
+                if (cust?.phone) builder.handleCustomerChange('customerPhone', cust.phone);
+                const draftObj = buildSofaMaterialDraftFromAi(parsedSofa, quotes.settings);
+                if (draftObj) {
+                  saveStorageDraft(MATERIAL_DRAFT_KEY, draftObj);
+                  setAiPrefillNonce((n) => n + 1);
+                  showToast('AI માપ સોફા મટિરિયલમાં ભરાઈ ગયા!');
+                  handleNavigate('material');
+                }
+              }}
+              onApplyBedMaterial={(parsedBed, cust) => {
+                if (cust?.name) builder.handleCustomerChange('customerName', cust.name);
+                if (cust?.phone) builder.handleCustomerChange('customerPhone', cust.phone);
+                const draftObj = buildBedMaterialDraftFromAi(parsedBed);
+                if (draftObj) {
+                  saveStorageDraft(BED_MATERIAL_DRAFT_KEY, draftObj);
+                  setAiPrefillNonce((n) => n + 1);
+                  showToast('AI માપ બેડ મટિરિયલમાં ભરાઈ ગયા!');
+                  handleNavigate('bedMaterial');
+                }
+              }}
+              onApplyCurtains={(curtainsList, cust) => {
+                if (cust?.name) builder.handleCustomerChange('customerName', cust.name);
+                if (cust?.phone) builder.handleCustomerChange('customerPhone', cust.phone);
+                const draftObj = buildCurtainDraftFromAi(
+                  curtainsList,
+                  {
+                    name: cust?.name || builder.customerName,
+                    phone: cust?.phone || builder.customerPhone,
+                    date: builder.quotationDate,
+                  },
+                  quotes.settings
+                );
+                if (draftObj) {
+                  quotes.setEditingCurtainState(null);
+                  setEditingCurtainCartState(null);
+                  saveStorageDraft(CURTAIN_DRAFT_KEY, draftObj);
+                  setAiPrefillNonce((n) => n + 1);
+                  showToast(`${curtainsList.length} બારીના માપ પડદામાં ભરાઈ ગયા!`);
+                  handleNavigate('curtains');
+                }
+              }}
+              showToast={showToast}
+            />
+          )}
+
           {page === 'settings' && (
             <SettingsPage
               settings={quotes.settings}
               onSave={quotes.handleSaveSettings}
+              onSaveAi={quotes.handleSaveAiSettings}
               onBack={() => handleNavigate('home')}
               showToast={showToast}
             />

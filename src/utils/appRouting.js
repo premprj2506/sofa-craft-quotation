@@ -15,6 +15,7 @@ export const VALID_PAGES = new Set([
   'curtains',
   'material',
   'bedMaterial',
+  'ai',
   'settings',
 ]);
 

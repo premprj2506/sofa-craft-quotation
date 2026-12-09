@@ -1059,12 +1059,18 @@ export default function MaterialCalculator({
                       aria-expanded={showCustomSizes}
                       onClick={() => setShowCustomSizes((prev) => !prev)}
                     >
-                      <span>ફોમ અને પટ્ટીના માપ (ઇંચ)</span>
-                      <span className="calc-advanced-meta">
-                        4": {num(seatDepthInches)}" · 2": {num(tekoHeightInches)}"
-                        {tekoMode !== 'lining12mm' ? ` · 1": ${num(foam1TekoWidthInches)}"` : ''}
-                        {' · '}માદર: {num(madarpatHandleInches)}"
-                        {showCustomSizes ? ' ▲' : ' ▼'}
+                      <span className="calc-advanced-title">ફોમ અને પટ્ટીના માપ (ઇંચ)</span>
+                      <span className="calc-advanced-right">
+                        {!showCustomSizes && (
+                          <span className="calc-advanced-meta">
+                            4":{num(seatDepthInches)}" · 2":{num(tekoHeightInches)}"
+                            {tekoMode !== 'lining12mm' ? ` · 1":${num(foam1TekoWidthInches)}"` : ''}
+                            {' · '}હેન્ડલ:{num(madarpatHandleInches)}"
+                          </span>
+                        )}
+                        <span className="calc-advanced-chevron" aria-hidden="true">
+                          {showCustomSizes ? '▲' : '▼'}
+                        </span>
                       </span>
                     </button>
                     {isCustomSizeModified && (
@@ -1080,12 +1086,13 @@ export default function MaterialCalculator({
 
                   {showCustomSizes && (
                     <div className="calc-advanced-body">
-                      <div className="form-row" style={{ marginBottom: 0 }}>
+                      <div className="form-row calc-advanced-grid" style={{ marginBottom: 0 }}>
                         <div className="form-group">
-                          <label>
-                            4" બેઠક પહોળાઈ (ઇંચ · {foam4.seatDepthFt}')
+                          <label htmlFor="calc-seat-depth">
+                            4" બેઠક પહોળાઈ ({foam4.seatDepthFt}')
                           </label>
                           <input
+                            id="calc-seat-depth"
                             type="number"
                             inputMode="decimal"
                             min="0"
@@ -1101,10 +1108,11 @@ export default function MaterialCalculator({
                           />
                         </div>
                         <div className="form-group">
-                          <label>
-                            2" ટેકો ઊંચાઈ (ઇંચ · સામાન્ય {DEFAULT_TEKO_HEIGHT_INCHES}")
+                          <label htmlFor="calc-teko-height">
+                            2" ટેકો ઊંચાઈ (સામાન્ય {DEFAULT_TEKO_HEIGHT_INCHES}")
                           </label>
                           <input
+                            id="calc-teko-height"
                             type="number"
                             inputMode="decimal"
                             min="0"
@@ -1119,14 +1127,12 @@ export default function MaterialCalculator({
                             }}
                           />
                         </div>
-                      </div>
-
-                      <div className="form-row" style={{ marginBottom: 0 }}>
                         <div className="form-group">
-                          <label>
-                            માદરપાટ · હેન્ડલ માપ (ઇંચ · સામાન્ય {MADARPAT_HANDLE_INCHES_DEFAULT}")
+                          <label htmlFor="calc-madarpat-handle">
+                            માદરપાટ હેન્ડલ (સામાન્ય {MADARPAT_HANDLE_INCHES_DEFAULT}")
                           </label>
                           <input
+                            id="calc-madarpat-handle"
                             type="number"
                             inputMode="decimal"
                             min="0"
@@ -1143,10 +1149,11 @@ export default function MaterialCalculator({
                         </div>
                         {tekoMode !== 'lining12mm' ? (
                           <div className="form-group">
-                            <label>
-                              1" ટેકો પટ્ટો પહોળાઈ (ઇંચ · સામાન્ય {FOAM1_TEKO_WIDTH_DEFAULT}")
+                            <label htmlFor="calc-foam1-teko-width">
+                              1" ટેકો પટ્ટો (સામાન્ય {FOAM1_TEKO_WIDTH_DEFAULT}")
                             </label>
                             <input
+                              id="calc-foam1-teko-width"
                               type="number"
                               inputMode="decimal"
                               min="0"
@@ -1163,15 +1170,16 @@ export default function MaterialCalculator({
                           </div>
                         ) : (
                           <div className="calc-fixed-note">
-                            <span>1" બેઠક પહોળાઈ (નક્કી માપ)</span>
-                            <strong>36" (પૂરી સીટ)</strong>
+                            <span>1" બેઠક પહોળાઈ</span>
+                            <strong>36" (પૂરી સીટ · નક્કી)</strong>
                           </div>
                         )}
                       </div>
 
                       {tekoMode !== 'lining12mm' && (
-                        <div className="dim-hint-text" style={{ alignSelf: 'center', paddingTop: '14px' }}>
-                          1" બેઠક પહોળાઈ: <strong>36" (નક્કી માપ)</strong>
+                        <div className="calc-fixed-strip">
+                          <span>1" બેઠક પહોળાઈ (નક્કી માપ):</span>
+                          <strong>36" (પૂરી સીટ)</strong>
                         </div>
                       )}
                     </div>

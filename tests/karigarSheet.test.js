@@ -46,13 +46,14 @@ describe('karigarSheet & WhatsApp formatting', () => {
     expect(byId.stapler.qty).toBe('4 નંગ');
 
     const msg = buildKarigarWhatsAppMessage(params);
-    expect(msg).toContain('*૧) કાપડ કટિંગ');
-    expect(msg).toContain('*૨) જરૂરી મટિરિયલ:*');
-    expect(msg).toContain('• 4" સ્પંચ:');
-    expect(msg).toContain('• ફેવિકોલ: *4 લિટર*');
-    expect(msg).toContain('• સ્ટેપલર પિન: *4 નંગ*');
+    expect(msg).toContain('*સોફાનું માપ : 16 ફૂટ · 4 હેન્ડલ*');
+    expect(msg).toContain('જરૂરી મટિરિયલ:\n* કુલ કાપડ : ');
+    expect(msg).toContain('* 4" સ્પંચ:');
+    expect(msg).toContain('* ફેવિકોલ: 4 લિટર');
+    expect(msg).toContain('* સ્ટેપલર પિન: 4 નંગ');
     expect(msg).not.toContain('ખાલી');
     expect(msg).not.toContain('અ)');
+    expect(msg).not.toContain('*૧) કાપડ કટિંગ');
   });
 
   it('omits empty materials cleanly in sofa_cover mode', () => {
@@ -83,7 +84,12 @@ describe('karigarSheet & WhatsApp formatting', () => {
     expect(sheet.materialRows).toEqual([]);
 
     const msg = buildKarigarWhatsAppMessage(params);
-    expect(msg).not.toContain('*૨) જરૂરી મટિરિયલ:*');
-    expect(msg).toContain('કુલ કવર કાપડ');
+    expect(msg).toBe(
+      [
+        '*સોફાનું માપ : 16 ફૂટ · 4 હેન્ડલ*',
+        'જરૂરી મટિરિયલ:',
+        `* કુલ કવર કાપડ : ${calc.coverKapad.totalMeters.toFixed(2)} મીટર`,
+      ].join('\n')
+    );
   });
 });

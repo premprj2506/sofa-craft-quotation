@@ -10,6 +10,7 @@ import {
   ServiceIcon,
   ArrowRightIcon,
   QuotesIcon,
+  SparklesIcon,
 } from '../common/Icons';
 
 export default function ServiceGrid({
@@ -54,6 +55,14 @@ export default function ServiceGrid({
         </div>
 
         <div className="studio-hero-actions">
+          <button
+            type="button"
+            className="btn studio-hero-btn"
+            onClick={() => onNavigate('ai')}
+          >
+            <SparklesIcon size={16} />
+            <span>AI સહાયક</span>
+          </button>
           <button
             type="button"
             className="btn studio-hero-btn"
