@@ -1793,9 +1793,13 @@
 .settings-nav-wrap {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 5px;
   overflow-x: auto;
-  padding: 4px 2px 6px;
+  padding: 5px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
   scrollbar-width: none;
 }
 
@@ -1804,45 +1808,70 @@
 }
 
 .settings-nav-pill {
+  flex: 1 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--text2);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  transition: all 0.15s ease;
-  box-shadow: var(--shadow-sm);
+  transition: all 0.16s ease;
 }
 
-.settings-nav-pill:hover {
-  border-color: var(--accent);
-  color: var(--text);
+.settings-nav-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.82;
+  transition: opacity 0.16s ease;
+}
+
+.settings-nav-pill:hover:not(.active) {
+  background: var(--surface-soft);
+  color: var(--brand-forest);
+}
+
+.settings-nav-pill:hover:not(.active) .settings-nav-icon {
+  opacity: 1;
 }
 
 .settings-nav-pill.active {
-  background: var(--brand-forest);
-  border-color: var(--brand-forest);
+  background: linear-gradient(135deg, var(--brand-forest) 0%, var(--accent) 100%);
+  border-color: rgba(4, 120, 87, 0.25);
   color: #ffffff;
-  box-shadow: 0 4px 12px rgba(29, 122, 95, 0.22);
+  box-shadow: 0 4px 12px rgba(6, 95, 70, 0.24);
 }
 
-.settings-nav-pill.purple.active {
-  background: #6d28d9;
-  border-color: #6d28d9;
-  box-shadow: 0 4px 12px rgba(109, 40, 217, 0.22);
+.settings-nav-pill.active .settings-nav-icon {
+  opacity: 1;
 }
 
-.settings-nav-pill.maroon.active {
-  background: var(--curtain-maroon);
-  border-color: var(--curtain-maroon);
-  box-shadow: 0 4px 12px rgba(157, 23, 77, 0.22);
+.settings-nav-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface2);
+  color: var(--text2);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-nav-pill.active .settings-nav-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
 }
 
 .settings-shop-grid {

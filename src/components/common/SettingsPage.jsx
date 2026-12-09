@@ -22,12 +22,17 @@ import {
 } from '../../utils/aiGemini';
 import {
   ArrowLeftIcon,
+  BedIcon,
   CheckIcon,
   CopyIcon,
+  CurtainIcon,
   DownloadIcon,
+  HomeIcon,
+  MattressIcon,
   PlusIcon,
   PrintIcon,
   RestoreIcon,
+  SofaIcon,
   SparklesIcon,
   TrashIcon,
   UploadIcon,
@@ -575,7 +580,7 @@ export default function SettingsPage({
         </div>
       </div>
 
-      {/* Category Navigation Pills */}
+      {/* Category Navigation Segmented Bar */}
       <div className="settings-nav-wrap no-print" role="tablist" aria-label="સેટિંગ્સ વિભાગો">
         <button
           type="button"
@@ -584,7 +589,9 @@ export default function SettingsPage({
           className={`settings-nav-pill ${activeTab === 'shop' ? 'active' : ''}`}
           onClick={() => setActiveTab('shop')}
         >
-          <span>🏪</span>
+          <span className="settings-nav-icon">
+            <HomeIcon size={16} />
+          </span>
           <span>દુકાન અને AI</span>
         </button>
         <button
@@ -594,7 +601,9 @@ export default function SettingsPage({
           className={`settings-nav-pill ${activeTab === 'sofa' ? 'active' : ''}`}
           onClick={() => setActiveTab('sofa')}
         >
-          <span>🛋️</span>
+          <span className="settings-nav-icon">
+            <SofaIcon size={16} />
+          </span>
           <span>સોફા અને કવર</span>
         </button>
         <button
@@ -604,27 +613,34 @@ export default function SettingsPage({
           className={`settings-nav-pill ${activeTab === 'bed' ? 'active' : ''}`}
           onClick={() => setActiveTab('bed')}
         >
-          <span>🛏️</span>
+          <span className="settings-nav-icon">
+            <BedIcon size={16} />
+          </span>
           <span>બેડ / હેડબોર્ડ</span>
         </button>
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === 'mattress'}
-          className={`settings-nav-pill purple ${activeTab === 'mattress' ? 'active' : ''}`}
+          className={`settings-nav-pill ${activeTab === 'mattress' ? 'active' : ''}`}
           onClick={() => setActiveTab('mattress')}
         >
-          <span>🧵</span>
-          <span>ગાદલા ({companies.length})</span>
+          <span className="settings-nav-icon">
+            <MattressIcon size={16} />
+          </span>
+          <span>ગાદલા</span>
+          <span className="settings-nav-count">{companies.length}</span>
         </button>
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === 'curtains'}
-          className={`settings-nav-pill maroon ${activeTab === 'curtains' ? 'active' : ''}`}
+          className={`settings-nav-pill ${activeTab === 'curtains' ? 'active' : ''}`}
           onClick={() => setActiveTab('curtains')}
         >
-          <span>🪟</span>
+          <span className="settings-nav-icon">
+            <CurtainIcon size={16} />
+          </span>
           <span>પડદા દરો</span>
         </button>
       </div>

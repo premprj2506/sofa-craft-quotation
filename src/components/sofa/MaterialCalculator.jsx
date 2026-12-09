@@ -203,19 +203,6 @@ export default function MaterialCalculator({
 
   const handleTotalMeasureChange = (val) => {
     const parsed = val === '' ? '' : Number(val);
-    if (dimUnit === 'in') {
-      setTotalInches(parsed);
-      if (parsed !== '' && !isNaN(parsed)) {
-        const targetShape = shape || 'straight';
-        if (!shape) setShape(targetShape);
-        const preset = generatePresetSections(parsed, targetShape, 'in');
-        setSections(preset.sections);
-        setHandleCount(preset.handleCount);
-        setTotalFeet(round2(Math.max(0, parsed) / 12));
-      }
-      return;
-    }
-
     setTotalFeet(parsed);
     if (parsed !== '' && !isNaN(parsed)) {
       const targetShape = shape || 'straight';
@@ -224,6 +211,8 @@ export default function MaterialCalculator({
       setSections(preset.sections);
       setHandleCount(preset.handleCount);
       setTotalInches(feetToInches(parsed));
+    } else {
+      setTotalInches('');
     }
   };
 
@@ -688,27 +677,21 @@ export default function MaterialCalculator({
               <>
                 <div className="calc-feet-bar">
                   <div className="form-group" style={{ marginBottom: 0 }}>
-                    <label>
-                      {dimUnit === 'in'
-                        ? 'સોફાનું કુલ માપ (ઇંચ · બેઠક + હેન્ડલ)'
-                        : 'સોફાનું કુલ માપ (ફૂટ · બેઠક + હેન્ડલ)'}
-                    </label>
+                    <label>સોફાનું કુલ માપ (ફૂટ · બેઠક + હેન્ડલ)</label>
                     <input
                       type="number"
                       inputMode="decimal"
                       min="0"
-                      step={dimUnit === 'in' ? '1' : '0.5'}
-                      value={dimUnit === 'in' ? totalInches : totalFeet}
-                      placeholder={dimUnit === 'in' ? 'દા.ત. 192' : 'દા.ત. 16'}
+                      step="0.5"
+                      value={totalFeet}
+                      placeholder="દા.ત. 16"
                       onChange={(e) => handleTotalMeasureChange(e.target.value)}
                     />
                   </div>
                   <div className="calc-feet-summary">
                     <span>સોફાનો સારાંશ</span>
                     <strong>
-                      {dimUnit === 'in'
-                        ? `${round2(seatFeetOnly * 12)}" બેઠક + ${num(handleCount) * 12}" હેન્ડલ = ${round2(totalSofaFeet * 12)}" (${totalSofaFeet}')`
-                        : `${seatFeetOnly}' બેઠક + ${num(handleCount)} હેન્ડલ = ${totalSofaFeet}' (${round2(totalSofaFeet * 12)}")`}
+                      {`${seatFeetOnly}' બેઠક + ${num(handleCount)} હેન્ડલ = ${totalSofaFeet}' (${round2(totalSofaFeet * 12)}")`}
                     </strong>
                   </div>
                 </div>
@@ -824,21 +807,23 @@ export default function MaterialCalculator({
                     <div className="form-row" style={{ marginBottom: 0 }}>
                       <div className="form-group">
                         <label>મોટો ભાગ ({dimUnit === 'in' ? 'ઇંચ' : 'ફૂટ'})</label>
-                        <input
-                          type="number"
-                          inputMode="decimal"
-                          min="0"
-                          step={dimUnit === 'in' ? '1' : '0.5'}
-                          value={getSecDimValue(sec, 'main')}
-                          onChange={(e) =>
-                            handleSectionDimChange(sec.id, 'main', e.target.value)
-                          }
-                        />
-                        {formatDimHint(getSecDimValue(sec, 'main'), dimUnit) && (
-                          <div className="dim-hint-text">
-                            {formatDimHint(getSecDimValue(sec, 'main'), dimUnit)}
-                          </div>
-                        )}
+                        <div className="dim-input-wrap">
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            min="0"
+                            step={dimUnit === 'in' ? '1' : '0.5'}
+                            value={getSecDimValue(sec, 'main')}
+                            onChange={(e) =>
+                              handleSectionDimChange(sec.id, 'main', e.target.value)
+                            }
+                          />
+                          {formatDimHint(getSecDimValue(sec, 'main'), dimUnit) && (
+                            <span className="dim-input-badge">
+                              {formatDimHint(getSecDimValue(sec, 'main'), dimUnit)}
+                            </span>
+                          )}
+                        </div>
                       </div>
                       <div className="form-group">
                         <label>
@@ -846,21 +831,23 @@ export default function MaterialCalculator({
                             ? 'ખૂણિયો (ઇંચ · સામાન્ય 30")'
                             : "ખૂણિયો (ફૂટ · સામાન્ય 2.5')"}
                         </label>
-                        <input
-                          type="number"
-                          inputMode="decimal"
-                          min="0"
-                          step={dimUnit === 'in' ? '1' : '0.5'}
-                          value={getSecDimValue(sec, 'corner')}
-                          onChange={(e) =>
-                            handleSectionDimChange(sec.id, 'corner', e.target.value)
-                          }
-                        />
-                        {formatDimHint(getSecDimValue(sec, 'corner'), dimUnit) && (
-                          <div className="dim-hint-text">
-                            {formatDimHint(getSecDimValue(sec, 'corner'), dimUnit)}
-                          </div>
-                        )}
+                        <div className="dim-input-wrap">
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            min="0"
+                            step={dimUnit === 'in' ? '1' : '0.5'}
+                            value={getSecDimValue(sec, 'corner')}
+                            onChange={(e) =>
+                              handleSectionDimChange(sec.id, 'corner', e.target.value)
+                            }
+                          />
+                          {formatDimHint(getSecDimValue(sec, 'corner'), dimUnit) && (
+                            <span className="dim-input-badge">
+                              {formatDimHint(getSecDimValue(sec, 'corner'), dimUnit)}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
                   ) : sec.type === 'lounger' ? (
@@ -872,21 +859,23 @@ export default function MaterialCalculator({
                               ? 'લોન્જર લંબાઈ (ઇંચ · સામાન્ય 66")'
                               : "લોન્જર લંબાઈ (ફૂટ · સામાન્ય 5.5')"}
                           </label>
-                          <input
-                            type="number"
-                            inputMode="decimal"
-                            min="0"
-                            step={dimUnit === 'in' ? '1' : '0.5'}
-                            value={getSecDimValue(sec, 'seat')}
-                            onChange={(e) =>
-                              handleSectionDimChange(sec.id, 'seat', e.target.value)
-                            }
-                          />
-                          {formatDimHint(getSecDimValue(sec, 'seat'), dimUnit) && (
-                            <div className="dim-hint-text">
-                              {formatDimHint(getSecDimValue(sec, 'seat'), dimUnit)}
-                            </div>
-                          )}
+                          <div className="dim-input-wrap">
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              min="0"
+                              step={dimUnit === 'in' ? '1' : '0.5'}
+                              value={getSecDimValue(sec, 'seat')}
+                              onChange={(e) =>
+                                handleSectionDimChange(sec.id, 'seat', e.target.value)
+                              }
+                            />
+                            {formatDimHint(getSecDimValue(sec, 'seat'), dimUnit) && (
+                              <span className="dim-input-badge">
+                                {formatDimHint(getSecDimValue(sec, 'seat'), dimUnit)}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
                       {purpose === 'full_sofa' && (
@@ -939,21 +928,23 @@ export default function MaterialCalculator({
                     <div className="form-row single" style={{ marginBottom: 0 }}>
                       <div className="form-group">
                         <label>બેઠક લંબાઈ ({dimUnit === 'in' ? 'ઇંચ' : 'ફૂટ'})</label>
-                        <input
-                          type="number"
-                          inputMode="decimal"
-                          min="0"
-                          step={dimUnit === 'in' ? '1' : '0.5'}
-                          value={getSecDimValue(sec, 'seat')}
-                          onChange={(e) =>
-                            handleSectionDimChange(sec.id, 'seat', e.target.value)
-                          }
-                        />
-                        {formatDimHint(getSecDimValue(sec, 'seat'), dimUnit) && (
-                          <div className="dim-hint-text">
-                            {formatDimHint(getSecDimValue(sec, 'seat'), dimUnit)}
-                          </div>
-                        )}
+                        <div className="dim-input-wrap">
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            min="0"
+                            step={dimUnit === 'in' ? '1' : '0.5'}
+                            value={getSecDimValue(sec, 'seat')}
+                            onChange={(e) =>
+                              handleSectionDimChange(sec.id, 'seat', e.target.value)
+                            }
+                          />
+                          {formatDimHint(getSecDimValue(sec, 'seat'), dimUnit) && (
+                            <span className="dim-input-badge">
+                              {formatDimHint(getSecDimValue(sec, 'seat'), dimUnit)}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
                   )}
