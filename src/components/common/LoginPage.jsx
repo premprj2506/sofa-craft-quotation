@@ -44,6 +44,7 @@ const LOGIN_HIGHLIGHTS = [
 export default function LoginPage({
   shopName = 'Sofa Craft',
   authBusy = false,
+  isFirebaseReady = true,
   onSignIn,
   toastMessage = '',
 }) {
@@ -95,10 +96,17 @@ export default function LoginPage({
               કોટેશન બનાવવા, PDF મોકલવા અને ક્લાઉડ પર સાચવવા માટે તમારા Google એકાઉન્ટથી આગળ વધો.
             </p>
 
+            {!isFirebaseReady && (
+              <div className="auth-config-alert" role="alert">
+                Firebase લોગિન કોન્ફિગરેશન મળ્યું નથી. હોસ્ટિંગ (Netlify) ના Environment
+                Variables માં <code>VITE_FIREBASE_*</code> વેરિએબલ્સ ઉમેરી ફરી Deploy કરો.
+              </div>
+            )}
+
             <button
               type="button"
               className={`auth-google-btn ${authBusy ? 'is-busy' : ''}`}
-              disabled={authBusy}
+              disabled={authBusy || !isFirebaseReady}
               onClick={onSignIn}
             >
               <span className="auth-google-badge" aria-hidden="true">

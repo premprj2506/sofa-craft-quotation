@@ -400,6 +400,9 @@ export default function App() {
   };
 
   const isBrowserSession = typeof window !== 'undefined';
+  const isProdBuild = Boolean(
+    typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.PROD
+  );
 
   if (isBrowserSession && cloudAuth.isFirebaseReady && !cloudAuth.authReady) {
     return (
@@ -409,11 +412,12 @@ export default function App() {
     );
   }
 
-  if (isBrowserSession && cloudAuth.isFirebaseReady && !cloudAuth.user) {
+  if (isBrowserSession && !cloudAuth.user && (cloudAuth.isFirebaseReady || isProdBuild)) {
     return (
       <LoginPage
         shopName={quotes.settings.shopName || 'Sofa Craft'}
         authBusy={cloudAuth.authBusy}
+        isFirebaseReady={cloudAuth.isFirebaseReady}
         onSignIn={cloudAuth.signInWithGoogle}
         toastMessage={toastMessage}
       />

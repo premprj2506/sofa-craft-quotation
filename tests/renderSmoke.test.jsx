@@ -418,6 +418,15 @@ describe('Full component render & edge-case smoke suite', () => {
         })
       );
       expect(loginBusyHtml).toContain('લોગિન થઈ રહ્યું છે...');
+
+      const loginUnconfiguredHtml = renderToStaticMarkup(
+        createElement(LoginPage, {
+          shopName: 'Sofa Craft',
+          isFirebaseReady: false,
+          onSignIn: noop,
+        })
+      );
+      expect(loginUnconfiguredHtml).toContain('VITE_FIREBASE_*');
     } finally {
       errSpy.mockRestore();
       warnSpy.mockRestore();
