@@ -11,6 +11,7 @@ import {
   ArrowRightIcon,
   QuotesIcon,
   SparklesIcon,
+  GoogleIcon,
 } from '../common/Icons';
 
 export default function ServiceGrid({
@@ -22,6 +23,9 @@ export default function ServiceGrid({
   curtainQuotations = [],
   onViewQuote,
   onViewCurtainQuote,
+  user = null,
+  authBusy = false,
+  onSignIn,
 }) {
   const materialTools = SERVICES.filter((s) => s.isMaterial || s.isBedMaterial);
   const quoteServices = SERVICES.filter((s) => !s.isMaterial && !s.isBedMaterial);
@@ -51,7 +55,7 @@ export default function ServiceGrid({
         <div className="studio-hero-content">
           <span className="hero-eyebrow">{shopName}</span>
           <h2 className="page-title">નવું કોટેશન અને ગણતરી</h2>
-          <p className="hero-creator">ઝડપી એસ્ટિમેટ અને મટિરિયલ લિસ્ટ · Created by Prem Prajapati (નરેશભાઈ)</p>
+          <p className="hero-creator">ઝડપી એસ્ટિમેટ અને મટિરિયલ લિસ્ટ · Developed by Prem Prajapati | Son of Nareshbhai</p>
         </div>
 
         <div className="studio-hero-actions">
@@ -73,6 +77,25 @@ export default function ServiceGrid({
           </button>
         </div>
       </section>
+
+      {/* Optional 1-Line Cloud Sync Prompt when signed out */}
+      {!user && onSignIn && (
+        <div className="cloud-sync-strip no-print">
+          <span className="cloud-sync-strip-text">
+            <GoogleIcon size={15} />
+            <span>બધા કોટેશન કાયમ સુરક્ષિત રાખવા Google થી લોગિન કરો</span>
+          </span>
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={{ padding: '5px 12px', minHeight: '32px', fontSize: '12px' }}
+            disabled={authBusy}
+            onClick={onSignIn}
+          >
+            {authBusy ? 'લોગિન...' : 'Google લોગિન'}
+          </button>
+        </div>
+      )}
 
       {/* Compact 1-Line Business Summary Strip */}
       {allSummaries.length > 0 && (

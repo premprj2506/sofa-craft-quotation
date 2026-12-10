@@ -22,6 +22,7 @@ import AdjustmentsForm from '../src/components/sofa/AdjustmentsForm';
 import LiveTotalsCard from '../src/components/sofa/LiveTotalsCard';
 import QuotationPreview from '../src/components/quotations/QuotationPreview';
 import MobileStickyBar from '../src/components/common/MobileStickyBar';
+import LoginPage from '../src/components/common/LoginPage';
 import { DEFAULT_SETTINGS } from '../src/utils/settings';
 import { calculateBedbackMaterial } from '../src/utils/bedMaterialCalculator';
 
@@ -183,6 +184,18 @@ describe('Full component render & edge-case smoke suite', () => {
     expect(settingsHtml).toContain('Excel અપલોડ');
     expect(settingsHtml).toContain('rate-sheet-print-only');
     expect(settingsHtml).toContain('AI સહાયક (Google Gemini API)');
+
+    const adminSettingsHtml = renderToStaticMarkup(
+      createElement(SettingsPage, {
+        settings: DEFAULT_SETTINGS,
+        onSave: noop,
+        onBack: noop,
+        showToast: vi.fn(),
+        user: { uid: 'admin-1', email: 'admin@example.com' },
+        isAdmin: true,
+      })
+    );
+    expect(adminSettingsHtml).toContain('બધા યુઝર્સના કોટેશન');
 
     const aiHtml = renderToStaticMarkup(
       createElement(AiAssistantPage, {
@@ -385,6 +398,26 @@ describe('Full component render & edge-case smoke suite', () => {
 
       expect(errSpy).not.toHaveBeenCalled();
       expect(warnSpy).not.toHaveBeenCalled();
+
+      const loginHtml = renderToStaticMarkup(
+        createElement(LoginPage, {
+          shopName: 'Sofa Craft',
+          authBusy: false,
+          onSignIn: noop,
+        })
+      );
+      expect(loginHtml).toContain('Google થી લોગિન કરો');
+      expect(loginHtml).toContain('SOFA · CURTAIN · CRAFT');
+      expect(loginHtml).toContain('એકાઉન્ટમાં લોગિન કરો');
+
+      const loginBusyHtml = renderToStaticMarkup(
+        createElement(LoginPage, {
+          shopName: 'Sofa Craft',
+          authBusy: true,
+          onSignIn: noop,
+        })
+      );
+      expect(loginBusyHtml).toContain('લોગિન થઈ રહ્યું છે...');
     } finally {
       errSpy.mockRestore();
       warnSpy.mockRestore();

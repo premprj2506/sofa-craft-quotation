@@ -1,18 +1,49 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { extractSavedCustomers } from '../utils/customers';
 import { getLocalDateStr } from '../utils/formatters';
+import { logError, logWarn } from '../utils/logger';
 import {
+  clearUserLocalSessionData,
+  getLastSignedInUid,
   saveSofaQuotations,
   saveCurtainQuotations,
+  setLastSignedInUid,
 } from '../utils/storage';
 import {
+  clearSensitiveLocalSettings,
   loadSettings,
   saveSettings,
   normalizeSettings,
 } from '../utils/settings';
+import {
+  deleteCurtainQuoteFromCloud,
+  deleteSofaQuoteFromCloud,
+  ensureAppSettingsSeeded,
+  mergeCloudSettingsWithLocal,
+  pushBackupToCloud,
+  saveCurtainQuoteToCloud,
+  saveSettingsToCloud,
+  saveSofaQuoteToCloud,
+  subscribeUserCloudData,
+  syncLocalDataToCloud,
+  uploadMissingLocalQuotes,
+} from '../services/cloudSyncService';
 
 const STORAGE_FULL_MSG =
   'સ્ટોરેજ ભરાઈ ગયું છે! ડેટા સેવ ન થયો — તરત JSON બેકઅપ ડાઉનલોડ કરો.';
+
+function mergeByIdDesc(primary = [], secondary = []) {
+  const map = new Map();
+  (secondary || []).forEach((item) => {
+    if (item && item.id != null) map.set(String(item.id), item);
+  });
+  (primary || []).forEach((item) => {
+    if (item && item.id != null) map.set(String(item.id), item);
+  });
+  return Array.from(map.values()).sort(
+    (a, b) => Number(b.id || 0) - Number(a.id || 0)
+  );
+}
 
 export function useQuotations({
   initialQuotations,
@@ -22,6 +53,8 @@ export function useQuotations({
   showToast,
   goToPage,
   page,
+  user = null,
+  isAdmin = false,
 }) {
   const [settings, setSettings] = useState(() => loadSettings());
   const [quotations, setQuotations] = useState(initialQuotations);
@@ -29,12 +62,262 @@ export function useQuotations({
   const [viewQuote, setViewQuote] = useState(initialViewQuote);
   const [viewCurtainQuote, setViewCurtainQuote] = useState(initialViewCurtain);
   const [editingCurtainState, setEditingCurtainState] = useState(null);
+  const [cloudSyncState, setCloudSyncState] = useState({
+    uid: null,
+    status: 'local',
+    hasPendingWrites: false,
+    lastSyncedAt: null,
+  });
+
+  const cloudSync = useMemo(() => {
+    const uid = user?.uid || null;
+    if (!uid) {
+      return { status: 'local', hasPendingWrites: false, lastSyncedAt: null };
+    }
+    if (cloudSyncState.uid !== uid) {
+      return { status: 'syncing', hasPendingWrites: false, lastSyncedAt: null };
+    }
+    return {
+      status: cloudSyncState.status,
+      hasPendingWrites: cloudSyncState.hasPendingWrites,
+      lastSyncedAt: cloudSyncState.lastSyncedAt,
+    };
+  }, [user?.uid, cloudSyncState]);
+
+  const latestRef = useRef({
+    quotations,
+    curtainQuotations,
+    settings,
+    uid: user?.uid || null,
+    isAdmin,
+    showToast,
+  });
+
+  useEffect(() => {
+    latestRef.current = {
+      quotations,
+      curtainQuotations,
+      settings,
+      uid: user?.uid || null,
+      isAdmin,
+      showToast,
+    };
+  }, [quotations, curtainQuotations, settings, user?.uid, isAdmin, showToast]);
+
+  const seededAdminUidRef = useRef(null);
+
+  useEffect(() => {
+    const uid = user?.uid || null;
+    if (!uid) {
+      seededAdminUidRef.current = null;
+      return undefined;
+    }
+
+    let cancelled = false;
+    const prevUid = getLastSignedInUid();
+    const isAccountSwitch = Boolean(prevUid && prevUid !== uid);
+    let preLoginSofa = isAccountSwitch ? [] : [...(latestRef.current.quotations || [])];
+    let preLoginCurtains = isAccountSwitch ? [] : [...(latestRef.current.curtainQuotations || [])];
+
+    if (isAccountSwitch) {
+      clearUserLocalSessionData();
+      clearSensitiveLocalSettings();
+    }
+    setLastSignedInUid(uid);
+
+    let sofaReconciled = preLoginSofa.length === 0;
+    let curtainReconciled = preLoginCurtains.length === 0;
+
+    const unsubscribe = subscribeUserCloudData(uid, {
+      onSofaChange: (cloudList, meta) => {
+        if (cancelled) return;
+        let nextList = cloudList;
+
+        if (!sofaReconciled) {
+          sofaReconciled = true;
+          const existingIds = new Set(cloudList.map((q) => String(q.id)));
+          const missingCount = preLoginSofa.filter(
+            (q) => q?.id != null && !existingIds.has(String(q.id))
+          ).length;
+          if (missingCount > 0) {
+            nextList = mergeByIdDesc(cloudList, preLoginSofa);
+            uploadMissingLocalQuotes({
+              uid,
+              existingSofaIds: existingIds,
+              localSofa: preLoginSofa,
+            })
+              .then(({ uploadedSofa }) => {
+                if (!cancelled && uploadedSofa > 0) {
+                  latestRef.current.showToast?.(
+                    `ક્લાઉડમાં ${uploadedSofa} જૂના સોફા કોટેશન સિંક થયા!`
+                  );
+                }
+              })
+              .catch((err) => logWarn('Sofa migration deferred', err));
+          }
+          preLoginSofa = [];
+        }
+
+        setQuotations(nextList);
+        saveSofaQuotations(nextList);
+        setViewQuote((prev) => {
+          if (!prev) return prev;
+          const fresh = nextList.find((q) => String(q.id) === String(prev.id));
+          return fresh || prev;
+        });
+        const isOffline =
+          meta?.fromCache &&
+          typeof navigator !== 'undefined' &&
+          !navigator.onLine;
+        setCloudSyncState({
+          uid,
+          status: isOffline ? 'offline' : 'synced',
+          hasPendingWrites: Boolean(meta?.hasPendingWrites),
+          lastSyncedAt: Date.now(),
+        });
+      },
+      onCurtainsChange: (cloudList, meta) => {
+        if (cancelled) return;
+        let nextList = cloudList;
+
+        if (!curtainReconciled) {
+          curtainReconciled = true;
+          const existingIds = new Set(cloudList.map((q) => String(q.id)));
+          const missingCount = preLoginCurtains.filter(
+            (q) => q?.id != null && !existingIds.has(String(q.id))
+          ).length;
+          if (missingCount > 0) {
+            nextList = mergeByIdDesc(cloudList, preLoginCurtains);
+            uploadMissingLocalQuotes({
+              uid,
+              existingCurtainIds: existingIds,
+              localCurtains: preLoginCurtains,
+            })
+              .then(({ uploadedCurtains }) => {
+                if (!cancelled && uploadedCurtains > 0) {
+                  latestRef.current.showToast?.(
+                    `ક્લાઉડમાં ${uploadedCurtains} જૂના પડદા કોટેશન સિંક થયા!`
+                  );
+                }
+              })
+              .catch((err) => logWarn('Curtain migration deferred', err));
+          }
+          preLoginCurtains = [];
+        }
+
+        setCurtainQuotations(nextList);
+        saveCurtainQuotations(nextList);
+        setViewCurtainQuote((prev) => {
+          if (!prev) return prev;
+          const fresh = nextList.find((q) => String(q.id) === String(prev.id));
+          return fresh || prev;
+        });
+        const isOffline =
+          meta?.fromCache &&
+          typeof navigator !== 'undefined' &&
+          !navigator.onLine;
+        setCloudSyncState((prev) => ({
+          uid,
+          status: isOffline ? 'offline' : 'synced',
+          hasPendingWrites:
+            Boolean(meta?.hasPendingWrites) ||
+            (prev.uid === uid ? prev.hasPendingWrites : false),
+          lastSyncedAt: Date.now(),
+        }));
+      },
+      onSettingsChange: (cloudSettings) => {
+        if (cancelled) return;
+        const merged = mergeCloudSettingsWithLocal(
+          cloudSettings,
+          latestRef.current.settings
+        );
+        setSettings(merged);
+        saveSettings(merged);
+      },
+      onError: (err) => {
+        if (cancelled) return;
+        logError('Firestore sync error', err);
+        setCloudSyncState((prev) => ({
+          uid,
+          status: 'error',
+          hasPendingWrites: prev.uid === uid ? prev.hasPendingWrites : false,
+          lastSyncedAt: prev.uid === uid ? prev.lastSyncedAt : null,
+        }));
+      },
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [user?.uid]);
+
+  useEffect(() => {
+    const uid = user?.uid || null;
+    if (!uid || !isAdmin || seededAdminUidRef.current === uid) return;
+    seededAdminUidRef.current = uid;
+    ensureAppSettingsSeeded(uid, latestRef.current.settings).catch((err) =>
+      logWarn('Settings seed skipped', err)
+    );
+  }, [user?.uid, isAdmin]);
 
   const totalQuotesCount = quotations.length + curtainQuotations.length;
   const savedCustomers = useMemo(
     () => extractSavedCustomers(quotations, curtainQuotations),
     [quotations, curtainQuotations]
   );
+
+  const resetSessionOnSignOut = () => {
+    setQuotations([]);
+    setCurtainQuotations([]);
+    setViewQuote(null);
+    setViewCurtainQuote(null);
+    setEditingCurtainState(null);
+    setSettings(loadSettings());
+  };
+
+  const syncNow = async () => {
+    const uid = user?.uid;
+    if (!uid) return false;
+    setCloudSyncState((prev) => ({
+      uid,
+      status: 'syncing',
+      hasPendingWrites: prev.uid === uid ? prev.hasPendingWrites : false,
+      lastSyncedAt: prev.uid === uid ? prev.lastSyncedAt : null,
+    }));
+    try {
+      const snap = latestRef.current;
+      const { uploadedSofa, uploadedCurtains } = await syncLocalDataToCloud({
+        uid,
+        isAdmin: snap.isAdmin,
+        localSofa: snap.quotations,
+        localCurtains: snap.curtainQuotations,
+        localSettings: snap.settings,
+      });
+      setCloudSyncState({
+        uid,
+        status: 'synced',
+        hasPendingWrites: false,
+        lastSyncedAt: Date.now(),
+      });
+      showToast?.(
+        uploadedSofa + uploadedCurtains > 0
+          ? `${uploadedSofa + uploadedCurtains} કોટેશન ક્લાઉડમાં અપલોડ થયા!`
+          : 'બધો ડેટા ક્લાઉડ સાથે સિંક છે ✓'
+      );
+      return true;
+    } catch (err) {
+      logError('Manual sync failed', err);
+      setCloudSyncState((prev) => ({
+        uid,
+        status: 'error',
+        hasPendingWrites: prev.uid === uid ? prev.hasPendingWrites : false,
+        lastSyncedAt: prev.uid === uid ? prev.lastSyncedAt : null,
+      }));
+      showToast?.('ક્લાઉડ સિંક નિષ્ફળ ગયું — ઇન્ટરનેટ તપાસો.');
+      return false;
+    }
+  };
 
   const persistSofaQuote = (quotePayload, editingQuoteId) => {
     const updated = editingQuoteId
@@ -46,7 +329,34 @@ export function useQuotations({
       return false;
     }
     setQuotations(updated);
+    if (user?.uid) {
+      saveSofaQuoteToCloud(user.uid, quotePayload).catch((err) =>
+        logError('Failed to sync sofa quote', err)
+      );
+    }
     showToast(editingQuoteId ? 'કોટેશન અપડેટ થયું!' : 'કોટેશન સેવ થયું!');
+    return true;
+  };
+
+  const persistCurtainQuote = (quotePayload, editingId = null) => {
+    const isEditFlow = Boolean(editingId);
+    const updated = isEditFlow
+      ? curtainQuotations.map((q) =>
+          String(q.id) === String(editingId) ? quotePayload : q
+        )
+      : [quotePayload, ...curtainQuotations];
+
+    if (!saveCurtainQuotations(updated)) {
+      showToast(STORAGE_FULL_MSG);
+      return false;
+    }
+    setCurtainQuotations(updated);
+    if (user?.uid) {
+      saveCurtainQuoteToCloud(user.uid, quotePayload).catch((err) =>
+        logError('Failed to sync curtain quote', err)
+      );
+    }
+    showToast(isEditFlow ? 'પડદા કોટેશન અપડેટ થયું!' : 'પડદા કોટેશન સેવ થયું!');
     return true;
   };
 
@@ -58,6 +368,11 @@ export function useQuotations({
     } else {
       showToast('કોટેશન ડિલીટ થયું.');
     }
+    if (user?.uid) {
+      deleteSofaQuoteFromCloud(user.uid, id).catch((err) =>
+        logError('Failed to delete sofa quote from cloud', err)
+      );
+    }
     goToPage('quotes', { replace: true });
   };
 
@@ -68,6 +383,11 @@ export function useQuotations({
       showToast('સ્ટોરેજ અપડેટમાં ભૂલ આવી — કૃપા કરી JSON બેકઅપ લો.');
     } else {
       showToast('પડદા કોટેશન ડિલીટ થયું.');
+    }
+    if (user?.uid) {
+      deleteCurtainQuoteFromCloud(user.uid, id).catch((err) =>
+        logError('Failed to delete curtain quote from cloud', err)
+      );
     }
     if (page === 'viewCurtain') goToPage('quotes', { replace: true });
   };
@@ -99,6 +419,11 @@ export function useQuotations({
     if (nextView && viewQuote?.id === id) {
       setViewQuote(nextView);
     }
+    if (nextView && user?.uid) {
+      saveSofaQuoteToCloud(user.uid, nextView).catch((err) =>
+        logError('Failed to sync sofa quote meta', err)
+      );
+    }
     showToast('કોટેશન અપડેટ થયું!');
   };
 
@@ -116,6 +441,11 @@ export function useQuotations({
     setCurtainQuotations(updated);
     if (nextView && viewCurtainQuote?.id === id) {
       setViewCurtainQuote(nextView);
+    }
+    if (nextView && user?.uid) {
+      saveCurtainQuoteToCloud(user.uid, nextView).catch((err) =>
+        logError('Failed to sync curtain quote meta', err)
+      );
     }
     showToast('પડદા કોટેશન અપડેટ થયું!');
   };
@@ -138,16 +468,26 @@ export function useQuotations({
   };
 
   const handleSaveSettings = (newSettings, { stayOnPage = false, silent = false } = {}) => {
+    if (user?.uid && !isAdmin) {
+      showToast('ફક્ત Admin જ સેટિંગ્સ બદલી શકે છે.');
+      return;
+    }
     if (!saveSettings(newSettings)) {
       showToast('સ્ટોરેજ ભરાઈ ગયું છે! સેટિંગ્સ સેવ ન થઈ શકી.');
       return;
     }
     setSettings(newSettings);
+    if (user?.uid && isAdmin) {
+      saveSettingsToCloud(user.uid, newSettings, true).catch((err) =>
+        logError('Failed to sync settings', err)
+      );
+    }
     if (!silent) showToast('સેટિંગ્સ સેવ થઈ ગઈ!');
     if (!stayOnPage) goToPage('home');
   };
 
   const handleSaveAiSettings = (aiPatch) => {
+    if (user?.uid && !isAdmin) return;
     setSettings((prev) => {
       const next = normalizeSettings({
         ...prev,
@@ -171,22 +511,18 @@ export function useQuotations({
         },
       });
       saveSettings(next);
+      if (user?.uid && isAdmin) {
+        saveSettingsToCloud(user.uid, next, true).catch((err) =>
+          logError('Failed to sync material defaults', err)
+        );
+      }
       return next;
     });
   };
 
   const handleImportBackup = (backup) => {
-    const mergeById = (existing, incoming) => {
-      const map = new Map();
-      existing.forEach((item) => map.set(String(item.id), item));
-      incoming.forEach((item) => map.set(String(item.id), item));
-      return Array.from(map.values()).sort(
-        (a, b) => Number(b.id || 0) - Number(a.id || 0)
-      );
-    };
-
-    const mergedSofa = mergeById(quotations, backup.sofaQuotations);
-    const mergedCurtain = mergeById(curtainQuotations, backup.curtainQuotations);
+    const mergedSofa = mergeByIdDesc(backup.sofaQuotations, quotations);
+    const mergedCurtain = mergeByIdDesc(backup.curtainQuotations, curtainQuotations);
 
     const prevSofa = quotations;
     const prevCurtain = curtainQuotations;
@@ -197,7 +533,7 @@ export function useQuotations({
 
     let okSettings = true;
     let nextSettings = null;
-    if (okSofa && okCurtain && backup.settings) {
+    if (okSofa && okCurtain && backup.settings && (!user?.uid || isAdmin)) {
       const mergedBackupSettings = {
         ...backup.settings,
         ai: {
@@ -224,6 +560,16 @@ export function useQuotations({
     setCurtainQuotations(mergedCurtain);
     if (nextSettings) setSettings(nextSettings);
 
+    if (user?.uid) {
+      pushBackupToCloud({
+        uid: user.uid,
+        isAdmin,
+        sofaQuotations: backup.sofaQuotations,
+        curtainQuotations: backup.curtainQuotations,
+        settings: nextSettings,
+      }).catch((err) => logError('Failed to sync imported backup', err));
+    }
+
     showToast(
       `રિસ્ટોર પૂર્ણ: ${mergedSofa.length} સોફા + ${mergedCurtain.length} પડદા કોટેશન!`
     );
@@ -242,7 +588,11 @@ export function useQuotations({
     setEditingCurtainState,
     totalQuotesCount,
     savedCustomers,
+    cloudSync,
+    syncNow,
+    resetSessionOnSignOut,
     persistSofaQuote,
+    persistCurtainQuote,
     handleDeleteQuotation,
     handleDeleteCurtainQuote,
     handleViewQuote,

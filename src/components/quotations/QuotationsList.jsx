@@ -24,6 +24,7 @@ import {
   shouldSuggestBackup,
   snoozeBackupReminder,
 } from '../../utils/storage';
+import { logError } from '../../utils/logger';
 import ConfirmModal from '../common/ConfirmModal';
 import {
   SearchIcon,
@@ -50,6 +51,7 @@ export default function QuotationsList({
   onImportBackup,
   onNewQuote,
   showToast,
+  user = null,
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState('all'); // 'all' | 'sofa' | 'curtains'
@@ -112,6 +114,7 @@ export default function QuotationsList({
   const totalStoredCount =
     (quotations || []).length + (curtainQuotations || []).length;
   const backupNudge =
+    !user &&
     !backupBannerHidden &&
     shouldSuggestBackup({ totalCount: totalStoredCount }).suggest;
 
@@ -156,13 +159,18 @@ export default function QuotationsList({
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      if (showToast) showToast('બેકઅપ ફાઈલ 10 MB થી મોટી છે.');
+      e.target.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onload = (ev) => {
       try {
         const backup = parseBackupFile(ev.target.result);
         onImportBackup(backup);
       } catch (err) {
-        console.error(err);
+        logError('Backup file parse failed', err);
         if (showToast) showToast('અમાન્ય બેકઅપ ફાઈલ!');
       }
     };
@@ -177,6 +185,7 @@ export default function QuotationsList({
           <h2 className="page-title">બધા કોટેશન</h2>
           <p className="page-sub" style={{ marginBottom: 0 }}>
             કુલ {(quotations || []).length} સોફા અને {(curtainQuotations || []).length} પડદા કોટેશન સેવ છે
+            {user ? ' · Google ક્લાઉડ સિંક ચાલુ ✓' : ''}
           </p>
         </div>
         <div className="list-top-actions simple-actions no-print">

@@ -12,6 +12,7 @@ import {
   SETTINGS_TAB_LABELS,
 } from '../../utils/settingsExcel';
 import { getLocalDateStr } from '../../utils/formatters';
+import { logError } from '../../utils/logger';
 import { REUPHOLSTERY_ITEMS } from '../../constants/services';
 import { CURTAIN_CONFIG } from '../../constants/curtainConfig';
 import { generateId } from '../../utils/id';
@@ -19,7 +20,7 @@ import {
   DEFAULT_GEMINI_MODEL,
   GEMINI_MODELS,
   testGeminiConnection,
-} from '../../utils/aiGemini';
+} from '../../services/geminiService';
 import {
   ArrowLeftIcon,
   BedIcon,
@@ -31,12 +32,16 @@ import {
   MattressIcon,
   PlusIcon,
   PrintIcon,
+  QuotesIcon,
   RestoreIcon,
   SofaIcon,
   SparklesIcon,
   TrashIcon,
   UploadIcon,
 } from './Icons';
+import AdminQuotationsPanel from './AdminQuotationsPanel';
+import SettingsCloudCard from './SettingsCloudCard';
+import SettingsRbacCard from './SettingsRbacCard';
 import ConfirmModal from './ConfirmModal';
 
 const BED_SETTINGS_FIELDS = [
@@ -162,6 +167,14 @@ export default function SettingsPage({
   onSaveAi,
   onBack,
   showToast,
+  user = null,
+  isAdmin = true,
+  cloudSync = null,
+  authBusy = false,
+  onSignIn,
+  onSignOut,
+  onSyncNow,
+  totalQuotesCount = 0,
 }) {
   const [draft, setDraft] = useState(() => prepareDraft(settings));
   const [activeTab, setActiveTab] = useState('shop'); // 'shop' | 'sofa' | 'bed' | 'mattress' | 'curtains'
@@ -439,17 +452,25 @@ export default function SettingsPage({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      if (showToast) showToast('Excel ફાઈલ 5 MB થી મોટી છે.');
+      return;
+    }
     try {
       const buffer = await file.arrayBuffer();
       const result = await parseSettingsFromExcelBuffer(buffer, draft);
       setExcelImportPreview(result);
     } catch (err) {
-      console.error(err);
+      logError('Excel settings parse failed', err);
       if (showToast) {
         showToast(err?.message || 'Excel ફાઈલ વાંચવામાં ભૂલ આવી.');
       }
     }
   };
+
+  if (!isAdmin) {
+    return null;
+  }
 
   const handleApplyExcelImport = () => {
     if (!excelImportPreview?.nextSettings) return;
@@ -643,10 +664,28 @@ export default function SettingsPage({
           </span>
           <span>પડદા દરો</span>
         </button>
+        {user && isAdmin && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'allQuotes'}
+            className={`settings-nav-pill ${activeTab === 'allQuotes' ? 'active' : ''}`}
+            onClick={() => setActiveTab('allQuotes')}
+          >
+            <span className="settings-nav-icon">
+              <QuotesIcon size={16} />
+            </span>
+            <span>બધા યુઝર્સના કોટેશન</span>
+          </button>
+        )}
       </div>
 
       {/* Interactive Settings Body (Hidden on A4 Rate Sheet Print) */}
       <div className="no-print">
+      {activeTab === 'allQuotes' && user && isAdmin && (
+        <AdminQuotationsPanel user={user} isAdmin={isAdmin} showToast={showToast} />
+      )}
+
       {/* Tab 1: Shop Details + AI Integration + Live Header Preview */}
       {activeTab === 'shop' && (
         <div className="settings-shop-grid">
@@ -728,9 +767,21 @@ export default function SettingsPage({
                 )}
               </div>
             </div>
+
+            <SettingsRbacCard user={user} isAdmin={isAdmin} showToast={showToast} />
           </div>
 
           <div className="settings-col">
+            <SettingsCloudCard
+              user={user}
+              cloudSync={cloudSync}
+              authBusy={authBusy}
+              totalQuotesCount={totalQuotesCount}
+              onSyncNow={onSyncNow}
+              onSignOut={onSignOut}
+              onSignIn={onSignIn}
+            />
+
             <div className="form-card settings-card-modern settings-ai-card">
               <div className="settings-card-header">
                 <div>
@@ -1414,6 +1465,7 @@ export default function SettingsPage({
       </div>
 
       {/* Bottom Actions */}
+      {activeTab !== 'allQuotes' && (
       <div className="settings-footer-actions no-print">
         <button
           type="button"
@@ -1437,6 +1489,7 @@ export default function SettingsPage({
           </button>
         </div>
       </div>
+      )}
 
       <ConfirmModal
         open={Boolean(confirmState)}

@@ -5,6 +5,7 @@ import {
   DEFAULT_SOFA_COMPANIES,
 } from '../constants/services.js';
 import { CURTAIN_CONFIG } from '../constants/curtainConfig.js';
+import { logError } from './logger.js';
 
 const SETTINGS_KEY = 'sofa_app_settings_v1';
 
@@ -253,7 +254,7 @@ export function loadSettings() {
     const parsed = JSON.parse(raw);
     return normalizeSettings(parsed);
   } catch (e) {
-    console.error('Failed to load settings:', e);
+    logError('Failed to load settings', e);
     return structuredClone(DEFAULT_SETTINGS);
   }
 }
@@ -264,9 +265,19 @@ export function saveSettings(settings) {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
     return true;
   } catch (e) {
-    console.error('Failed to save settings:', e);
+    logError('Failed to save settings', e);
     return false;
   }
+}
+
+/**
+ * Clears device-local sensitive credentials (such as Gemini API key) and resets
+ * cached shop settings on sign-out or account switch.
+ */
+export function clearSensitiveLocalSettings() {
+  const clean = structuredClone(DEFAULT_SETTINGS);
+  saveSettings(clean);
+  return clean;
 }
 
 export function getServiceDefaultsFromSettings(

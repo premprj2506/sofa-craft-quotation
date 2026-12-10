@@ -37,6 +37,11 @@ export function parseAppHash(hashValue = '') {
   return { page: pagePart, itemId: decodedId };
 }
 
+export function canAccessPage(targetPage, { isAdmin = false } = {}) {
+  if (targetPage === 'settings' && !isAdmin) return false;
+  return VALID_PAGES.has(targetPage);
+}
+
 export function formatAppHash(targetPage, itemId = null) {
   if (!targetPage || targetPage === 'home') return '#home';
   if ((targetPage === 'view' || targetPage === 'viewCurtain') && itemId != null) {

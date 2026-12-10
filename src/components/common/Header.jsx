@@ -1,9 +1,12 @@
+import { useEffect, useRef, useState } from 'react';
 import {
   HomeIcon,
   RulerIcon,
   CurtainIcon,
   QuotesIcon,
   SettingsIcon,
+  GoogleIcon,
+  CloudIcon,
 } from './Icons';
 import BrandLogoMark from './BrandLogoMark';
 
@@ -24,7 +27,41 @@ export default function Header({
   onNavigate,
   totalQuotesCount = 0,
   shopName = 'સોફા એસ્ટિમેટ',
+  user = null,
+  isAdmin = false,
+  cloudSync = null,
+  authBusy = false,
+  onSignIn,
+  onSignOut,
+  onSyncNow,
 }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuWrapRef = useRef(null);
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const handlePointerDown = (e) => {
+      if (menuWrapRef.current && !menuWrapRef.current.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    };
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [menuOpen]);
+
+  const syncStatus = cloudSync?.status || 'local';
+  const userInitial = String(user?.displayName || user?.email || 'U')
+    .trim()
+    .charAt(0)
+    .toUpperCase();
+
   return (
     <header className="header no-print">
       <div className="header-inner">
@@ -95,15 +132,122 @@ export default function Header({
             )}
           </button>
 
-          <button
-            type="button"
-            className={`nav-btn nav-btn-icon ${activeTab === 'settings' ? 'active' : ''}`}
-            onClick={() => onNavigate('settings')}
-            title="સેટિંગ્સ અને દરો"
-          >
-            <SettingsIcon size={17} />
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              className={`nav-btn nav-btn-icon ${activeTab === 'settings' ? 'active' : ''}`}
+              onClick={() => onNavigate('settings')}
+              title="સેટિંગ્સ અને દરો (Admin)"
+            >
+              <SettingsIcon size={17} />
+            </button>
+          )}
         </nav>
+
+        {user ? (
+          <div className="header-auth-wrap" ref={menuWrapRef}>
+            <button
+              type="button"
+              className={`header-auth-pill signed-in ${syncStatus}`}
+              onClick={() => setMenuOpen((prev) => !prev)}
+              aria-expanded={menuOpen}
+              title={`${user.email || 'Google Account'} (${isAdmin ? 'Admin' : 'User'})`}
+            >
+              <span className={`sync-dot ${syncStatus}`} aria-hidden="true" />
+              {user.photoURL ? (
+                <img
+                  src={user.photoURL}
+                  alt=""
+                  className="header-auth-avatar"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <span className="header-auth-initial">{userInitial}</span>
+              )}
+              <span className="header-auth-label">
+                {syncStatus === 'syncing'
+                  ? 'સિંક...'
+                  : syncStatus === 'offline'
+                  ? 'ઓફલાઇન'
+                  : isAdmin
+                  ? 'Admin ✓'
+                  : 'સિંક ✓'}
+              </span>
+            </button>
+
+            {menuOpen && (
+              <div className="header-user-menu" role="menu">
+                <div className="header-user-menu-head">
+                  <div className="header-user-menu-name">
+                    <strong>{user.displayName || 'Google યુઝર'}</strong>
+                    <span className={`role-badge ${isAdmin ? 'admin' : 'user'}`}>
+                      {isAdmin ? 'Admin' : 'User'}
+                    </span>
+                  </div>
+                  <div className="header-user-menu-email">{user.email}</div>
+                </div>
+
+                {onSyncNow && (
+                  <button
+                    type="button"
+                    className="header-user-menu-item"
+                    disabled={syncStatus === 'syncing'}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onSyncNow();
+                    }}
+                  >
+                    <CloudIcon size={15} />
+                    <span>
+                      {syncStatus === 'syncing' ? 'સિંક ચાલુ...' : 'હમણાં સિંક કરો'}
+                    </span>
+                  </button>
+                )}
+
+                {isAdmin && (
+                  <button
+                    type="button"
+                    className="header-user-menu-item"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onNavigate('settings');
+                    }}
+                  >
+                    <SettingsIcon size={15} />
+                    <span>સેટિંગ્સ અને રોલ મેનેજમેન્ટ</span>
+                  </button>
+                )}
+
+                {onSignOut && (
+                  <button
+                    type="button"
+                    className="header-user-menu-item danger"
+                    disabled={authBusy}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onSignOut();
+                    }}
+                  >
+                    <span>લોગઆઉટ</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        ) : (
+          onSignIn && (
+            <button
+              type="button"
+              className="header-auth-pill"
+              disabled={authBusy}
+              onClick={onSignIn}
+              title="ક્લાઉડ બેકઅપ માટે Google થી લોગિન કરો"
+            >
+              <GoogleIcon size={14} />
+              <span>{authBusy ? 'લોગિન...' : 'લોગિન'}</span>
+            </button>
+          )
+        )}
       </div>
     </header>
   );

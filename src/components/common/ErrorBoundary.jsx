@@ -1,27 +1,45 @@
 import { Component } from 'react';
 import { ArrowLeftIcon, RestoreIcon } from './Icons';
+import { logError } from '../../utils/logger';
+
+function isModuleOrChunkError(error) {
+  const msg = String(error?.message || error || '');
+  return (
+    error?.name === 'ChunkLoadError' ||
+    /dynamically imported module|does not provide an export|Loading chunk|Importing a module script failed/i.test(
+      msg
+    )
+  );
+}
 
 export default class ErrorBoundary extends Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false };
+    this.state = { hasError: false, isModuleError: false };
   }
 
-  static getDerivedStateFromError() {
-    return { hasError: true };
+  static getDerivedStateFromError(error) {
+    return {
+      hasError: true,
+      isModuleError: isModuleOrChunkError(error),
+    };
   }
 
   componentDidCatch(error) {
-    console.error('Route/UI ErrorBoundary caught:', error);
+    logError('Route/UI ErrorBoundary caught', error);
   }
 
   handleRetry = () => {
-    this.setState({ hasError: false });
+    if (this.state.isModuleError && typeof window !== 'undefined') {
+      window.location.reload();
+      return;
+    }
+    this.setState({ hasError: false, isModuleError: false });
     if (this.props.onRetry) this.props.onRetry();
   };
 
   handleGoHome = () => {
-    this.setState({ hasError: false });
+    this.setState({ hasError: false, isModuleError: false });
     if (this.props.onGoHome) this.props.onGoHome();
   };
 

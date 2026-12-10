@@ -2,6 +2,7 @@ import { fmt, fmtCurtain, num } from './formatters.js';
 import { buildKarigarSheetData } from './karigarSheet.js';
 import { formatMattressWarrantyLabel } from './settings.js';
 import { shareWithOptions } from './whatsappShare.js';
+import { logError } from './logger.js';
 
 function splitGraphemes(str) {
   if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
@@ -364,7 +365,7 @@ async function renderInvoiceToPDF({
     doc.save(fileName);
     if (showToast) showToast('PDF ડાઉનલોડ થઈ ગયું!');
   } catch (err) {
-    console.error('PDF export error:', err);
+    logError('PDF export error', err);
     if (showToast) showToast('PDF બનવામાં ભૂલ આવી — પ્રિન્ટ ખૂલી રહ્યું છે.');
     window.print();
   }

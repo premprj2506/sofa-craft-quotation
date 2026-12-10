@@ -1,5 +1,6 @@
 import { generateId } from './id.js';
 import { getLocalDateStr } from './formatters.js';
+import { logError } from './logger.js';
 
 const SOFA_STORAGE_KEY = 'sofa_quotations_v3';
 const CURTAIN_STORAGE_KEY = 'curtainQuotations';
@@ -8,6 +9,8 @@ export const CURTAIN_DRAFT_KEY = 'curtain_calc_draft_v1';
 export const MATERIAL_DRAFT_KEY = 'sofa_material_draft_v1';
 export const BED_MATERIAL_DRAFT_KEY = 'bed_material_draft_v1';
 export const BACKUP_META_KEY = 'sofa_craft_backup_meta_v1';
+export const LAST_UID_KEY = 'sofa_craft_last_uid_v1';
+export const PROFILE_PING_KEY = 'sofa_craft_profile_ping_v1';
 const BACKUP_REMINDER_DAYS = 15;
 const BACKUP_REMINDER_QUOTE_DELTA = 10;
 const BACKUP_SNOOZE_DAYS = 7;
@@ -45,7 +48,7 @@ export function loadSofaQuotations() {
           .map((item) => sanitizeParsedJson(item))
       : [];
   } catch (e) {
-    console.error('Failed to load sofa quotations:', e);
+    logError('Failed to load sofa quotations', e);
     return [];
   }
 }
@@ -59,7 +62,7 @@ export function saveSofaQuotations(list) {
     );
     return true;
   } catch (e) {
-    console.error('Failed to save sofa quotations:', e);
+    logError('Failed to save sofa quotations', e);
     return false;
   }
 }
@@ -76,7 +79,7 @@ export function loadCurtainQuotations() {
           .map((item) => sanitizeParsedJson(item))
       : [];
   } catch (e) {
-    console.error('Failed to load curtain quotations:', e);
+    logError('Failed to load curtain quotations', e);
     return [];
   }
 }
@@ -90,7 +93,7 @@ export function saveCurtainQuotations(list) {
     );
     return true;
   } catch (e) {
-    console.error('Failed to save curtain quotations:', e);
+    logError('Failed to save curtain quotations', e);
     return false;
   }
 }
@@ -139,6 +142,45 @@ export function saveQuoteDraft(draft) {
 
 export function clearQuoteDraft() {
   clearStorageDraft(DRAFT_STORAGE_KEY);
+}
+
+export function getLastSignedInUid() {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    return localStorage.getItem(LAST_UID_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
+export function setLastSignedInUid(uid) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    if (uid) {
+      localStorage.setItem(LAST_UID_KEY, String(uid));
+    } else {
+      localStorage.removeItem(LAST_UID_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+/**
+ * Clears all user-scoped quotes, drafts, and backup metadata from localStorage
+ * to prevent cross-account leakage on shared browsers/devices.
+ */
+export function clearUserLocalSessionData() {
+  [
+    SOFA_STORAGE_KEY,
+    CURTAIN_STORAGE_KEY,
+    DRAFT_STORAGE_KEY,
+    CURTAIN_DRAFT_KEY,
+    MATERIAL_DRAFT_KEY,
+    BED_MATERIAL_DRAFT_KEY,
+    BACKUP_META_KEY,
+    PROFILE_PING_KEY,
+  ].forEach((key) => clearStorageDraft(key));
 }
 
 export function loadBackupMeta() {

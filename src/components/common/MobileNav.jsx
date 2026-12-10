@@ -6,7 +6,12 @@ import {
   SettingsIcon,
 } from './Icons';
 
-export default function MobileNav({ activeTab, onNavigate, totalQuotesCount = 0 }) {
+export default function MobileNav({
+  activeTab,
+  onNavigate,
+  totalQuotesCount = 0,
+  isAdmin = false,
+}) {
   const isHome =
     activeTab === 'home' ||
     activeTab === 'form' ||
@@ -59,14 +64,16 @@ export default function MobileNav({ activeTab, onNavigate, totalQuotesCount = 0 
         <span>કોટેશન</span>
       </button>
 
-      <button
-        type="button"
-        className={`mob-nav-item ${activeTab === 'settings' ? 'active' : ''}`}
-        onClick={() => onNavigate('settings')}
-      >
-        <SettingsIcon size={19} />
-        <span>સેટિંગ્સ</span>
-      </button>
+      {isAdmin && (
+        <button
+          type="button"
+          className={`mob-nav-item ${activeTab === 'settings' ? 'active' : ''}`}
+          onClick={() => onNavigate('settings')}
+        >
+          <SettingsIcon size={19} />
+          <span>સેટિંગ્સ</span>
+        </button>
+      )}
     </nav>
   );
 }

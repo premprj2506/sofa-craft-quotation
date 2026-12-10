@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import Header from './components/common/Header';
 import MobileNav from './components/common/MobileNav';
 import ShareOptionsModal from './components/common/ShareOptionsModal';
@@ -7,6 +7,7 @@ import ErrorBoundary from './components/common/ErrorBoundary';
 import CustomerForm from './components/common/CustomerForm';
 import MobileStickyBar from './components/common/MobileStickyBar';
 import ActiveProjectBar from './components/common/ActiveProjectBar';
+import LoginPage from './pages/LoginPage';
 import {
   ServiceIcon,
   ArrowLeftIcon,
@@ -31,7 +32,9 @@ import LiveTotalsCard from './components/sofa/LiveTotalsCard';
 
 import { useQuotations } from './hooks/useQuotations';
 import { useQuoteBuilder } from './hooks/useQuoteBuilder';
+import { useCloudAuth } from './hooks/useCloudAuth';
 import {
+  canAccessPage,
   formatAppHash,
   parseAppHash,
   resolveInitialBootState,
@@ -46,13 +49,13 @@ import {
   buildBedMaterialDraftFromAi,
   buildCurtainDraftFromAi,
   buildSofaMaterialDraftFromAi,
-} from './utils/aiGemini';
+} from './services/geminiService';
 import { fmt } from './utils/formatters';
 
-const SettingsPage = lazy(() => import('./components/common/SettingsPage'));
-const AiAssistantPage = lazy(() => import('./components/ai/AiAssistantPage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const AiAssistantPage = lazy(() => import('./pages/AiAssistantPage'));
 const QuotationPreview = lazy(() => import('./components/quotations/QuotationPreview'));
-const QuotationsList = lazy(() => import('./components/quotations/QuotationsList'));
+const QuotationsList = lazy(() => import('./pages/QuotationsPage'));
 const QuotationDetail = lazy(() => import('./components/quotations/QuotationDetail'));
 const CurtainCalculator = lazy(() => import('./components/curtains/CurtainCalculator'));
 const CurtainDetail = lazy(() => import('./components/curtains/CurtainDetail'));
@@ -94,15 +97,27 @@ export default function App() {
     };
   }, []);
 
-  const showToast = (msg) => {
+  const showToast = useCallback((msg) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToastMessage(msg);
     toastTimerRef.current = setTimeout(() => {
       setToastMessage('');
     }, 2800);
-  };
+  }, []);
+
+  const cloudAuth = useCloudAuth({ showToast });
+  const isAdmin = cloudAuth.isAdmin;
+  const activePage = canAccessPage(page, { isAdmin }) ? page : 'home';
 
   const goToPage = (targetPage, { replace = false, itemId = null } = {}) => {
+    if (!canAccessPage(targetPage, { isAdmin })) {
+      showToast('ફક્ત Admin જ સેટિંગ્સ પેજ ખોલી શકે છે.');
+      setPage('home');
+      if (typeof window !== 'undefined') {
+        window.history.replaceState({ page: 'home', itemId: null }, '', '#home');
+      }
+      return;
+    }
     setPage(targetPage);
     if (typeof window !== 'undefined') {
       const nextHash = formatAppHash(targetPage, itemId);
@@ -120,7 +135,9 @@ export default function App() {
     initialViewCurtain: boot.viewCurtainQuote,
     showToast,
     goToPage,
-    page,
+    page: activePage,
+    user: cloudAuth.user,
+    isAdmin,
   });
 
   const builder = useQuoteBuilder({
@@ -142,6 +159,10 @@ export default function App() {
     curtainQuotations: quotes.curtainQuotations,
     selectedService: builder.selectedService,
     cartItems: builder.cartItems,
+    isAdmin,
+    setViewQuote: quotes.setViewQuote,
+    setViewCurtainQuote: quotes.setViewCurtainQuote,
+    showToast,
   });
 
   useEffect(() => {
@@ -150,12 +171,20 @@ export default function App() {
       curtainQuotations: quotes.curtainQuotations,
       selectedService: builder.selectedService,
       cartItems: builder.cartItems,
+      isAdmin,
+      setViewQuote: quotes.setViewQuote,
+      setViewCurtainQuote: quotes.setViewCurtainQuote,
+      showToast,
     };
   }, [
     quotes.quotations,
     quotes.curtainQuotations,
+    quotes.setViewQuote,
+    quotes.setViewCurtainQuote,
     builder.selectedService,
     builder.cartItems,
+    isAdmin,
+    showToast,
   ]);
 
   useEffect(() => {
@@ -185,7 +214,7 @@ export default function App() {
           ? snap.quotations.find((q) => String(q.id) === itemId)
           : null;
         if (matched) {
-          quotes.setViewQuote(matched);
+          snap.setViewQuote(matched);
           setPage('view');
         } else {
           setPage('quotes');
@@ -199,7 +228,7 @@ export default function App() {
           ? snap.curtainQuotations.find((q) => String(q.id) === itemId)
           : null;
         if (matched) {
-          quotes.setViewCurtainQuote(matched);
+          snap.setViewCurtainQuote(matched);
           setPage('viewCurtain');
         } else {
           setPage('quotes');
@@ -224,12 +253,18 @@ export default function App() {
         return;
       }
 
+      if (!canAccessPage(targetPage, { isAdmin: snap.isAdmin })) {
+        snap.showToast('ફક્ત Admin જ સેટિંગ્સ પેજ ખોલી શકે છે.');
+        setPage('home');
+        window.history.replaceState({ page: 'home', itemId: null }, '', '#home');
+        return;
+      }
+
       setPage(targetPage);
     };
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boot]);
 
   const requestMaterialTransfer = (
@@ -355,23 +390,60 @@ export default function App() {
     });
   };
 
+  const handleSignOut = () => {
+    cloudAuth.signOutUser(() => {
+      quotes.resetSessionOnSignOut();
+      builder.resetQuoteBuilder();
+      setEditingCurtainCartState(null);
+      goToPage('home', { replace: true });
+    });
+  };
+
+  const isBrowserSession = typeof window !== 'undefined';
+
+  if (isBrowserSession && cloudAuth.isFirebaseReady && !cloudAuth.authReady) {
+    return (
+      <div className="auth-gate-wrap">
+        <PageLoader />
+      </div>
+    );
+  }
+
+  if (isBrowserSession && cloudAuth.isFirebaseReady && !cloudAuth.user) {
+    return (
+      <LoginPage
+        shopName={quotes.settings.shopName || 'Sofa Craft'}
+        authBusy={cloudAuth.authBusy}
+        onSignIn={cloudAuth.signInWithGoogle}
+        toastMessage={toastMessage}
+      />
+    );
+  }
+
   const hasStickyMobileBar =
-    (page === 'form' && builder.showStickySidebar) ||
-    page === 'curtains' ||
-    page === 'material' ||
-    page === 'bedMaterial';
+    (activePage === 'form' && builder.showStickySidebar) ||
+    activePage === 'curtains' ||
+    activePage === 'material' ||
+    activePage === 'bedMaterial';
 
   return (
     <div className="app">
       <Header
-        activeTab={page}
+        activeTab={activePage}
         onNavigate={handleNavigate}
         totalQuotesCount={quotes.totalQuotesCount}
         shopName={quotes.settings.shopName || 'સોફા એસ્ટિમેટ'}
+        user={cloudAuth.user}
+        isAdmin={isAdmin}
+        cloudSync={quotes.cloudSync}
+        authBusy={cloudAuth.authBusy}
+        onSignIn={cloudAuth.isFirebaseReady ? cloudAuth.signInWithGoogle : null}
+        onSignOut={handleSignOut}
+        onSyncNow={quotes.syncNow}
       />
 
       <main className={`main ${hasStickyMobileBar ? 'has-mobile-sticky-bar' : ''}`}>
-        {page === 'home' && (
+        {activePage === 'home' && (
           <>
             {builder.cartItems.length > 0 && (
               <div className="cart-banner no-print">
@@ -434,13 +506,16 @@ export default function App() {
               curtainQuotations={quotes.curtainQuotations}
               onViewQuote={quotes.handleViewQuote}
               onViewCurtainQuote={quotes.handleViewCurtainQuote}
+              user={cloudAuth.user}
+              authBusy={cloudAuth.authBusy}
+              onSignIn={cloudAuth.isFirebaseReady ? cloudAuth.signInWithGoogle : null}
             />
           </>
         )}
 
-        <ErrorBoundary key={page} onGoHome={() => handleNavigate('home')}>
+        <ErrorBoundary key={activePage} onGoHome={() => handleNavigate('home')}>
           <Suspense fallback={<PageLoader />}>
-          {page === 'curtains' && (
+          {activePage === 'curtains' && (
             <CurtainCalculator
               key={
                 editingCurtainCartState?.cartItemId ||
@@ -459,6 +534,9 @@ export default function App() {
                 }
               }}
               onQuotesChange={quotes.setCurtainQuotations}
+              curtainQuotations={quotes.curtainQuotations}
+              onPersistCurtainQuote={quotes.persistCurtainQuote}
+              onDeleteCurtainQuote={quotes.handleDeleteCurtainQuote}
               onAddToMainQuote={(cartItem, cust, replaceId) => {
                 setEditingCurtainCartState(null);
                 builder.handleAddCurtainToMainQuote(cartItem, cust, replaceId);
@@ -483,7 +561,7 @@ export default function App() {
             />
           )}
 
-          {page === 'material' && (
+          {activePage === 'material' && (
             <MaterialCalculator
               key={`mat-${aiPrefillNonce}`}
               onBackToHome={() => handleNavigate('home')}
@@ -497,7 +575,7 @@ export default function App() {
             />
           )}
 
-          {page === 'bedMaterial' && (
+          {activePage === 'bedMaterial' && (
             <BedMaterialCalculator
               key={`bed-mat-${aiPrefillNonce}`}
               onBackToHome={() => handleNavigate('home')}
@@ -511,11 +589,11 @@ export default function App() {
             />
           )}
 
-          {page === 'ai' && (
+          {activePage === 'ai' && (
             <AiAssistantPage
               settings={quotes.settings}
               onBackToHome={() => handleNavigate('home')}
-              onOpenSettings={() => handleNavigate('settings')}
+              onOpenSettings={isAdmin ? () => handleNavigate('settings') : null}
               onSetCustomer={(cust) => {
                 if (cust?.name) builder.handleCustomerChange('customerName', cust.name);
                 if (cust?.phone) builder.handleCustomerChange('customerPhone', cust.phone);
@@ -567,17 +645,25 @@ export default function App() {
             />
           )}
 
-          {page === 'settings' && (
+          {activePage === 'settings' && isAdmin && (
             <SettingsPage
               settings={quotes.settings}
               onSave={quotes.handleSaveSettings}
               onSaveAi={quotes.handleSaveAiSettings}
               onBack={() => handleNavigate('home')}
               showToast={showToast}
+              user={cloudAuth.user}
+              isAdmin={isAdmin}
+              cloudSync={quotes.cloudSync}
+              authBusy={cloudAuth.authBusy}
+              onSignIn={cloudAuth.isFirebaseReady ? cloudAuth.signInWithGoogle : null}
+              onSignOut={handleSignOut}
+              onSyncNow={quotes.syncNow}
+              totalQuotesCount={quotes.totalQuotesCount}
             />
           )}
 
-          {page === 'summary' &&
+          {activePage === 'summary' &&
             (() => {
               const mattMeta = builder.resolveMattressMeta();
               return (
@@ -611,7 +697,7 @@ export default function App() {
               );
             })()}
 
-          {page === 'quotes' && (
+          {activePage === 'quotes' && (
             <QuotationsList
               quotations={quotes.quotations}
               curtainQuotations={quotes.curtainQuotations}
@@ -624,10 +710,11 @@ export default function App() {
               onImportBackup={quotes.handleImportBackup}
               onNewQuote={() => handleNavigate('home')}
               showToast={showToast}
+              user={cloudAuth.user}
             />
           )}
 
-          {page === 'view' && (
+          {activePage === 'view' && (
             <QuotationDetail
               key={`${quotes.viewQuote?.id || 'view'}-${quotes.viewQuote?.advance ?? 0}`}
               quote={quotes.viewQuote}
@@ -641,7 +728,7 @@ export default function App() {
             />
           )}
 
-          {page === 'viewCurtain' && (
+          {activePage === 'viewCurtain' && (
             <CurtainDetail
               key={`${quotes.viewCurtainQuote?.id || 'view-curtain'}-${quotes.viewCurtainQuote?.advance ?? 0}`}
               quote={quotes.viewCurtainQuote}
@@ -657,7 +744,7 @@ export default function App() {
           </Suspense>
         </ErrorBoundary>
 
-        {page === 'form' && builder.activeServiceObj && (
+        {activePage === 'form' && builder.activeServiceObj && (
           <div>
             <div className="form-header no-print">
               <button
@@ -919,9 +1006,10 @@ export default function App() {
       </main>
 
       <MobileNav
-        activeTab={page}
+        activeTab={activePage}
         onNavigate={handleNavigate}
         totalQuotesCount={quotes.totalQuotesCount}
+        isAdmin={isAdmin}
       />
 
       {pendingTransfer && (

@@ -6,7 +6,7 @@ import {
   fileToInlineData,
   getDemoProjectSampleText,
   getDemoRoomInteriorAdvice,
-} from '../../utils/aiGemini';
+} from '../../services/geminiService';
 import { calculateTotalSofaInches, round2 } from '../../utils/sofaMaterialCalculator';
 import { shareOnWhatsApp } from '../../utils/whatsappShare';
 import {
@@ -257,7 +257,7 @@ export default function AiAssistantPage({
             <span className={`ai-status-pill ${hasApiKey ? 'online' : 'offline'}`}>
               {hasApiKey ? '● Gemini AI સક્રિય' : '○ ઓફલાઇન / ડેમો'}
             </span>
-            {!hasApiKey && (
+            {!hasApiKey && onOpenSettings && (
               <button
                 type="button"
                 className="btn ai-key-cta"

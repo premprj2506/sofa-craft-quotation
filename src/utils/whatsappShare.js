@@ -3,6 +3,11 @@ import { getStatusMeta } from '../constants/orderStatus.js';
 import { buildKarigarSheetData } from './karigarSheet.js';
 import { formatMattressWarrantyLabel } from './settings.js';
 
+const env = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env : {};
+const WHATSAPP_BASE_URL = String(env.VITE_WHATSAPP_BASE_URL || 'https://wa.me')
+  .trim()
+  .replace(/\/+$/, '');
+
 function cleanWhatsAppPhone(rawPhone) {
   if (!rawPhone) return '';
   let digits = String(rawPhone).replace(/\D/g, '');
@@ -311,8 +316,8 @@ export function shareOnWhatsApp({ phone, message, showToast }) {
   const cleanPhone = cleanWhatsAppPhone(phone);
   const encoded = encodeURIComponent(message);
   const url = cleanPhone
-    ? `https://wa.me/${cleanPhone}?text=${encoded}`
-    : `https://wa.me/?text=${encoded}`;
+    ? `${WHATSAPP_BASE_URL}/${cleanPhone}?text=${encoded}`
+    : `${WHATSAPP_BASE_URL}/?text=${encoded}`;
 
   window.open(url, '_blank', 'noopener,noreferrer');
   if (showToast) showToast('WhatsApp ખુલી રહ્યું છે...');

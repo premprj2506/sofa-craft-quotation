@@ -75,6 +75,15 @@ self.addEventListener('fetch', (event) => {
 
   if (reqUrl.origin !== self.location.origin) return;
 
+  // Never intercept or cache Vite dev server HMR/module endpoints
+  if (
+    reqUrl.pathname.startsWith('/src/') ||
+    reqUrl.pathname.startsWith('/@') ||
+    reqUrl.pathname.startsWith('/node_modules/')
+  ) {
+    return;
+  }
+
   // Cache-first for Vite content-hashed static bundles under /assets/
   if (reqUrl.pathname.startsWith('/assets/')) {
     event.respondWith(

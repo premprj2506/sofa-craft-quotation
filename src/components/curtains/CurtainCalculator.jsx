@@ -71,6 +71,9 @@ export default function CurtainCalculator({
   showToast,
   onBackToHome,
   onQuotesChange,
+  curtainQuotations = null,
+  onPersistCurtainQuote = null,
+  onDeleteCurtainQuote = null,
   onAddToMainQuote,
   savedCustomers = [],
   initialQuote = null,
@@ -199,7 +202,10 @@ export default function CurtainCalculator({
 
   useAutoSaveDraft(CURTAIN_DRAFT_KEY, curtainDraftPayload, isFreshMode);
 
-  const [savedQuotes, setSavedQuotes] = useState(() => loadCurtainQuotations());
+  const [localSavedQuotes, setLocalSavedQuotes] = useState(() =>
+    curtainQuotations ? curtainQuotations : loadCurtainQuotations()
+  );
+  const savedQuotes = curtainQuotations ?? localSavedQuotes;
 
   const cfg = CURTAIN_CONFIG[currentType];
 
@@ -419,15 +425,24 @@ export default function CurtainCalculator({
   };
 
   const handleSaveQuotation = () => {
-    const existingList = loadCurtainQuotations();
     const isEditFlow = Boolean(isEditing && initialQuote?.id);
+    const targetId = isEditFlow ? initialQuote.id : generateId();
+    const record = buildRecord(targetId);
+
+    if (onPersistCurtainQuote) {
+      const ok = onPersistCurtainQuote(record, isEditFlow ? initialQuote.id : null);
+      if (!ok) return;
+      if (!isEditing) clearStorageDraft(CURTAIN_DRAFT_KEY);
+      if (isEditing && onDoneEditing) onDoneEditing();
+      return;
+    }
+
+    const existingList = loadCurtainQuotations();
     const updated = isEditFlow
       ? existingList.map((q) =>
-          String(q.id) === String(initialQuote.id)
-            ? buildRecord(initialQuote.id)
-            : q
+          String(q.id) === String(initialQuote.id) ? record : q
         )
-      : [buildRecord(generateId()), ...existingList];
+      : [record, ...existingList];
 
     const savedOk = saveCurtainQuotations(updated);
     if (!savedOk) {
@@ -439,7 +454,7 @@ export default function CurtainCalculator({
       return;
     }
 
-    setSavedQuotes(updated);
+    setLocalSavedQuotes(updated);
     if (!isEditing) clearStorageDraft(CURTAIN_DRAFT_KEY);
     if (showToast) {
       showToast(isEditFlow ? 'પડદા કોટેશન અપડેટ થયું!' : 'પડદા કોટેશન સેવ થયું!');
@@ -449,8 +464,12 @@ export default function CurtainCalculator({
   };
 
   const handleDeleteQuotation = (id) => {
+    if (onDeleteCurtainQuote) {
+      onDeleteCurtainQuote(id);
+      return;
+    }
     const updated = savedQuotes.filter((q) => q.id !== id);
-    setSavedQuotes(updated);
+    setLocalSavedQuotes(updated);
     const savedOk = saveCurtainQuotations(updated);
     if (!savedOk && showToast) {
       showToast('સ્ટોરેજ અપડેટમાં ભૂલ આવી — કૃપા કરી JSON બેકઅપ લો.');

@@ -1,5 +1,11 @@
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder('utf-8');
+const MAX_XLSX_BYTES = 5 * 1024 * 1024;
+const MAX_ZIP_ENTRIES = 200;
+const MAX_INFLATED_BYTES = 20 * 1024 * 1024;
+const MAX_COL_INDEX = 256;
+const MAX_ROW_INDEX = 10000;
+const FORBIDDEN_ATTR_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 // Standard CRC-32 table for ZIP archive entries
 const CRC_TABLE = (() => {
@@ -146,6 +152,9 @@ async function inflateRawBytes(compressed) {
 export async function readZipEntries(inputBytes) {
   const bytes =
     inputBytes instanceof Uint8Array ? inputBytes : new Uint8Array(inputBytes);
+  if (bytes.length > MAX_XLSX_BYTES) {
+    throw new Error('Excel file exceeds 5 MB safety limit');
+  }
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
   // Locate End of Central Directory signature 0x06054b50
@@ -162,35 +171,58 @@ export async function readZipEntries(inputBytes) {
   }
 
   const totalEntries = readU16(view, eocdOffset + 10);
+  if (totalEntries > MAX_ZIP_ENTRIES) {
+    throw new Error('Excel archive has too many entries');
+  }
   let cdCursor = readU32(view, eocdOffset + 16);
   const entries = new Map();
+  let totalInflatedBytes = 0;
 
   for (let i = 0; i < totalEntries; i += 1) {
-    if (readU32(view, cdCursor) !== 0x02014b50) {
+    if (cdCursor + 46 > bytes.length || readU32(view, cdCursor) !== 0x02014b50) {
       throw new Error('Corrupt .xlsx central directory');
     }
     const method = readU16(view, cdCursor + 10);
     const compSize = readU32(view, cdCursor + 20);
+    const uncompSize = readU32(view, cdCursor + 24);
     const nameLen = readU16(view, cdCursor + 28);
     const extraLen = readU16(view, cdCursor + 30);
     const commentLen = readU16(view, cdCursor + 32);
     const localOffset = readU32(view, cdCursor + 42);
+
+    if (uncompSize > MAX_INFLATED_BYTES || totalInflatedBytes + uncompSize > MAX_INFLATED_BYTES) {
+      throw new Error('Excel archive exceeds decompressed safety limit');
+    }
+    if (cdCursor + 46 + nameLen > bytes.length) {
+      throw new Error('Corrupt .xlsx filename entry');
+    }
 
     const name = textDecoder.decode(
       bytes.subarray(cdCursor + 46, cdCursor + 46 + nameLen)
     );
     cdCursor += 46 + nameLen + extraLen + commentLen;
 
-    if (readU32(view, localOffset) !== 0x04034b50) continue;
+    if (localOffset + 30 > bytes.length || readU32(view, localOffset) !== 0x04034b50) continue;
     const lfNameLen = readU16(view, localOffset + 26);
     const lfExtraLen = readU16(view, localOffset + 28);
     const dataStart = localOffset + 30 + lfNameLen + lfExtraLen;
+    if (dataStart + compSize > bytes.length) {
+      throw new Error('Corrupt .xlsx entry bounds');
+    }
     const rawSlice = bytes.subarray(dataStart, dataStart + compSize);
 
     if (method === 0) {
+      totalInflatedBytes += rawSlice.length;
+      if (totalInflatedBytes > MAX_INFLATED_BYTES) {
+        throw new Error('Excel archive exceeds decompressed safety limit');
+      }
       entries.set(name, rawSlice);
     } else if (method === 8) {
       const inflated = await inflateRawBytes(rawSlice);
+      totalInflatedBytes += inflated.length;
+      if (totalInflatedBytes > MAX_INFLATED_BYTES) {
+        throw new Error('Excel archive exceeds decompressed safety limit');
+      }
       entries.set(name, inflated);
     }
   }
@@ -421,7 +453,9 @@ function parseAttributes(attrStr) {
   const re = /([a-zA-Z0-9_:]+)\s*=\s*"([^"]*)"/g;
   let m;
   while ((m = re.exec(attrStr)) !== null) {
-    attrs[m[1]] = unescapeXml(m[2]);
+    if (!FORBIDDEN_ATTR_KEYS.has(m[1])) {
+      attrs[m[1]] = unescapeXml(m[2]);
+    }
   }
   return attrs;
 }
@@ -455,6 +489,7 @@ function parseWorksheetXml(xmlStr, sharedStrings = []) {
   while ((rm = rowRe.exec(xmlStr)) !== null) {
     const rowAttrs = parseAttributes(rm[1]);
     const rowIdx = rowAttrs.r ? Math.max(0, Number(rowAttrs.r) - 1) : maxRow;
+    if (rowIdx >= MAX_ROW_INDEX) continue;
     maxRow = Math.max(maxRow, rowIdx + 1);
     const rowCells = rowsMap.get(rowIdx) || [];
 
@@ -472,6 +507,7 @@ function parseWorksheetXml(xmlStr, sharedStrings = []) {
         }
       }
       fallbackCol = colIdx + 1;
+      if (colIdx < 0 || colIdx >= MAX_COL_INDEX) continue;
 
       const cellType = cAttrs.t || '';
       let value = '';
