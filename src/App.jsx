@@ -367,6 +367,8 @@ export default function App() {
       customerName: builder.customerName,
       customerPhone: builder.customerPhone,
       date: builder.quotationDate,
+      ...(builder.deliveryDate ? { deliveryDate: builder.deliveryDate } : {}),
+      ...(builder.fabricCode ? { fabricCode: builder.fabricCode } : {}),
       serviceType: builder.combinedMeta.serviceType || builder.selectedService,
       serviceLabel: builder.combinedMeta.serviceLabel || builder.activeServiceLabel,
       mattressCompany: mattMeta.mattressCompany,
@@ -415,7 +417,7 @@ export default function App() {
   if (isBrowserSession && !cloudAuth.user && (cloudAuth.isFirebaseReady || isProdBuild)) {
     return (
       <LoginPage
-        shopName={quotes.settings.shopName || 'Sofa Craft'}
+        shopName={quotes.settings.shopName || 'Sofa Nirman'}
         authBusy={cloudAuth.authBusy}
         isFirebaseReady={cloudAuth.isFirebaseReady}
         onSignIn={cloudAuth.signInWithGoogle}
@@ -436,7 +438,7 @@ export default function App() {
         activeTab={activePage}
         onNavigate={handleNavigate}
         totalQuotesCount={quotes.totalQuotesCount}
-        shopName={quotes.settings.shopName || 'સોફા એસ્ટિમેટ'}
+        shopName={quotes.settings.shopName || 'Sofa Nirman'}
         user={cloudAuth.user}
         isAdmin={isAdmin}
         cloudSync={quotes.cloudSync}
@@ -505,7 +507,7 @@ export default function App() {
               }
               onNavigate={handleNavigate}
               totalQuotesCount={quotes.totalQuotesCount}
-              shopName={quotes.settings.shopName || 'Sofa Craft'}
+              shopName={quotes.settings.shopName || 'Sofa Nirman'}
               quotations={quotes.quotations}
               curtainQuotations={quotes.curtainQuotations}
               onViewQuote={quotes.handleViewQuote}
@@ -596,6 +598,7 @@ export default function App() {
           {activePage === 'ai' && (
             <AiAssistantPage
               settings={quotes.settings}
+              isAdmin={isAdmin}
               onBackToHome={() => handleNavigate('home')}
               onOpenSettings={isAdmin ? () => handleNavigate('settings') : null}
               onSetCustomer={(cust) => {
@@ -675,6 +678,8 @@ export default function App() {
                   customerName={builder.customerName}
                   customerPhone={builder.customerPhone}
                   quotationDate={builder.quotationDate}
+                  deliveryDate={builder.deliveryDate}
+                  fabricCode={builder.fabricCode}
                   service={builder.activeServiceObj}
                   serviceLabel={builder.combinedMeta.serviceLabel}
                   mattressCompany={mattMeta.mattressCompany}
@@ -815,6 +820,8 @@ export default function App() {
                     customerName={builder.customerName}
                     customerPhone={builder.customerPhone}
                     quotationDate={builder.quotationDate}
+                    deliveryDate={builder.deliveryDate}
+                    fabricCode={builder.fabricCode}
                     savedCustomers={quotes.savedCustomers}
                     onChange={builder.handleCustomerChange}
                   />

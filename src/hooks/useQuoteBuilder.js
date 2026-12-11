@@ -49,6 +49,8 @@ export function useQuoteBuilder({
   const [quotationDate, setQuotationDate] = useState(
     d.quotationDate || todayStr
   );
+  const [deliveryDate, setDeliveryDate] = useState(d.deliveryDate || '');
+  const [fabricCode, setFabricCode] = useState(d.fabricCode || '');
   const [formData, setFormData] = useState(d.formData || {});
   const [coverType, setCoverType] = useState(d.coverType || 'simple');
   const [bedType, setBedType] = useState(d.bedType || 'bed');
@@ -87,7 +89,9 @@ export function useQuoteBuilder({
       Boolean(selectedService) ||
       cartItems.length > 0 ||
       Boolean(customerName.trim()) ||
-      Boolean(customerPhone.trim());
+      Boolean(customerPhone.trim()) ||
+      Boolean(String(deliveryDate || '').trim()) ||
+      Boolean(String(fabricCode || '').trim());
 
     if (!hasActiveDraft) {
       clearQuoteDraft();
@@ -104,6 +108,8 @@ export function useQuoteBuilder({
       customerName,
       customerPhone,
       quotationDate,
+      deliveryDate,
+      fabricCode,
       mattressCompany,
       mattressThickness,
       mattressWarranty,
@@ -149,6 +155,8 @@ export function useQuoteBuilder({
     customerName,
     customerPhone,
     quotationDate,
+    deliveryDate,
+    fabricCode,
     mattressCompany,
     mattressThickness,
     mattressWarranty,
@@ -170,6 +178,8 @@ export function useQuoteBuilder({
     setCustomerName('');
     setCustomerPhone('');
     setQuotationDate(getLocalDateStr());
+    setDeliveryDate('');
+    setFabricCode('');
     setCommission(0);
     setGst(0);
     setDiscount(0);
@@ -315,6 +325,8 @@ export function useQuoteBuilder({
     if (field === 'customerName') setCustomerName(val);
     if (field === 'customerPhone') setCustomerPhone(val);
     if (field === 'quotationDate') setQuotationDate(val);
+    if (field === 'deliveryDate') setDeliveryDate(val);
+    if (field === 'fabricCode') setFabricCode(val);
   };
 
   const activeServiceObj = SERVICES.find((s) => s.id === selectedService);
@@ -573,12 +585,17 @@ export function useQuoteBuilder({
       });
     }
 
+    const cleanDeliveryDate = String(deliveryDate || '').trim();
+    const cleanFabricCode = String(fabricCode || '').trim();
+
     const quoteId = editingQuoteId || generateId();
     const quotePayload = {
       id: quoteId,
       customerName: customerName || 'Unknown',
       customerPhone: customerPhone || '',
       date: quotationDate,
+      ...(cleanDeliveryDate ? { deliveryDate: cleanDeliveryDate } : {}),
+      ...(cleanFabricCode ? { fabricCode: cleanFabricCode } : {}),
       serviceType,
       serviceLabel,
       formData: { ...formData },
@@ -655,6 +672,8 @@ export function useQuoteBuilder({
     setQuotationDate(
       isEditMode ? quote.date : getLocalDateStr()
     );
+    setDeliveryDate(quote.deliveryDate || '');
+    setFabricCode(quote.fabricCode || '');
     setCommission(quote.commission || 0);
     setGst(quote.gst || 0);
     setDiscount(quote.discount || 0);
@@ -760,6 +779,12 @@ export function useQuoteBuilder({
     if (curtainCustomer?.date) {
       setQuotationDate(curtainCustomer.date);
     }
+    if ((!deliveryDate || replaceCartItemId) && curtainCartItem?.curtainRecord?.deliveryDate) {
+      setDeliveryDate(curtainCartItem.curtainRecord.deliveryDate);
+    }
+    if ((!fabricCode || replaceCartItemId) && curtainCartItem?.curtainRecord?.fabricCode) {
+      setFabricCode(curtainCartItem.curtainRecord.fabricCode);
+    }
     if ((!advance || Number(advance) === 0) && curtainCustomer?.advance) {
       setAdvance(Number(curtainCustomer.advance) || 0);
     }
@@ -813,6 +838,7 @@ export function useQuoteBuilder({
     const staplerQty = extraObj.staplerQty || 0;
     const foam2Qty = extraObj.foam2Qty || 0;
     const foam1Qty = extraObj.foam1Qty || 0;
+    const labourAmount = Math.max(0, Number(extraObj.labour) || 0);
     const karigarSnapshot = extraObj.karigarSnapshot || undefined;
 
     if (targetService === 'reupholstery') {
@@ -831,9 +857,10 @@ export function useQuoteBuilder({
           madarpate_qty: madarpateQty > 0 ? madarpateQty : defaults.madarpate_qty,
           recron_qty: recronQty > 0 ? recronQty : defaults.recron_qty,
           stapler_qty: staplerQty > 0 ? staplerQty : defaults.stapler_qty,
+          labour: labourAmount > 0 ? labourAmount : defaults.labour,
           ...(karigarSnapshot ? { karigarSnapshot } : {}),
         },
-        counts: { sponge4Sqft, sponge2Qty, foam2Qty, sponge1Qty, foam1Qty, stanzoMeters, fevicolQty, madarpateQty, recronQty, staplerQty },
+        counts: { sponge4Sqft, sponge2Qty, foam2Qty, sponge1Qty, foam1Qty, stanzoMeters, fevicolQty, madarpateQty, recronQty, staplerQty, labourAmount },
       };
     }
 
@@ -868,9 +895,10 @@ export function useQuoteBuilder({
           foam1_qty: foam1Qty > 0 ? foam1Qty : defaults.foam1_qty,
           fevicol_qty: fevicolQty > 0 ? fevicolQty : defaults.fevicol_qty,
           stapler_qty: staplerQty > 0 ? staplerQty : defaults.stapler_qty,
+          labour: labourAmount > 0 ? labourAmount : defaults.labour,
           ...(karigarSnapshot ? { karigarSnapshot } : {}),
         },
-        counts: { sponge4Sqft, sponge2Qty, foam2Qty, sponge1Qty, foam1Qty, stanzoMeters, fevicolQty, madarpateQty, recronQty, staplerQty },
+        counts: { sponge4Sqft, sponge2Qty, foam2Qty, sponge1Qty, foam1Qty, stanzoMeters, fevicolQty, madarpateQty, recronQty, staplerQty, labourAmount },
       };
     }
 
@@ -931,6 +959,7 @@ export function useQuoteBuilder({
       madarpateQty,
       recronQty,
       staplerQty,
+      labourAmount = 0,
     } = built.counts;
 
     const extraParts = [];
@@ -944,6 +973,7 @@ export function useQuoteBuilder({
     if (madarpateQty > 0) extraParts.push(`માદરપાટ (${madarpateQty} m)`);
     if (recronQty > 0) extraParts.push(`રેકરોન (${recronQty} m)`);
     if (staplerQty > 0) extraParts.push(`સ્ટેપલર પિન (${staplerQty} નંગ)`);
+    if (labourAmount > 0) extraParts.push(`મજૂરી (₹${labourAmount})`);
     const toastExtra =
       (targetService === 'reupholstery' || targetService === 'bed') &&
       extraParts.length > 0
@@ -1066,6 +1096,8 @@ export function useQuoteBuilder({
     customerName,
     customerPhone,
     quotationDate,
+    deliveryDate,
+    fabricCode,
     formData,
     coverType,
     bedType,

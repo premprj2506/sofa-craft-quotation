@@ -63,4 +63,30 @@ function offlinePrecacheSwPlugin() {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), offlinePrecacheSwPlugin()],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'firebase-auth',
+              test: /@firebase\/auth|firebase\/auth/,
+            },
+            {
+              name: 'firebase-firestore',
+              test: /@firebase\/firestore|firebase\/firestore/,
+            },
+            {
+              name: 'firebase-core',
+              test: /@firebase\/app|@firebase\/util|@firebase\/component|@firebase\/logger|firebase\/app/,
+            },
+            {
+              name: 'react-vendor',
+              test: /node_modules\/(react|react-dom|scheduler)\//,
+            },
+          ],
+        },
+      },
+    },
+  },
 });

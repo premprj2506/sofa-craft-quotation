@@ -14,6 +14,8 @@ export const BED_FOAM1_PIECE_ALLOWANCE = 5;
 
 export const BED_FEVICOL_PER_BED = 1; // 1 Liter per bed
 export const BED_STAPLER_PER_BED = 2; // 2 Boxes per bed
+export const DEFAULT_BED_LABOUR = 2000;
+export const DEFAULT_BEDBACK_LABOUR = 800;
 
 // Bedback Constants
 export const BEDBACK_KAPAD_ALLOWANCE = 4; // +4" on width & height
@@ -1056,6 +1058,8 @@ export function buildBedListEntry({
       foam2SheetSize: '3x6',
       fevicolLiters: bed.fevicolLiters,
       staplerBoxes: bed.staplerBoxes,
+      bedUnits: bed.kapadMeters > 0 || bed.foam1Sheets > 0 ? bed.bedCount : 0,
+      bedbackUnits: 0,
       sizeSummary,
       resultPayload: { mode: 'bed', bed, roomName: trimmedRoom },
     };
@@ -1070,6 +1074,8 @@ export function buildBedListEntry({
       bedback,
     });
     const bestSheet = bedback.foam2?.bestSheet;
+    const hasBedback =
+      bedback.kapadMeters > 0 || (bestSheet?.sheetsNeeded ?? 0) > 0;
     return {
       id,
       roomName: trimmedRoom,
@@ -1086,6 +1092,8 @@ export function buildBedListEntry({
       foam2SheetSize: bestSheet?.id || '3x6',
       fevicolLiters: bedback.fevicolLiters,
       staplerBoxes: bedback.staplerBoxes,
+      bedUnits: 0,
+      bedbackUnits: hasBedback ? bedback.bedbackCount : 0,
       sizeSummary,
       resultPayload: { mode: 'bedback', bedback, roomName: trimmedRoom },
     };
@@ -1104,6 +1112,9 @@ export function buildBedListEntry({
     bedback: combine.bedback,
   });
   const bestSheet = combine.foam2?.bestSheet;
+  const hasBedPart = combine.bed.kapadMeters > 0 || combine.bed.foam1Sheets > 0;
+  const hasBedbackPart =
+    combine.bedback.kapadMeters > 0 || (bestSheet?.sheetsNeeded ?? 0) > 0;
   return {
     id,
     roomName: trimmedRoom,
@@ -1120,6 +1131,8 @@ export function buildBedListEntry({
     foam2SheetSize: bestSheet?.id || '3x6',
     fevicolLiters: combine.fevicolLiters,
     staplerBoxes: combine.staplerBoxes,
+    bedUnits: hasBedPart ? combine.bed.bedCount : 0,
+    bedbackUnits: hasBedbackPart ? combine.bedback.bedbackCount : 0,
     sizeSummary,
     resultPayload: { mode: 'combine', combine, roomName: trimmedRoom },
   };
@@ -1136,6 +1149,8 @@ export function summarizeBedEntries(entries = []) {
   let totalFoam2Sheets = 0;
   let totalFevicolLiters = 0;
   let totalStaplerBoxes = 0;
+  let totalBedUnits = 0;
+  let totalBedbackUnits = 0;
   const foam2BySheet = {};
 
   list.forEach((entry) => {
@@ -1154,6 +1169,8 @@ export function summarizeBedEntries(entries = []) {
     }
     totalFevicolLiters += num(entry?.fevicolLiters);
     totalStaplerBoxes += num(entry?.staplerBoxes);
+    totalBedUnits += Math.max(0, num(entry?.bedUnits));
+    totalBedbackUnits += Math.max(0, num(entry?.bedbackUnits));
   });
 
   return {
@@ -1166,12 +1183,39 @@ export function summarizeBedEntries(entries = []) {
     foam2BySheet,
     totalFevicolLiters: round2(totalFevicolLiters),
     totalStaplerBoxes: Math.round(totalStaplerBoxes),
+    totalBedUnits: Math.round(totalBedUnits),
+    totalBedbackUnits: Math.round(totalBedbackUnits),
   };
 }
 
 /**
- * Estimates wholesale raw material cost for bed/bedback entries using saved
- * `rates.bed` settings (for internal karigar reference only).
+ * Computes default Bed/Bedback labour total (`bed: ₹2000`, `bedback: ₹800`).
+ */
+export function computeBedEntryLabour(entry, bedRates = {}) {
+  const bedRate = Math.max(
+    0,
+    num(
+      bedRates?.bedLabour == null || bedRates?.bedLabour === ''
+        ? DEFAULT_BED_LABOUR
+        : bedRates.bedLabour
+    )
+  );
+  const bedbackRate = Math.max(
+    0,
+    num(
+      bedRates?.bedbackLabour == null || bedRates?.bedbackLabour === ''
+        ? DEFAULT_BEDBACK_LABOUR
+        : bedRates.bedbackLabour
+    )
+  );
+  const bedUnits = Math.max(0, num(entry?.bedUnits));
+  const bedbackUnits = Math.max(0, num(entry?.bedbackUnits));
+  return Math.round(bedUnits * bedRate + bedbackUnits * bedbackRate);
+}
+
+/**
+ * Estimates wholesale raw material cost + default labour for bed/bedback entries
+ * using saved `rates.bed` settings (for internal karigar reference only).
  */
 export function estimateBedMaterialCost({ summary = {}, rates = {} } = {}) {
   const bedRates = rates || {};
@@ -1181,12 +1225,13 @@ export function estimateBedMaterialCost({ summary = {}, rates = {} } = {}) {
     const q = Math.max(0, num(qty));
     const r = Math.max(0, num(rate));
     if (q <= 0 || r <= 0) return;
+    const roundedQty = round2(q);
     items.push({
       label,
-      qty: round2(q),
+      qty: roundedQty,
       unit,
       rate: r,
-      amount: Math.round(q * r),
+      amount: Math.round(roundedQty * r * 100) / 100,
     });
   };
 
@@ -1209,8 +1254,51 @@ export function estimateBedMaterialCost({ summary = {}, rates = {} } = {}) {
   pushItem('ફેવિકોલ', summary.totalFevicolLiters, 'લિ.', num(bedRates.fevicol_rate ?? 350));
   pushItem('સ્ટેપલર પિન', summary.totalStaplerBoxes, 'બોક્સ', num(bedRates.stapler_rate ?? 120));
 
-  const total = items.reduce((sum, item) => sum + item.amount, 0);
-  return { items, total };
+  const roundCurrency = (v) => Math.round(num(v) * 100) / 100;
+  const materialTotal = roundCurrency(items.reduce((sum, item) => sum + item.amount, 0));
+
+  const bedLabourRate = Math.max(
+    0,
+    num(
+      bedRates.bedLabour == null || bedRates.bedLabour === ''
+        ? DEFAULT_BED_LABOUR
+        : bedRates.bedLabour
+    )
+  );
+  const bedbackLabourRate = Math.max(
+    0,
+    num(
+      bedRates.bedbackLabour == null || bedRates.bedbackLabour === ''
+        ? DEFAULT_BEDBACK_LABOUR
+        : bedRates.bedbackLabour
+    )
+  );
+  const bedUnits = Math.max(0, num(summary.totalBedUnits));
+  const bedbackUnits = Math.max(0, num(summary.totalBedbackUnits));
+
+  const labourItems = [];
+  if (bedUnits > 0 && bedLabourRate > 0) {
+    labourItems.push({
+      label: 'બેડ મજૂરી',
+      qty: bedUnits,
+      unit: 'નંગ',
+      rate: bedLabourRate,
+      amount: roundCurrency(bedUnits * bedLabourRate),
+    });
+  }
+  if (bedbackUnits > 0 && bedbackLabourRate > 0) {
+    labourItems.push({
+      label: 'બેડ-બેક મજૂરી',
+      qty: bedbackUnits,
+      unit: 'નંગ',
+      rate: bedbackLabourRate,
+      amount: roundCurrency(bedbackUnits * bedbackLabourRate),
+    });
+  }
+  const labourTotal = roundCurrency(labourItems.reduce((sum, item) => sum + item.amount, 0));
+  const total = roundCurrency(materialTotal + labourTotal);
+
+  return { items, materialTotal, labourItems, labourTotal, total };
 }
 
 /**

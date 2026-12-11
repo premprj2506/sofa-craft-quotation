@@ -80,47 +80,51 @@ export default function SettingsRbacCard({ user, isAdmin, showToast }) {
         <div className="rbac-user-list">
           {cloudUsers.map((u) => (
             <div key={u.uid} className="rbac-user-row">
-              {u.photoURL ? (
-                <img
-                  src={u.photoURL}
-                  alt=""
-                  className="cloud-user-avatar"
-                  referrerPolicy="no-referrer"
-                />
-              ) : (
-                <span className="cloud-user-initial">
-                  {String(u.displayName || u.email || 'U')
-                    .trim()
-                    .charAt(0)
-                    .toUpperCase()}
-                </span>
-              )}
-              <div className="cloud-user-meta">
-                <strong>{u.displayName || 'Google યુઝર'}</strong>
-                <span>{u.email || u.uid}</span>
+              <div className="rbac-user-main">
+                {u.photoURL ? (
+                  <img
+                    src={u.photoURL}
+                    alt=""
+                    className="cloud-user-avatar"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <span className="cloud-user-initial">
+                    {String(u.displayName || u.email || 'U')
+                      .trim()
+                      .charAt(0)
+                      .toUpperCase()}
+                  </span>
+                )}
+                <div className="cloud-user-meta">
+                  <strong>{u.displayName || 'Google યુઝર'}</strong>
+                  <span>{u.email || u.uid}</span>
+                </div>
               </div>
-              <span className={`role-badge ${u.role === 'admin' ? 'admin' : 'user'}`}>
-                {u.isPrimaryAdmin
-                  ? 'Primary Admin'
-                  : u.role === 'admin'
-                  ? 'Admin'
-                  : 'User'}
-              </span>
-              {!u.isPrimaryAdmin && (
-                <button
-                  type="button"
-                  className={`btn ${u.role === 'admin' ? 'btn-outline' : 'btn-primary'}`}
-                  style={{ padding: '5px 10px', minHeight: '30px', fontSize: '11.5px' }}
-                  disabled={roleBusyUid === u.uid}
-                  onClick={() => handleToggleUserRole(u)}
-                >
-                  {roleBusyUid === u.uid
-                    ? '...'
+              <div className="rbac-user-actions">
+                <span className={`role-badge ${u.role === 'admin' ? 'admin' : 'user'}`}>
+                  {u.isPrimaryAdmin
+                    ? 'Primary Admin'
                     : u.role === 'admin'
-                    ? 'User કરો'
-                    : 'Admin બનાવો'}
-                </button>
-              )}
+                    ? 'Admin'
+                    : 'User'}
+                </span>
+                {!u.isPrimaryAdmin && (
+                  <button
+                    type="button"
+                    className={`btn ${u.role === 'admin' ? 'btn-outline' : 'btn-primary'}`}
+                    style={{ padding: '5px 10px', minHeight: '30px', fontSize: '11.5px' }}
+                    disabled={roleBusyUid === u.uid}
+                    onClick={() => handleToggleUserRole(u)}
+                  >
+                    {roleBusyUid === u.uid
+                      ? '...'
+                      : u.role === 'admin'
+                      ? 'User કરો'
+                      : 'Admin બનાવો'}
+                  </button>
+                )}
+              </div>
             </div>
           ))}
         </div>

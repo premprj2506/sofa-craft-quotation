@@ -139,7 +139,7 @@ export default function QuotationsList({
         ? new File([json], fileName, { type: 'application/json' })
         : new Blob([json], { type: 'application/json' });
     const shared = await shareWithOptions({
-      title: 'Sofa Craft ડેટા બેકઅપ',
+      title: 'Sofa Nirman ડેટા બેકઅપ',
       message: `કુલ ${totalCount} કોટેશનનો બેકઅપ (${fileName})`,
       files: [backupFile],
       downloadFallback: () => handleExportBackup(),

@@ -1,21 +1,34 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import {
+  DEFAULT_AI_DAILY_LIMIT,
   analyzeProjectSlipOrVoice,
   analyzeRoomInterior,
   buildBedMaterialDraftFromAi,
   buildCurtainDraftFromAi,
   buildSofaMaterialDraftFromAi,
+  callGeminiJson,
+  getAiQuotaStatus,
   getDemoProjectSampleText,
   getDemoRoomInteriorAdvice,
   parseQuickProjectTextOffline,
+  recordAiUsage,
+  resetAiQuotaState,
 } from '../src/utils/aiGemini.js';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../src/utils/settings.js';
+import {
+  _resetProxyQuotaForTests,
+  handler as geminiProxyHandler,
+} from '../netlify/functions/gemini.js';
 
 describe('AI Assistant (Gemini + offline parser & draft builders)', () => {
   const originalFetch = globalThis.fetch;
+  const originalLocalStorage = globalThis.localStorage;
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
+    globalThis.localStorage = originalLocalStorage;
+    resetAiQuotaState();
+    _resetProxyQuotaForTests();
   });
 
   it('parses Gujarati/English diary note offline with customer, sofa, bed, and curtains', () => {
@@ -123,5 +136,121 @@ describe('AI Assistant (Gemini + offline parser & draft builders)', () => {
     });
     expect(normalized.ai.geminiApiKey).toBe('AIzaDemo');
     expect(normalized.ai.model).toBe('gemini-3.5-flash-lite');
+  });
+
+  it('Netlify Gemini proxy rejects non-POST and missing server GEMINI_API_KEY safely', async () => {
+    const getRes = await geminiProxyHandler({ httpMethod: 'GET' });
+    expect(getRes.statusCode).toBe(405);
+
+    const prevKey = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    try {
+      const noKeyRes = await geminiProxyHandler({
+        httpMethod: 'POST',
+        body: JSON.stringify({ parts: [{ text: 'hi' }] }),
+      });
+      expect(noKeyRes.statusCode).toBe(503);
+    } finally {
+      if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
+    }
+  });
+
+  it('auto-disables AI when daily free-tier usage cap or upstream quota exhaustion/expiry hits', async () => {
+    const mem = new Map();
+    globalThis.localStorage = {
+      getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+      setItem: (k, v) => mem.set(k, String(v)),
+      removeItem: (k) => mem.delete(k),
+    };
+    resetAiQuotaState();
+
+    for (let i = 0; i < DEFAULT_AI_DAILY_LIMIT; i += 1) {
+      recordAiUsage();
+    }
+    const capped = getAiQuotaStatus({ apiKey: 'AIzaTest' });
+    expect(capped.exhausted).toBe(true);
+    expect(capped.remaining).toBe(0);
+
+    const fetchSpy = vi.fn();
+    globalThis.fetch = fetchSpy;
+    await expect(
+      callGeminiJson({ apiKey: 'AIzaTest', promptText: 'hi' })
+    ).rejects.toMatchObject({ code: 'AI_QUOTA_EXHAUSTED' });
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    resetAiQuotaState();
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 429,
+      json: async () => ({ error: { message: 'Quota exceeded for free tier' } }),
+    });
+    await expect(
+      callGeminiJson({ apiKey: 'AIzaTest', promptText: 'hi' })
+    ).rejects.toMatchObject({ code: 'AI_QUOTA_EXHAUSTED' });
+    expect(getAiQuotaStatus({ apiKey: 'AIzaTest' }).exhausted).toBe(true);
+  });
+
+  it('Netlify Gemini proxy enforces daily request cap and locks immediately on upstream 429/expired', async () => {
+    const prevKey = process.env.GEMINI_API_KEY;
+    const prevLimit = process.env.GEMINI_DAILY_LIMIT;
+    const prevFbWebKey = process.env.FIREBASE_WEB_API_KEY;
+    const prevViteFbKey = process.env.VITE_FIREBASE_API_KEY;
+    process.env.GEMINI_API_KEY = 'server-test-key';
+    process.env.GEMINI_DAILY_LIMIT = '1';
+    delete process.env.FIREBASE_WEB_API_KEY;
+    delete process.env.VITE_FIREBASE_API_KEY;
+    _resetProxyQuotaForTests();
+
+    try {
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ candidates: [{ content: { parts: [{ text: '{"ok":true}' }] } }] }),
+      });
+      globalThis.fetch = fetchMock;
+
+      const first = await geminiProxyHandler({
+        httpMethod: 'POST',
+        body: JSON.stringify({ parts: [{ text: 'ping' }] }),
+      });
+      expect(first.statusCode).toBe(200);
+
+      // 2nd call exceeds GEMINI_DAILY_LIMIT=1 without hitting upstream fetch again
+      const second = await geminiProxyHandler({
+        httpMethod: 'POST',
+        body: JSON.stringify({ parts: [{ text: 'ping' }] }),
+      });
+      expect(second.statusCode).toBe(429);
+      expect(JSON.parse(second.body).error.code).toBe('AI_QUOTA_EXHAUSTED');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      // Simulate expired upstream key on fresh day/limit
+      _resetProxyQuotaForTests();
+      process.env.GEMINI_DAILY_LIMIT = '10';
+      const expiredFetch = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 400,
+        json: async () => ({ error: { message: 'API key expired. Please renew the API key.' } }),
+      });
+      globalThis.fetch = expiredFetch;
+
+      const third = await geminiProxyHandler({
+        httpMethod: 'POST',
+        body: JSON.stringify({ parts: [{ text: 'ping' }] }),
+      });
+      expect(third.statusCode).toBe(429);
+      const thirdJson = JSON.parse(third.body);
+      expect(thirdJson.error.code).toBe('AI_QUOTA_EXHAUSTED');
+      expect(thirdJson.error.expired).toBe(true);
+    } finally {
+      if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = prevKey;
+      if (prevLimit === undefined) delete process.env.GEMINI_DAILY_LIMIT;
+      else process.env.GEMINI_DAILY_LIMIT = prevLimit;
+      if (prevFbWebKey === undefined) delete process.env.FIREBASE_WEB_API_KEY;
+      else process.env.FIREBASE_WEB_API_KEY = prevFbWebKey;
+      if (prevViteFbKey === undefined) delete process.env.VITE_FIREBASE_API_KEY;
+      else process.env.VITE_FIREBASE_API_KEY = prevViteFbKey;
+    }
   });
 });

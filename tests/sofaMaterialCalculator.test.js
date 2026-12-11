@@ -255,8 +255,8 @@ describe('Fevicol, Madarpat, Recron & Stapler calculations', () => {
       2
     );
     const fullCost = estimateSofaMaterialCost({
-      purpose: 'full_sofa',
       ...mat,
+      purpose: 'full_sofa',
       rates: {
         reupholstery: {
           kapad_rate: 400,
@@ -272,14 +272,40 @@ describe('Fevicol, Madarpat, Recron & Stapler calculations', () => {
       },
     });
     expect(fullCost.items.length).toBeGreaterThanOrEqual(7);
-    expect(fullCost.total).toBeGreaterThan(0);
+    expect(fullCost.labour).toEqual({
+      label: 'સોફા મજૂરી',
+      qty: 8,
+      unit: 'ફૂટ',
+      rate: 150,
+      amount: 1200,
+    });
+    expect(fullCost.labourTotal).toBe(1200);
+    expect(fullCost.total).toBe(fullCost.materialTotal + 1200);
+
+    const sofa16Cost = estimateSofaMaterialCost({
+      ...mat,
+      purpose: 'full_sofa',
+      totalSofaFeet: 16,
+      rates: { reupholstery: {} },
+    });
+    expect(sofa16Cost.labourTotal).toBe(2400);
+
+    const customRateCost = estimateSofaMaterialCost({
+      ...mat,
+      purpose: 'full_sofa',
+      totalSofaFeet: 16,
+      rates: { sofaLabourPerFoot: 200, reupholstery: {} },
+    });
+    expect(customRateCost.labourTotal).toBe(3200);
 
     const coverCost = estimateSofaMaterialCost({
       purpose: 'sofa_cover',
+      totalSofaFeet: 16,
       coverSubType: 'sponge',
       coverKapad: { totalMeters: 10 },
       rates: { coverKapadRate: 300, coverStanzoRate: 150 },
     });
+    expect(coverCost.labour).toBeNull();
     expect(coverCost.total).toBe(4500);
   });
 

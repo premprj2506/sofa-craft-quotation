@@ -7,6 +7,7 @@ import {
   getDemoProjectSampleText,
   getDemoRoomInteriorAdvice,
 } from '../../services/geminiService';
+import { useAiQuotaStatus } from '../../hooks/useAiQuotaStatus';
 import { calculateTotalSofaInches, round2 } from '../../utils/sofaMaterialCalculator';
 import { shareOnWhatsApp } from '../../utils/whatsappShare';
 import {
@@ -27,6 +28,7 @@ const ROOM_TYPES = [
 
 export default function AiAssistantPage({
   settings,
+  isAdmin = false,
   onBackToHome,
   onOpenSettings,
   onApplySofaMaterial,
@@ -37,7 +39,25 @@ export default function AiAssistantPage({
 }) {
   const apiKey = settings?.ai?.geminiApiKey || '';
   const model = settings?.ai?.model || 'gemini-3.5-flash-lite';
-  const hasApiKey = Boolean(String(apiKey).trim());
+  const hasPersonalKey = Boolean(String(apiKey).trim());
+
+  const { quotaStatus, refreshQuotaStatus } = useAiQuotaStatus(apiKey);
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine !== false
+  );
+  const isQuotaExhausted = quotaStatus.exhausted;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
 
   const [activeTab, setActiveTab] = useState('project'); // 'project' | 'room'
 
@@ -129,6 +149,10 @@ export default function AiAssistantPage({
   };
 
   const handleAnalyzeProject = async () => {
+    if (isQuotaExhausted) {
+      showToast?.(quotaStatus.reason);
+      return;
+    }
     if (!noteText.trim() && !slipImage && !voiceAudio) {
       showToast?.('પહેલા ચિઠ્ઠીનો ફોટો લો, વોઇસ રેકોર્ડ કરો અથવા માપ લખો.');
       return;
@@ -148,6 +172,7 @@ export default function AiAssistantPage({
         showToast?.('કોઈ ચોક્કસ માપ મળ્યું નહીં — થોડું વધુ સ્પષ્ટ લખો.');
       }
     } catch (err) {
+      refreshQuotaStatus();
       showToast?.(err.message || 'AI વિશ્લેષણમાં ભૂલ આવી.');
     } finally {
       setProjectLoading(false);
@@ -163,7 +188,7 @@ export default function AiAssistantPage({
     try {
       const { source, data } = await analyzeProjectSlipOrVoice({
         text: sample,
-        apiKey: '',
+        offlineOnly: true,
       });
       setProjectResult(data);
       setProjectSource(source);
@@ -185,6 +210,10 @@ export default function AiAssistantPage({
   };
 
   const handleAnalyzeRoom = async () => {
+    if (isQuotaExhausted) {
+      showToast?.(quotaStatus.reason);
+      return;
+    }
     if (!roomImage) {
       showToast?.('પહેલા રૂમ / હોલ / બેડરૂમનો ફોટો પસંદ કરો.');
       return;
@@ -200,6 +229,7 @@ export default function AiAssistantPage({
       });
       setRoomAdvice(advice);
     } catch (err) {
+      refreshQuotaStatus();
       showToast?.(err.message || 'રૂમ ફોટો વિશ્લેષણ નિષ્ફળ ગયું.');
     } finally {
       setRoomLoading(false);
@@ -208,7 +238,7 @@ export default function AiAssistantPage({
 
   const handleShareRoomAdviceWhatsApp = () => {
     if (!roomAdvice) return;
-    const shop = settings?.shopName || 'Sofa Craft';
+    const shop = settings?.shopName || 'Sofa Nirman';
     const recs = roomAdvice.sofaRecommendations
       .map((r, i) => `${i + 1}. *${r.title}* (${r.material})\n   • રંગ: ${r.mainColor} + ${r.cushionColor}`)
       .join('\n');
@@ -253,26 +283,65 @@ export default function AiAssistantPage({
             <SparklesIcon size={13} />
             <span>AI સહાયક</span>
           </div>
-          <div className="ai-hero-status-col">
-            <span className={`ai-status-pill ${hasApiKey ? 'online' : 'offline'}`}>
-              {hasApiKey ? '● Gemini AI સક્રિય' : '○ ઓફલાઇન / ડેમો'}
-            </span>
-            {!hasApiKey && onOpenSettings && (
-              <button
-                type="button"
-                className="btn ai-key-cta"
-                onClick={onOpenSettings}
+          {(isAdmin || isQuotaExhausted || !isOnline) && (
+            <div className="ai-hero-status-col">
+              <span
+                className={`ai-status-pill ${
+                  isQuotaExhausted
+                    ? 'exhausted'
+                    : !isOnline
+                      ? 'offline'
+                      : 'online'
+                }`}
               >
-                Key ઉમેરો →
-              </button>
-            )}
-          </div>
+                {isQuotaExhausted
+                  ? isAdmin
+                    ? '⛔ AI ફ્રી લિમિટ પૂર્ણ'
+                    : '⛔ AI હાલ બંધ છે'
+                  : !isOnline
+                    ? '○ ઓફલાઇન (ડેમો)'
+                    : hasPersonalKey
+                      ? '● Gemini AI (વ્યક્તિગત Key)'
+                      : '● Gemini AI (સર્વર)'}
+              </span>
+              {isAdmin && !isQuotaExhausted && isOnline && (
+                <span className="ai-usage-chip">
+                  વપરાશ: {quotaStatus.used}/{quotaStatus.limit}
+                </span>
+              )}
+              {isAdmin && isQuotaExhausted && onOpenSettings && (
+                <button
+                  type="button"
+                  className="btn ai-key-cta"
+                  onClick={onOpenSettings}
+                >
+                  સેટિંગ્સ →
+                </button>
+              )}
+            </div>
+          )}
         </div>
         <h2 className="ai-hero-title">ડાયરી સ્કેન અને ઇન્ટિરિયર કલર સલાહ</h2>
         <p className="ai-hero-sub">
           ચિઠ્ઠી કે અવાજ પરથી માપ અને રૂમ ફોટો પરથી ગ્રાહક માટે કલર-પડદા સૂચનો
         </p>
       </section>
+
+      {isQuotaExhausted && (
+        <div className="ai-quota-banner no-print" role="alert">
+          <div className="ai-quota-banner-title">
+            {isAdmin
+              ? '⛔ AI ફ્રી-ટાયર લિમિટ પૂર્ણ થઈ ગઈ છે (સુવિધા આપમેળે બંધ)'
+              : '⛔ AI સુવિધા હાલ ઉપલબ્ધ નથી'}
+          </div>
+          <p className="ai-quota-banner-msg">
+            {isAdmin
+              ? `${quotaStatus.reason} કોઈ પેઇડ API ચાર્જ લાગતો નથી. `
+              : 'AI સુવિધાની ફ્રી લિમિટ અથવા સમયમર્યાદા પૂરી થઈ ગઈ હોવાથી તે હાલ પૂરતી બંધ છે. '}
+            તમે નીચે <strong>સેમ્પલ ચિઠ્ઠી / ડેમો</strong> અને બધા ઓફલાઇન કેલ્ક્યુલેટર મફતમાં વાપરી શકો છો.
+          </p>
+        </div>
+      )}
 
       {/* Visual Feature Mode Cards */}
       <div className="ai-mode-grid no-print" role="tablist" aria-label="AI ટૂલ્સ">
@@ -318,18 +387,29 @@ export default function AiAssistantPage({
               </div>
 
               <div className="ai-input-tools-row">
-                <label className={`ai-capture-tile ${slipImage ? 'has-media' : ''}`}>
+                <label
+                  className={`ai-capture-tile ${slipImage ? 'has-media' : ''} ${
+                    isQuotaExhausted ? 'is-disabled' : ''
+                  }`}
+                >
                   <span className="ai-capture-icon">
                     <CameraIcon size={20} />
                   </span>
                   <span className="ai-capture-text">
                     <strong>{slipImage ? 'ચિઠ્ઠીનો ફોટો તૈયાર' : 'ચિઠ્ઠીનો ફોટો લો'}</strong>
-                    <span>{slipImage ? 'બદલવા ટૅપ કરો' : 'કેમેરા કે ગેલેરીમાંથી'}</span>
+                    <span>
+                      {isQuotaExhausted
+                        ? 'ફ્રી લિમિટ પૂર્ણ — AI બંધ છે'
+                        : slipImage
+                          ? 'બદલવા ટૅપ કરો'
+                          : 'કેમેરા કે ગેલેરીમાંથી'}
+                    </span>
                   </span>
                   <input
                     type="file"
                     accept="image/*"
                     capture="environment"
+                    disabled={isQuotaExhausted}
                     style={{ display: 'none' }}
                     onChange={handleUploadSlipPhoto}
                   />
@@ -337,7 +417,10 @@ export default function AiAssistantPage({
 
                 <button
                   type="button"
-                  className={`ai-capture-tile ${isRecording ? 'recording' : voiceAudio ? 'has-media' : ''}`}
+                  disabled={isQuotaExhausted}
+                  className={`ai-capture-tile ${isRecording ? 'recording' : voiceAudio ? 'has-media' : ''} ${
+                    isQuotaExhausted ? 'is-disabled' : ''
+                  }`}
                   onClick={handleToggleVoiceRecording}
                 >
                   <span className="ai-capture-icon">
@@ -351,7 +434,13 @@ export default function AiAssistantPage({
                         ? `વોઇસ તૈયાર (${voiceAudio.sizeKb} KB)`
                         : 'બોલીને રેકોર્ડ કરો'}
                     </strong>
-                    <span>{isRecording ? 'બંધ કરવા ટૅપ કરો' : 'ગુજરાતી કે હિન્દીમાં'}</span>
+                    <span>
+                      {isQuotaExhausted
+                        ? 'ફ્રી લિમિટ પૂર્ણ — AI બંધ છે'
+                        : isRecording
+                          ? 'બંધ કરવા ટૅપ કરો'
+                          : 'ગુજરાતી કે હિન્દીમાં'}
+                    </span>
                   </span>
                 </button>
               </div>
@@ -429,11 +518,17 @@ export default function AiAssistantPage({
                 <button
                   type="button"
                   className="btn btn-primary btn-full"
-                  disabled={projectLoading}
+                  disabled={isQuotaExhausted || projectLoading}
                   onClick={handleAnalyzeProject}
                 >
                   <SparklesIcon size={17} />
-                  <span>{projectLoading ? 'AI માપ સમજી રહ્યું છે...' : 'AI દ્વારા માપ છૂટા પાડો →'}</span>
+                  <span>
+                    {isQuotaExhausted
+                      ? 'ફ્રી AI લિમિટ પૂર્ણ — બંધ છે'
+                      : projectLoading
+                        ? 'AI માપ સમજી રહ્યું છે...'
+                        : 'AI દ્વારા માપ છૂટા પાડો →'}
+                  </span>
                 </button>
               </div>
             </div>
@@ -631,7 +726,7 @@ export default function AiAssistantPage({
                 ))}
               </div>
 
-              <label className="ai-upload-dropzone">
+              <label className={`ai-upload-dropzone ${isQuotaExhausted ? 'is-disabled' : ''}`}>
                 {roomImage?.previewUrl ? (
                   <div className="ai-room-img-wrap">
                     <img
@@ -647,13 +742,18 @@ export default function AiAssistantPage({
                       <CameraIcon size={26} />
                     </span>
                     <strong>રૂમ / દિવાલનો ફોટો અપલોડ કરો</strong>
-                    <span>દિવાલ, ટાઇલ્સ અને લાકડાનું ફર્નિચર દેખાય તેવો ફોટો પસંદ કરો</span>
+                    <span>
+                      {isQuotaExhausted
+                        ? 'ફ્રી લિમિટ પૂર્ણ — AI સુવિધા બંધ છે'
+                        : 'દિવાલ, ટાઇલ્સ અને લાકડાનું ફર્નિચર દેખાય તેવો ફોટો પસંદ કરો'}
+                    </span>
                   </div>
                 )}
                 <input
                   type="file"
                   accept="image/*"
                   capture="environment"
+                  disabled={isQuotaExhausted}
                   style={{ display: 'none' }}
                   onChange={handleUploadRoomPhoto}
                 />
@@ -664,6 +764,7 @@ export default function AiAssistantPage({
                 <input
                   id="ai-room-notes"
                   type="text"
+                  disabled={isQuotaExhausted}
                   value={roomNotes}
                   onChange={(e) => setRoomNotes(e.target.value)}
                   placeholder="દા.ત. ઘરમાં નાના બાળકો છે, સફાઈમાં સરળ કાપડ જોઈએ / ડાર્ક શેડ પસંદ"
@@ -674,11 +775,17 @@ export default function AiAssistantPage({
                 <button
                   type="button"
                   className="btn btn-primary"
-                  disabled={roomLoading}
+                  disabled={isQuotaExhausted || roomLoading}
                   onClick={handleAnalyzeRoom}
                 >
                   <SparklesIcon size={17} />
-                  <span>{roomLoading ? 'ફોટો તપાસી રહ્યા છીએ...' : 'AI કલર અને પડદા સલાહ લો →'}</span>
+                  <span>
+                    {isQuotaExhausted
+                      ? 'ફ્રી AI લિમિટ પૂર્ણ — બંધ'
+                      : roomLoading
+                        ? 'ફોટો તપાસી રહ્યા છીએ...'
+                        : 'AI કલર અને પડદા સલાહ લો →'}
+                  </span>
                 </button>
                 <button
                   type="button"

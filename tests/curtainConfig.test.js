@@ -85,4 +85,20 @@ describe('CURTAIN_CONFIG calculations', () => {
     expect(items[4].value).toBeCloseTo(450); // sewing: 5 * 1.5 * 60
     expect(items[5].value).toBe(250); // fitting: 150 + 100
   });
+
+  it('clamps negative dimensions/rates and zero pano cleanly without negative totals', () => {
+    const negItems = CURTAIN_CONFIG.eyelet.calc({
+      width: -60,
+      height: -84,
+      panoWidth: 0,
+      pipeRate: -30,
+      fabricRate: 240,
+      fittingCost: 200,
+    });
+    expect(negItems[0].value).toBe(0);
+    expect(negItems[3].panels).toBe(0);
+    expect(negItems[3].meter).toBe(0);
+    expect(negItems[3].value).toBe(0);
+    expect(negItems[5].value).toBe(200);
+  });
 });

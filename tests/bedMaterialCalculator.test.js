@@ -4,6 +4,7 @@ import {
   calculateBedMaterial,
   calculateBedbackMaterial,
   calculateCombinedBedMaterial,
+  computeBedEntryLabour,
   computeSyncedEqualBhagOnDimChange,
   roundUpToHalf,
   suggestBedbackParts,
@@ -510,6 +511,30 @@ describe('calculateCombinedBedMaterial', () => {
     });
     expect(cost.items.length).toBeGreaterThanOrEqual(6);
     expect(cost.total).toBeGreaterThan(0);
+
+    // Bed + Bedback default majuri: 2000/bed, 800/bedback
+    const bedOnly = buildBedListEntry({
+      id: 'b-only',
+      workType: 'bed',
+      bedParams: { lengthFt: 6, widthFt: 5, pattaHeightInches: 13, bedCount: 1 },
+      bedbackParams: {},
+    });
+    const bbOnly = buildBedListEntry({
+      id: 'bb-only',
+      workType: 'bedback',
+      bedParams: {},
+      bedbackParams: { widthInches: 72, heightInches: 24, bedbackCount: 1 },
+    });
+    const combOnly = buildBedListEntry({
+      id: 'c-only',
+      workType: 'combine',
+      bedParams: { lengthFt: 6, widthFt: 5, pattaHeightInches: 13, bedCount: 1 },
+      bedbackParams: { widthInches: 72, heightInches: 24, bedbackCount: 1 },
+    });
+    expect(computeBedEntryLabour(bedOnly)).toBe(2000);
+    expect(computeBedEntryLabour(bbOnly)).toBe(800);
+    expect(computeBedEntryLabour(combOnly)).toBe(2800);
+    expect(estimateBedMaterialCost({ summary: summarizeBedEntries([combOnly]) }).labourTotal).toBe(2800);
   });
 
   it('auto-suggests and auto-syncs bed-back parts from overall widthInches and heightInches', () => {

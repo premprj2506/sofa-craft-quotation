@@ -37,6 +37,8 @@ const SOFA_ALLOWED_KEYS = [
   'customerName',
   'customerPhone',
   'date',
+  'deliveryDate',
+  'fabricCode',
   'serviceType',
   'serviceLabel',
   'status',
@@ -80,6 +82,8 @@ const CURTAIN_ALLOWED_KEYS = [
   'commissionAmt',
   'gstAmt',
   'discount',
+  'deliveryDate',
+  'fabricCode',
   'updatedAt',
 ];
 
@@ -90,6 +94,7 @@ const RATES_ALLOWED_KEYS = [
   'coverStanzoRate',
   'coverFevicolRate',
   'coverLabour',
+  'sofaLabourPerFoot',
   'reupholstery',
   'bed',
   'mattress',
@@ -228,6 +233,8 @@ export function prepareSofaQuotationForCloud(quote) {
   }
 
   [
+    ['deliveryDate', 40],
+    ['fabricCode', 200],
     ['sofaType', 50],
     ['sofaCompany', 100],
     ['sofaCompanyName', 150],
@@ -306,6 +313,13 @@ export function prepareCurtainQuotationForCloud(quote) {
     }
   });
 
+  if (out.deliveryDate !== undefined) {
+    out.deliveryDate = clampOptionalStringOrNull(out.deliveryDate, 40);
+  }
+  if (out.fabricCode !== undefined) {
+    out.fabricCode = clampOptionalStringOrNull(out.fabricCode, 200);
+  }
+
   out.updatedAt = Number(clean.updatedAt) > 0 ? Number(clean.updatedAt) : Date.now();
   return out;
 }
@@ -334,8 +348,14 @@ export function sanitizeSettingsForCloud(settings) {
     }
   });
 
+  const rawShopName = clampString(clean.shopName, 200).trim();
+  const safeShopName =
+    !rawShopName || rawShopName.toLowerCase() === 'sofa craft'
+      ? 'Sofa Nirman'
+      : rawShopName;
+
   return {
-    shopName: clampString(clean.shopName, 200).trim() || 'Sofa Craft',
+    shopName: safeShopName,
     shopTagline: clampString(clean.shopTagline, 300, ''),
     shopPhone: clampString(clean.shopPhone, 50, ''),
     shopAddress: clampString(clean.shopAddress, 500, ''),
@@ -589,6 +609,8 @@ export function normalizeAdminQuotationRow(raw, kind, ownerUid = '', userMap = n
     _name: customerName,
     _phone: customerPhone,
     _date: quoteDate,
+    _deliveryDate: String(q.deliveryDate || ''),
+    _fabricCode: String(q.fabricCode || ''),
     _service: serviceLabel,
     _amount: amount,
     _advance: advance,

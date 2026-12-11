@@ -12,14 +12,14 @@ import BrandLogoMark from './BrandLogoMark';
 
 function renderBrandTitle(shopName) {
   const trimmed = String(shopName || '').trim();
-  if (trimmed.toLowerCase() === 'sofa craft') {
+  if (!trimmed || trimmed.toLowerCase() === 'sofa nirman' || trimmed.toLowerCase() === 'sofa craft') {
     return (
       <>
-        Sofa <span className="header-brand-accent">Craft</span>
+        Sofa <span className="header-brand-accent">Nirman</span>
       </>
     );
   }
-  return trimmed || 'સોફા એસ્ટિમેટ';
+  return trimmed;
 }
 
 export default function Header({
@@ -57,6 +57,13 @@ export default function Header({
   }, [menuOpen]);
 
   const syncStatus = cloudSync?.status || 'local';
+  const hasPendingWrites = Boolean(cloudSync?.hasPendingWrites);
+  const syncVisualClass =
+    syncStatus === 'offline'
+      ? 'offline'
+      : hasPendingWrites && syncStatus !== 'error' && syncStatus !== 'syncing'
+      ? 'pending'
+      : syncStatus;
   const userInitial = String(user?.displayName || user?.email || 'U')
     .trim()
     .charAt(0)
@@ -76,7 +83,7 @@ export default function Header({
           </div>
           <div className="header-title-box">
             <h1>{renderBrandTitle(shopName)}</h1>
-            <span className="header-subtitle">SOFA · CURTAIN · CRAFT</span>
+            <span className="header-subtitle">SOFA · BED · CURTAIN</span>
           </div>
         </button>
 
@@ -148,12 +155,12 @@ export default function Header({
           <div className="header-auth-wrap" ref={menuWrapRef}>
             <button
               type="button"
-              className={`header-auth-pill signed-in ${syncStatus}`}
+              className={`header-auth-pill signed-in ${syncVisualClass}`}
               onClick={() => setMenuOpen((prev) => !prev)}
               aria-expanded={menuOpen}
-              title={`${user.email || 'Google Account'} (${isAdmin ? 'Admin' : 'User'})`}
+              title={`${user.email || 'Google Account'} (${isAdmin ? 'Admin' : 'User'})${hasPendingWrites ? ' · સ્થાનિક ફેરફાર સિંક થવાના બાકી છે' : ''}`}
             >
-              <span className={`sync-dot ${syncStatus}`} aria-hidden="true" />
+              <span className={`sync-dot ${syncVisualClass}`} aria-hidden="true" />
               {user.photoURL ? (
                 <img
                   src={user.photoURL}
@@ -168,7 +175,13 @@ export default function Header({
                 {syncStatus === 'syncing'
                   ? 'સિંક...'
                   : syncStatus === 'offline'
-                  ? 'ઓફલાઇન'
+                  ? hasPendingWrites
+                    ? 'ઓફલાઇન (સિંક બાકી)'
+                    : 'ઓફલાઇન'
+                  : syncStatus === 'error'
+                  ? 'સિંક ભૂલ'
+                  : hasPendingWrites
+                  ? 'સિંક બાકી...'
                   : isAdmin
                   ? 'Admin ✓'
                   : 'સિંક ✓'}

@@ -23,6 +23,7 @@ import LiveTotalsCard from '../src/components/sofa/LiveTotalsCard';
 import QuotationPreview from '../src/components/quotations/QuotationPreview';
 import MobileStickyBar from '../src/components/common/MobileStickyBar';
 import LoginPage from '../src/components/common/LoginPage';
+import CustomerForm from '../src/components/common/CustomerForm';
 import { DEFAULT_SETTINGS } from '../src/utils/settings';
 import { calculateBedbackMaterial } from '../src/utils/bedMaterialCalculator';
 
@@ -68,7 +69,7 @@ describe('Full component render & edge-case smoke suite', () => {
         onSelectService: noop,
         onNavigate: noop,
         totalQuotesCount: 2,
-        shopName: 'Sofa Craft',
+        shopName: 'Sofa Nirman',
         quotations: [SAMPLE_SOFA_QUOTE],
         curtainQuotations: [SAMPLE_CURTAIN_QUOTE],
         onViewQuote: noop,
@@ -197,9 +198,29 @@ describe('Full component render & edge-case smoke suite', () => {
     );
     expect(adminSettingsHtml).toContain('બધા યુઝર્સના કોટેશન');
 
-    const aiHtml = renderToStaticMarkup(
+    const aiEndUserHtml = renderToStaticMarkup(
       createElement(AiAssistantPage, {
         settings: DEFAULT_SETTINGS,
+        isAdmin: false,
+        onBackToHome: noop,
+        onOpenSettings: null,
+        onApplySofaMaterial: noop,
+        onApplyBedMaterial: noop,
+        onApplyCurtains: noop,
+        onSetCustomer: noop,
+        showToast: vi.fn(),
+      })
+    );
+    expect(aiEndUserHtml).toContain('AI સહાયક');
+    expect(aiEndUserHtml).toContain('ચિઠ્ઠી / વોઇસ સ્કેનર');
+    expect(aiEndUserHtml).toContain('રૂમ ફોટો કલર સલાહ');
+    expect(aiEndUserHtml).not.toContain('Gemini AI (સર્વર)');
+    expect(aiEndUserHtml).not.toContain('વપરાશ:');
+
+    const aiAdminHtml = renderToStaticMarkup(
+      createElement(AiAssistantPage, {
+        settings: DEFAULT_SETTINGS,
+        isAdmin: true,
         onBackToHome: noop,
         onOpenSettings: noop,
         onApplySofaMaterial: noop,
@@ -209,9 +230,8 @@ describe('Full component render & edge-case smoke suite', () => {
         showToast: vi.fn(),
       })
     );
-    expect(aiHtml).toContain('AI સહાયક');
-    expect(aiHtml).toContain('ચિઠ્ઠી / વોઇસ સ્કેનર');
-    expect(aiHtml).toContain('રૂમ ફોટો કલર સલાહ');
+    expect(aiAdminHtml).toContain('Gemini AI (સર્વર)');
+    expect(aiAdminHtml).toContain('વપરાશ:');
 
     const stickyHtml = renderToStaticMarkup(
       createElement(MobileStickyBar, {
@@ -401,18 +421,18 @@ describe('Full component render & edge-case smoke suite', () => {
 
       const loginHtml = renderToStaticMarkup(
         createElement(LoginPage, {
-          shopName: 'Sofa Craft',
+          shopName: 'Sofa Nirman',
           authBusy: false,
           onSignIn: noop,
         })
       );
       expect(loginHtml).toContain('Google થી લોગિન કરો');
-      expect(loginHtml).toContain('SOFA · CURTAIN · CRAFT');
+      expect(loginHtml).toContain('SOFA · BED · CURTAIN');
       expect(loginHtml).toContain('એકાઉન્ટમાં લોગિન કરો');
 
       const loginBusyHtml = renderToStaticMarkup(
         createElement(LoginPage, {
-          shopName: 'Sofa Craft',
+          shopName: 'Sofa Nirman',
           authBusy: true,
           onSignIn: noop,
         })
@@ -421,12 +441,35 @@ describe('Full component render & edge-case smoke suite', () => {
 
       const loginUnconfiguredHtml = renderToStaticMarkup(
         createElement(LoginPage, {
-          shopName: 'Sofa Craft',
+          shopName: 'Sofa Nirman',
           isFirebaseReady: false,
           onSignIn: noop,
         })
       );
       expect(loginUnconfiguredHtml).toContain('VITE_FIREBASE_*');
+
+      const custCollapsedHtml = renderToStaticMarkup(
+        createElement(CustomerForm, {
+          customerName: 'નરેશભાઈ',
+          customerPhone: '7984083528',
+          quotationDate: '2026-12-11',
+          onChange: noop,
+        })
+      );
+      expect(custCollapsedHtml).toContain('ડિલિવરી તારીખ / કાપડ કોડ ઉમેરો');
+
+      const custExpandedHtml = renderToStaticMarkup(
+        createElement(CustomerForm, {
+          customerName: 'નરેશભાઈ',
+          customerPhone: '7984083528',
+          quotationDate: '2026-12-11',
+          deliveryDate: '2026-12-22',
+          fabricCode: 'Velvet #12',
+          onChange: noop,
+        })
+      );
+      expect(custExpandedHtml).toContain('Velvet #12');
+      expect(custExpandedHtml).toContain('2026-12-22');
     } finally {
       errSpy.mockRestore();
       warnSpy.mockRestore();

@@ -88,7 +88,7 @@ export default function ShareOptionsModal({ showToast }) {
   };
 
   const handleEmail = () => {
-    const subject = encodeURIComponent(title || 'Sofa Craft');
+    const subject = encodeURIComponent(title || 'Sofa Nirman');
     const body = encodeURIComponent(message || '');
     window.open(`mailto:?subject=${subject}&body=${body}`, '_self');
     close();

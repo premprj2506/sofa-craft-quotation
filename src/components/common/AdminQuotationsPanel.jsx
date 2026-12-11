@@ -541,6 +541,16 @@ export default function AdminQuotationsPanel({ user, isAdmin, showToast }) {
                   {getStatusMeta(selectedQuote._status).label}
                 </span>
               </div>
+              {selectedQuote._deliveryDate && (
+                <div>
+                  <span>ડિલિવરી:</span> <strong>{selectedQuote._deliveryDate}</strong>
+                </div>
+              )}
+              {selectedQuote._fabricCode && (
+                <div>
+                  <span>કાપડ કોડ:</span> <strong>{selectedQuote._fabricCode}</strong>
+                </div>
+              )}
             </div>
 
             <div className="admin-modal-breakdown">

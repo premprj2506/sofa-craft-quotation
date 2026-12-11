@@ -100,7 +100,7 @@ function normalizeMattressCompanies(list) {
 }
 
 export const DEFAULT_SETTINGS = {
-  shopName: 'Sofa Craft',
+  shopName: 'Sofa Nirman',
   shopTagline: 'સોફા અને પડદા કોટેશન સિસ્ટમ',
   shopPhone: '',
   shopAddress: '',
@@ -112,6 +112,7 @@ export const DEFAULT_SETTINGS = {
     coverStanzoRate: DEFAULTS.cover_sponge.stanzo_rate,
     coverFevicolRate: DEFAULTS.cover_sponge.fevicol_rate,
     coverLabour: DEFAULTS.cover_simple.labour,
+    sofaLabourPerFoot: 150,
     reupholstery: {
       sponge4_rate: DEFAULTS.reupholstery.sponge4_rate,
       sponge2_rate: DEFAULTS.reupholstery.sponge2_rate,
@@ -132,6 +133,8 @@ export const DEFAULT_SETTINGS = {
       foam1_rate: DEFAULTS.bed.foam1_rate,
       fevicol_rate: DEFAULTS.bed.fevicol_rate,
       stapler_rate: DEFAULTS.bed.stapler_rate,
+      bedLabour: 2000,
+      bedbackLabour: 800,
       labour: DEFAULTS.bed.labour,
     },
     mattress: {
@@ -203,12 +206,27 @@ export function normalizeSettings(parsed) {
     }
   }
 
+  const rawShopName = String(parsed.shopName || '').trim();
+  const normalizedShopName =
+    !rawShopName || rawShopName.toLowerCase() === 'sofa craft'
+      ? DEFAULT_SETTINGS.shopName
+      : rawShopName;
+
   return {
     ...DEFAULT_SETTINGS,
     ...parsed,
+    shopName: normalizedShopName,
     rates: {
       ...DEFAULT_SETTINGS.rates,
       ...(parsed.rates || {}),
+      coverLabour:
+        parsed.rates?.coverLabour != null
+          ? Math.max(0, Number(parsed.rates.coverLabour) || 0)
+          : DEFAULT_SETTINGS.rates.coverLabour,
+      sofaLabourPerFoot:
+        parsed.rates?.sofaLabourPerFoot != null && parsed.rates?.sofaLabourPerFoot !== ''
+          ? Math.max(0, Number(parsed.rates.sofaLabourPerFoot) || 0)
+          : DEFAULT_SETTINGS.rates.sofaLabourPerFoot,
       reupholstery: {
         ...DEFAULT_SETTINGS.rates.reupholstery,
         ...(parsed.rates?.reupholstery || {}),
@@ -216,6 +234,14 @@ export function normalizeSettings(parsed) {
       bed: {
         ...DEFAULT_SETTINGS.rates.bed,
         ...(parsed.rates?.bed || {}),
+        bedLabour:
+          parsed.rates?.bed?.bedLabour != null && parsed.rates?.bed?.bedLabour !== ''
+            ? Math.max(0, Number(parsed.rates.bed.bedLabour) || 0)
+            : DEFAULT_SETTINGS.rates.bed.bedLabour,
+        bedbackLabour:
+          parsed.rates?.bed?.bedbackLabour != null && parsed.rates?.bed?.bedbackLabour !== ''
+            ? Math.max(0, Number(parsed.rates.bed.bedbackLabour) || 0)
+            : DEFAULT_SETTINGS.rates.bed.bedbackLabour,
       },
       mattress: {
         ...DEFAULT_SETTINGS.rates.mattress,

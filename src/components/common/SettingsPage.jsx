@@ -19,8 +19,10 @@ import { generateId } from '../../utils/id';
 import {
   DEFAULT_GEMINI_MODEL,
   GEMINI_MODELS,
+  resetAiQuotaState,
   testGeminiConnection,
 } from '../../services/geminiService';
+import { useAiQuotaStatus } from '../../hooks/useAiQuotaStatus';
 import {
   ArrowLeftIcon,
   BedIcon,
@@ -53,7 +55,9 @@ const BED_SETTINGS_FIELDS = [
   { key: 'foam1_rate', label: '1" ની સીટ 3×6 (₹ / શીટ)' },
   { key: 'fevicol_rate', label: 'ફેવિકોલ દર (₹ / લિટર)' },
   { key: 'stapler_rate', label: 'સ્ટેપલર પિન બોક્સ (₹ / નંગ)' },
-  { key: 'labour', label: 'બેડ મજૂરી (₹)' },
+  { key: 'bedLabour', label: 'ડિફોલ્ટ બેડ મજૂરી (₹)' },
+  { key: 'bedbackLabour', label: 'ડિફોલ્ટ બેડ-બેક મજૂરી (₹)' },
+  { key: 'labour', label: 'કસ્ટમ બેડ ફોર્મ મજૂરી (₹)' },
 ];
 
 function prepareDraft(src) {
@@ -108,7 +112,7 @@ function sanitizeForSave(draft) {
   BED_SETTINGS_FIELDS.forEach((f) => {
     cleanedBed[f.key] = Math.max(
       0,
-      Number(draft.rates?.bed?.[f.key]) || 0
+      Number(draft.rates?.bed?.[f.key] ?? DEFAULT_SETTINGS.rates.bed[f.key] ?? 0) || 0
     );
   });
 
@@ -138,7 +142,7 @@ function sanitizeForSave(draft) {
 
   return {
     ...draft,
-    shopName: String(draft.shopName || '').trim() || 'Sofa Craft',
+    shopName: String(draft.shopName || '').trim() || 'Sofa Nirman',
     rates: {
       ...draft.rates,
       structureRate: cleanedSofaCompanies[0]?.structureRate ?? 1950,
@@ -146,6 +150,10 @@ function sanitizeForSave(draft) {
       sofaCompanies: cleanedSofaCompanies,
       coverKapadRate: Math.max(0, Number(draft.rates?.coverKapadRate) || 0),
       coverLabour: Math.max(0, Number(draft.rates?.coverLabour) || 0),
+      sofaLabourPerFoot: Math.max(
+        0,
+        Number(draft.rates?.sofaLabourPerFoot ?? 150) || 0
+      ),
       coverStanzoRate: Math.max(0, Number(draft.rates?.coverStanzoRate) || 0),
       coverFevicolRate: Math.max(0, Number(draft.rates?.coverFevicolRate) || 0),
       reupholstery: cleanedReup,
@@ -184,8 +192,13 @@ export default function SettingsPage({
   const [excelImportPreview, setExcelImportPreview] = useState(null);
   const [showAiKey, setShowAiKey] = useState(false);
   const [editingAiKey, setEditingAiKey] = useState(false);
+  const [showKeyOverride, setShowKeyOverride] = useState(() =>
+    Boolean(String(settings?.ai?.geminiApiKey || '').trim())
+  );
   const [testingAi, setTestingAi] = useState(false);
   const [aiTestMsg, setAiTestMsg] = useState(null);
+  const { quotaStatus: aiQuotaStatus, refreshQuotaStatus: refreshAiQuotaStatus } =
+    useAiQuotaStatus(draft.ai?.geminiApiKey);
   const excelInputRef = useRef(null);
   const aiInputRef = useRef(null);
 
@@ -706,7 +719,7 @@ export default function SettingsPage({
                     type="text"
                     value={draft.shopName || ''}
                     onChange={(e) => updateShop('shopName', e.target.value)}
-                    placeholder="દા.ત. Sofa Craft"
+                    placeholder="દા.ત. Sofa Nirman"
                   />
                 </div>
                 <div className="form-group">
@@ -756,7 +769,7 @@ export default function SettingsPage({
             <div className="form-card settings-card-modern settings-bill-preview-card">
               <div className="form-section-title">બિલ અને PDF હેડર પ્રિવ્યૂ</div>
               <div className="settings-receipt-preview">
-                <div className="logo-text">{draft.shopName || 'Sofa Craft'}</div>
+                <div className="logo-text">{draft.shopName || 'Sofa Nirman'}</div>
                 <div className="sub">
                   {draft.shopTagline || 'સોફા અને પડદા કોટેશન સિસ્ટમ'}
                 </div>
@@ -790,89 +803,52 @@ export default function SettingsPage({
                     <span>AI સહાયક (Google Gemini API)</span>
                   </div>
                   <p className="settings-card-sub">
-                    ચિઠ્ઠી સ્કેન, વોઇસ નોટ અને રૂમ ફોટો કલર સલાહ માટે
+                    ચિઠ્ઠી સ્કેન, વોઇસ નોટ અને રૂમ ફોટો કલર સલાહ માટે (Hybrid મોડ)
                   </p>
                 </div>
-                <span className={`settings-ai-badge ${hasAiKey ? 'ready' : ''}`}>
-                  {hasAiKey ? '✓ Key સેટ છે' : 'Key બાકી'}
+                <span
+                  className={`settings-ai-badge ${
+                    aiQuotaStatus.exhausted ? 'exhausted' : 'ready'
+                  }`}
+                >
+                  {aiQuotaStatus.exhausted
+                    ? '⛔ ફ્રી લિમિટ પૂર્ણ'
+                    : hasAiKey
+                      ? '✓ પર્સનલ Key સક્રિય'
+                      : '✓ સર્વર AI (Netlify)'}
                 </span>
               </div>
 
-              <div className="form-group" style={{ marginBottom: '12px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <label htmlFor="ai-studio-setting">Gemini API Key</label>
-                  <a
-                    href="https://aistudio.google.com/apikey"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="settings-ai-link"
-                  >
-                    મફત Key મેળવો ↗
-                  </a>
-                </div>
-                <div className="settings-key-input-wrap">
-                  {!showAiKey && !editingAiKey && hasAiKey ? (
-                    <div
-                      role="textbox"
-                      tabIndex={0}
-                      aria-label="Gemini API Key"
-                      className="settings-key-mask-box"
-                      onClick={() => {
-                        setEditingAiKey(true);
-                        setTimeout(() => aiInputRef.current?.focus(), 0);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          setEditingAiKey(true);
-                          setTimeout(() => aiInputRef.current?.focus(), 0);
-                        }
-                      }}
-                    >
-                      <span>
-                        {`${String(draft.ai?.geminiApiKey || '').slice(0, 4)}••••••••••••${String(draft.ai?.geminiApiKey || '').slice(-4)}`}
-                      </span>
-                    </div>
-                  ) : (
-                    <textarea
-                      ref={aiInputRef}
-                      id="ai-studio-setting"
-                      name="studio_config_ref"
-                      rows={1}
-                      className="settings-studio-textarea"
-                      autoComplete="off"
-                      spellCheck={false}
-                      value={draft.ai?.geminiApiKey || ''}
-                      placeholder="અહીં Key પેસ્ટ કરો (દા.ત. AIza...)"
-                      onFocus={() => setEditingAiKey(true)}
-                      onBlur={() => setEditingAiKey(false)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') e.preventDefault();
-                      }}
-                      onChange={(e) => {
-                        const cleanKey = e.target.value.replace(/[\r\n]+/g, '');
-                        const nextAi = {
-                          ...(draft.ai || {}),
-                          geminiApiKey: cleanKey,
-                        };
-                        setAiTestMsg(null);
-                        setDraft((prev) => ({ ...prev, ai: nextAi }));
-                        onSaveAi?.(nextAi);
-                      }}
-                    />
-                  )}
+              <div className="settings-ai-usage-row">
+                <span>
+                  આજનો ફ્રી ટેસ્ટ વપરાશ:{' '}
+                  <strong>
+                    {aiQuotaStatus.used} / {aiQuotaStatus.limit}
+                  </strong>
+                </span>
+                <span className="settings-ai-mode-label">
+                  મોડ: {hasAiKey ? 'વ્યક્તિગત બ્રાઉઝર Key' : 'Netlify સર્વર Proxy'}
+                </span>
+              </div>
+
+              {aiQuotaStatus.exhausted && (
+                <div className="settings-ai-quota-alert">
+                  <p>{aiQuotaStatus.reason}</p>
                   <button
                     type="button"
-                    className="settings-key-eye-btn"
+                    className="btn btn-outline"
+                    style={{ padding: '4px 10px', fontSize: '11.5px', minHeight: 'unset' }}
                     onClick={() => {
-                      setShowAiKey((p) => !p);
-                      setEditingAiKey(true);
+                      resetAiQuotaState();
+                      refreshAiQuotaStatus();
+                      setAiTestMsg(null);
+                      showToast?.('AI ટેસ્ટ લિમિટ રીસેટ થઈ છે.');
                     }}
                   >
-                    {showAiKey ? 'છુપાવો' : 'જુઓ'}
+                    લિમિટ રીસેટ કરો
                   </button>
                 </div>
-              </div>
+              )}
 
               <div className="form-group" style={{ marginBottom: '12px' }}>
                 <label>AI મોડેલ પસંદ કરો</label>
@@ -898,14 +874,126 @@ export default function SettingsPage({
                 </div>
               </div>
 
+              <div className="settings-ai-override-box">
+                <div className="settings-ai-override-head">
+                  <button
+                    type="button"
+                    className="settings-ai-override-toggle"
+                    onClick={() => setShowKeyOverride((prev) => !prev)}
+                  >
+                    {showKeyOverride ? '▾' : '▸'} વૈકલ્પિક પર્સનલ Key (Override)
+                  </button>
+                  {hasAiKey && (
+                    <button
+                      type="button"
+                      className="settings-ai-clear-btn"
+                      onClick={() => {
+                        const nextAi = { ...(draft.ai || {}), geminiApiKey: '' };
+                        if (aiQuotaStatus.expired) resetAiQuotaState();
+                        setAiTestMsg(null);
+                        setShowAiKey(false);
+                        setEditingAiKey(false);
+                        setShowKeyOverride(false);
+                        setDraft((prev) => ({ ...prev, ai: nextAi }));
+                        onSaveAi?.(nextAi);
+                        showToast?.('પર્સનલ Key હટાવી — હવે Netlify સર્વર Key વપરાશે.');
+                      }}
+                    >
+                      Key હટાવો (Netlify વાપરો)
+                    </button>
+                  )}
+                </div>
+
+                {showKeyOverride && (
+                  <div className="form-group" style={{ marginTop: '10px', marginBottom: 0 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <label htmlFor="ai-studio-setting">Gemini API Key (વૈકલ્પિક)</label>
+                      <a
+                        href="https://aistudio.google.com/apikey"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="settings-ai-link"
+                      >
+                        મફત Key મેળવો ↗
+                      </a>
+                    </div>
+                    <div className="settings-key-input-wrap">
+                      {!showAiKey && !editingAiKey && hasAiKey ? (
+                        <div
+                          role="textbox"
+                          tabIndex={0}
+                          aria-label="Gemini API Key"
+                          className="settings-key-mask-box"
+                          onClick={() => {
+                            setEditingAiKey(true);
+                            setTimeout(() => aiInputRef.current?.focus(), 0);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setEditingAiKey(true);
+                              setTimeout(() => aiInputRef.current?.focus(), 0);
+                            }
+                          }}
+                        >
+                          <span>
+                            {`${String(draft.ai?.geminiApiKey || '').slice(0, 4)}••••••••••••${String(draft.ai?.geminiApiKey || '').slice(-4)}`}
+                          </span>
+                        </div>
+                      ) : (
+                        <textarea
+                          ref={aiInputRef}
+                          id="ai-studio-setting"
+                          name="studio_config_ref"
+                          rows={1}
+                          className="settings-studio-textarea"
+                          autoComplete="off"
+                          spellCheck={false}
+                          value={draft.ai?.geminiApiKey || ''}
+                          placeholder="ખાલી રાખો તો Netlify સર્વર Key વપરાશે..."
+                          onFocus={() => setEditingAiKey(true)}
+                          onBlur={() => setEditingAiKey(false)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') e.preventDefault();
+                          }}
+                          onChange={(e) => {
+                            const cleanKey = e.target.value.replace(/[\r\n]+/g, '');
+                            const nextAi = {
+                              ...(draft.ai || {}),
+                              geminiApiKey: cleanKey,
+                            };
+                            if (aiQuotaStatus.expired) resetAiQuotaState();
+                            setAiTestMsg(null);
+                            setDraft((prev) => ({ ...prev, ai: nextAi }));
+                            onSaveAi?.(nextAi);
+                          }}
+                        />
+                      )}
+                      <button
+                        type="button"
+                        className="settings-key-eye-btn"
+                        onClick={() => {
+                          setShowAiKey((p) => !p);
+                          setEditingAiKey(true);
+                        }}
+                      >
+                        {showAiKey ? 'છુપાવો' : 'જુઓ'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <div className="settings-ai-footer">
                 <span className="settings-privacy-note">
-                  🔒 Key ફક્ત તમારા જ બ્રાઉઝર/ડિવાઇસમાં સેવ રહે છે.
+                  {hasAiKey
+                    ? '🔒 પર્સનલ Key ફક્ત તમારા બ્રાઉઝરમાં સેવ રહે છે.'
+                    : '🔒 Netlify સર્વર Key બધા સ્ટાફ માટે સુરક્ષિત રીતે કાર્યરત છે.'}
                 </span>
                 <button
                   type="button"
                   className="btn btn-outline"
-                  disabled={testingAi || !hasAiKey}
+                  disabled={testingAi || aiQuotaStatus.exhausted}
                   style={{ padding: '7px 14px', fontSize: '12.5px' }}
                   onClick={async () => {
                     setTestingAi(true);
@@ -923,11 +1011,16 @@ export default function SettingsPage({
                       setAiTestMsg({ ok: false, text: errText });
                       if (showToast) showToast(errText);
                     } finally {
+                      refreshAiQuotaStatus();
                       setTestingAi(false);
                     }
                   }}
                 >
-                  {testingAi ? 'તપાસ ચાલુ...' : 'કનેક્શન ટેસ્ટ'}
+                  {aiQuotaStatus.exhausted
+                    ? 'ફ્રી લિમિટ પૂર્ણ'
+                    : testingAi
+                      ? 'તપાસ ચાલુ...'
+                      : 'કનેક્શન ટેસ્ટ'}
                 </button>
               </div>
 
@@ -1102,6 +1195,15 @@ export default function SettingsPage({
                   />
                 </div>
               ))}
+              <div className="form-group">
+                <label>સોફા મજૂરી (₹ / ફૂટ)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={draft.rates.sofaLabourPerFoot ?? 150}
+                  onChange={(e) => updateRate('sofaLabourPerFoot', e.target.value)}
+                />
+              </div>
             </div>
           </div>
 
@@ -1423,7 +1525,7 @@ export default function SettingsPage({
       {/* Clean A4 Printable Rate Sheet (Visible Only When Printing) */}
       <div className="rate-sheet-print-only">
         <div className="print-only-header">
-          <h2>{draft.shopName || 'Sofa Craft'} — બજાર રેટ શીટ</h2>
+          <h2>{draft.shopName || 'Sofa Nirman'} — બજાર રેટ શીટ</h2>
           <p>તારીખ: {getLocalDateStr()} · જૂના દરો સામે ખાલી ખાનામાં નવા બજાર દરો લખો</p>
         </div>
         {printableSheets.map((sheet) => {

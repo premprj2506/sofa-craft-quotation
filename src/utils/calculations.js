@@ -12,18 +12,28 @@ import {
   fmt,
 } from './formatters.js';
 
+function roundMoney(value) {
+  return Math.round(num(value) * 100) / 100;
+}
+
 export function calcReupholsteryMaterialCost(formData) {
   const fd = formData || {};
-  return REUPHOLSTERY_ITEMS.reduce((sum, item) => {
-    return sum + num(fd[item.key + '_rate']) * num(fd[item.key + '_qty']);
+  const raw = REUPHOLSTERY_ITEMS.reduce((sum, item) => {
+    const r = Math.max(0, num(fd[item.key + '_rate']));
+    const q = Math.max(0, num(fd[item.key + '_qty']));
+    return sum + r * q;
   }, 0);
+  return roundMoney(raw);
 }
 
 export function calcBedMaterialCost(formData) {
   const fd = formData || {};
-  return BED_MATERIAL_ITEMS.reduce((sum, item) => {
-    return sum + num(fd[`${item.key}_rate`]) * num(fd[`${item.key}_qty`]);
+  const raw = BED_MATERIAL_ITEMS.reduce((sum, item) => {
+    const r = Math.max(0, num(fd[`${item.key}_rate`]));
+    const q = Math.max(0, num(fd[`${item.key}_qty`]));
+    return sum + r * q;
   }, 0);
+  return roundMoney(raw);
 }
 
 function isLegacyBedForm(fd) {
@@ -62,9 +72,9 @@ export function calcBedCost(fd) {
 
 function resolveSofaBillingFeet(fd) {
   if (fd?.measureUnit === 'in' && fd?.inches !== undefined && fd?.inches !== '') {
-    return num(fd.inches) / 12;
+    return Math.max(0, num(fd.inches)) / 12;
   }
-  return num(fd?.feet);
+  return Math.max(0, num(fd?.feet));
 }
 
 export function calcSubtotal({ selectedService, formData, coverType }) {
@@ -73,47 +83,53 @@ export function calcSubtotal({ selectedService, formData, coverType }) {
 
   if (s === 'sofa' || s === 'structure' || s === 'upholstery') {
     const billingFeet = resolveSofaBillingFeet(fd);
-    return Math.round(billingFeet * num(fd.rate) * 100) / 100;
+    return roundMoney(billingFeet * Math.max(0, num(fd.rate)));
   }
 
   if (s === 'reupholstery') {
     const matCost = calcReupholsteryMaterialCost(fd);
     const labour = evalLabour(fd.labour);
-    return Number(matCost) + Number(labour);
+    return roundMoney(matCost + labour);
   }
 
   if (s === 'bed') {
-    return calcBedCost(fd);
+    return roundMoney(calcBedCost(fd));
   }
 
   if (s === 'cover') {
-    const kapad = num(fd.kapad_rate) * num(fd.kapad_meter);
-    const stanzo = coverType === 'sponge' ? num(fd.stanzo_rate) * num(fd.stanzo_meter) : 0;
-    const fevicol = coverType === 'sponge' ? num(fd.fevicol_rate) * num(fd.fevicol_qty) : 0;
-    return kapad + stanzo + fevicol + evalLabour(fd.labour);
+    const kapad = Math.max(0, num(fd.kapad_rate)) * Math.max(0, num(fd.kapad_meter));
+    const stanzo =
+      coverType === 'sponge'
+        ? Math.max(0, num(fd.stanzo_rate)) * Math.max(0, num(fd.stanzo_meter))
+        : 0;
+    const fevicol =
+      coverType === 'sponge'
+        ? Math.max(0, num(fd.fevicol_rate)) * Math.max(0, num(fd.fevicol_qty))
+        : 0;
+    return roundMoney(kapad + stanzo + fevicol + evalLabour(fd.labour));
   }
 
   if (s === 'mattress') {
-    const w = num(fd.width);
-    const h = num(fd.height);
-    const rate = num(fd.rate);
+    const w = Math.max(0, num(fd.width));
+    const h = Math.max(0, num(fd.height));
+    const rate = Math.max(0, num(fd.rate));
     if (!w || !h || !rate) return 0;
-    return roundToCustomFeet((w * h) / 144) * rate;
+    return roundMoney(roundToCustomFeet((w * h) / 144) * rate);
   }
 
   return 0;
 }
 
 export function calcTotals({ subtotal, commission = 0, gst = 0, discount = 0 }) {
-  const sub = Math.max(0, num(subtotal));
+  const sub = Math.max(0, roundMoney(subtotal));
   const commPct = Math.min(100, Math.max(0, num(commission)));
-  const commissionAmt = (sub * commPct) / 100;
-  const afterComm = sub + commissionAmt;
-  const disc = Math.max(0, num(discount));
-  const afterDisc = Math.max(0, afterComm - disc);
+  const commissionAmt = roundMoney((sub * commPct) / 100);
+  const afterComm = roundMoney(sub + commissionAmt);
+  const disc = Math.max(0, roundMoney(discount));
+  const afterDisc = Math.max(0, roundMoney(afterComm - disc));
   const gstPct = Math.min(100, Math.max(0, num(gst)));
-  const gstAmt = (afterDisc * gstPct) / 100;
-  const grand = afterDisc + gstAmt;
+  const gstAmt = roundMoney((afterDisc * gstPct) / 100);
+  const grand = roundMoney(afterDisc + gstAmt);
 
   return {
     sub,

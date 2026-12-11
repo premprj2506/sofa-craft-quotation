@@ -195,6 +195,6 @@ describe('storage & settings utilities', () => {
 
     const payload = buildBackupPayload({ sofaQuotations: [{ id: '1' }], curtainQuotations: [] });
     expect(payload.totalCount).toBe(1);
-    expect(payload.fileName).toMatch(/^sofa-craft-backup-.*\.json$/);
+    expect(payload.fileName).toMatch(/^sofa-nirman-backup-.*\.json$/);
   });
 });

@@ -6,24 +6,30 @@ export const CURTAIN_LABOUR_FIELD_KEYS = new Set([
   'fittingCost',
 ]);
 
+function roundCurtainMoney(val) {
+  return Math.round(val * 100) / 100;
+}
+
 function calcCurtainWindow(v, meta) {
-  const width = Number(v.width) || 0;
-  const height = Number(v.height) || 0;
-  const fullness = Number(v.fullness) || meta.defaultFullness;
+  const width = Math.max(0, Number(v.width) || 0);
+  const height = Math.max(0, Number(v.height) || 0);
+  const fullness = Math.max(0, Number(v.fullness) || meta.defaultFullness);
   const Wft = width / 12;
 
-  const rodCost = Wft * (Number(v[meta.rodRateKey]) || 0);
-  const hardwareCost =
-    (Number(v[meta.hwRateKey]) || 0) * (Number(v[meta.hwQtyKey]) || 0);
+  const rodCost = roundCurtainMoney(Wft * Math.max(0, Number(v[meta.rodRateKey]) || 0));
+  const hardwareCost = roundCurtainMoney(
+    Math.max(0, Number(v[meta.hwRateKey]) || 0) * Math.max(0, Number(v[meta.hwQtyKey]) || 0)
+  );
   const beltFeet = Wft * fullness;
-  const beltCost = beltFeet * evalLabour(v.beltRate);
-  const pano = Number(v.panoWidth) || 54;
-  const panels = Math.ceil((width * fullness) / pano);
+  const beltCost = roundCurtainMoney(beltFeet * evalLabour(v.beltRate));
+  const rawPano = Number(v.panoWidth);
+  const pano = rawPano > 0 ? rawPano : 54;
+  const panels = width > 0 ? Math.ceil((width * fullness) / pano) : 0;
   const meter = pano > 0 ? (panels * height) / 39.37 : 0;
-  const fabricCost = meter * (Number(v.fabricRate) || 0);
+  const fabricCost = roundCurtainMoney(meter * Math.max(0, Number(v.fabricRate) || 0));
   const sewingFeet = Wft * 1.5;
-  const sewingCost = sewingFeet * evalLabour(v.sewingRate);
-  const fittingCost = evalLabour(v.fittingCost);
+  const sewingCost = roundCurtainMoney(sewingFeet * evalLabour(v.sewingRate));
+  const fittingCost = roundCurtainMoney(evalLabour(v.fittingCost));
 
   return [
     { label: meta.rodLabel, value: rodCost },

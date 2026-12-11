@@ -6,11 +6,12 @@ import {
   calculateBedMaterial,
   calculateBedbackMaterial,
   calculateCombinedBedMaterial,
+  computeBedEntryLabour,
   estimateBedMaterialCost,
   round2,
   summarizeBedEntries,
 } from '../../utils/bedMaterialCalculator';
-import { feetToInches, fmt, num } from '../../utils/formatters';
+import { feetToInches, num } from '../../utils/formatters';
 import { generateId } from '../../utils/id';
 import { exportBedMaterialPDF } from '../../utils/pdfExport';
 import {
@@ -37,6 +38,7 @@ import MobileStickyBar from '../common/MobileStickyBar';
 import MaterialToolSwitcher from '../common/MaterialToolSwitcher';
 import BedSectionForm from './BedSectionForm';
 import BedbackSectionForm from './BedbackSectionForm';
+import MaterialCostBreakdown from './MaterialCostBreakdown';
 
 const INITIAL_BEDBACK_STATE = {
   bedbackType: 'sidho',
@@ -382,6 +384,7 @@ export default function BedMaterialCalculator({
       foam2SheetSize: entry.foam2SheetSize,
       fevicolQty: entry.fevicolLiters,
       staplerQty: entry.staplerBoxes,
+      labour: computeBedEntryLabour(entry, settings?.rates?.bed),
       sizeSummary: entry.sizeSummary,
       karigarSnapshot: {
         kind: 'bed',
@@ -894,56 +897,17 @@ export default function BedMaterialCalculator({
               </div>
 
               {/* Karigar-Only Material Cost Reference */}
-              <button
-                type="button"
-                className="calc-details-toggle no-print"
-                aria-expanded={showCostHelper}
-                onClick={() => setShowCostHelper((prev) => !prev)}
-                style={{ marginBottom: showCostHelper ? 0 : '10px' }}
-              >
-                <span className="calc-details-title">
-                  <span>અંદાજિત મટિરિયલ ખર્ચ (ફક્ત કારીગર માટે)</span>
-                  <span className="calc-details-tag">
-                    ₹ {fmt(bedCostEstimate.total)}
-                  </span>
-                </span>
-                <span className="calc-details-action">
-                  {showCostHelper ? 'બંધ કરો ▲' : 'ખર્ચ જુઓ ▼'}
-                </span>
-              </button>
-
-              <div
-                className={`collapsible-body calc-details-panel no-print ${
-                  showCostHelper ? '' : 'is-collapsed'
-                }`}
-                style={{ marginBottom: showCostHelper ? '10px' : 0 }}
-              >
-                {bedCostEstimate.items.map((row) => (
-                  <div key={row.label} className="mat-line-detail">
-                    <span>
-                      {row.label} ({row.qty} {row.unit} × ₹{fmt(row.rate)})
-                    </span>
-                    <strong>₹ {fmt(row.amount)}</strong>
-                  </div>
-                ))}
-                <div
-                  className="mat-sub-block"
-                  style={{ paddingBottom: 0, borderBottom: 'none' }}
-                >
-                  <div className="mat-sub-header">
-                    <span>કુલ અંદાજિત માલ ખર્ચ (મજૂરી વગર)</span>
-                    <strong>₹ {fmt(bedCostEstimate.total)}</strong>
-                  </div>
-                  <div className="dim-hint-text">
-                    સેટિંગ્સમાંના બેડ દરો મુજબ — આ ફક્ત તમારા અંદાજ માટે છે, ગ્રાહક બિલમાં નહીં આવે.
-                  </div>
-                </div>
-              </div>
+              <MaterialCostBreakdown
+                costEstimate={bedCostEstimate}
+                isOpen={showCostHelper}
+                onToggle={() => setShowCostHelper((prev) => !prev)}
+                hintText="સેટિંગ્સમાંના બેડ દરો મુજબ — આ ફક્ત તમારા અંદાજ માટે છે, ગ્રાહક બિલમાં નહીં આવે."
+              />
 
               {/* Expandable Cutting Breakdown */}
               <button
                 type="button"
-                className="calc-details-toggle no-print"
+                className={`calc-details-toggle no-print ${showDetails ? 'is-open' : ''}`}
                 aria-expanded={showDetails}
                 onClick={() => setShowDetails((prev) => !prev)}
               >
@@ -959,7 +923,7 @@ export default function BedMaterialCalculator({
               </button>
 
               <div
-                className={`collapsible-body calc-details-panel ${
+                className={`collapsible-body calc-details-panel calc-details-card ${
                   showDetails ? '' : 'is-collapsed'
                 }`}
               >

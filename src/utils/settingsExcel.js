@@ -35,6 +35,8 @@ const BED_FIELDS = [
   { key: 'foam1_rate', label: '1" ની સીટ 3×6', unit: '₹ / શીટ' },
   { key: 'fevicol_rate', label: 'ફેવિકોલ દર', unit: '₹ / લિટર' },
   { key: 'stapler_rate', label: 'સ્ટેપલર પિન બોક્સ', unit: '₹ / નંગ' },
+  { key: 'bedLabour', label: 'ડિફોલ્ટ બેડ મજૂરી', unit: '₹' },
+  { key: 'bedbackLabour', label: 'ડિફોલ્ટ બેડ-બેક મજૂરી', unit: '₹' },
   { key: 'labour', label: 'બેડ મજૂરી', unit: '₹' },
 ];
 
@@ -126,6 +128,15 @@ function buildSofaSheet(s) {
       '',
     ]);
   });
+
+  rows.push([
+    'rate.sofaLabourPerFoot',
+    'જૂના સોફા રિપેર',
+    'સોફા મજૂરી (ડિફોલ્ટ)',
+    '₹ / ફૂટ',
+    Number(rates.sofaLabourPerFoot ?? 150),
+    '',
+  ]);
 
   MATERIAL_DEFAULT_FIELDS.forEach((f) => {
     const val = f.key === 'madarpatPano' ? String(md[f.key] || '60') : Number(md[f.key] ?? 0);
@@ -260,7 +271,7 @@ export function downloadSettingsExcel(settings, tabId = 'all', showToast) {
   const blob = buildXlsxBlob(sheets);
   const dateStr = getLocalDateStr();
   const suffix = tabId === 'all' ? 'all-settings' : `${tabId}-rates`;
-  const fileName = `sofa-craft-${suffix}-${dateStr}.xlsx`;
+  const fileName = `sofa-nirman-${suffix}-${dateStr}.xlsx`;
 
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -405,6 +416,7 @@ export async function parseSettingsFromExcelBuffer(arrayBuffer, currentSettings)
             'coverLabour',
             'coverStanzoRate',
             'coverFevicolRate',
+            'sofaLabourPerFoot',
           ].includes(rateKey)
         ) {
           continue;

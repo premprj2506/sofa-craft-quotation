@@ -208,6 +208,54 @@ describe('cloudSync utilities', () => {
       })
     );
     expect(blockedSettingsHtml).toBe('');
+
+    const offlinePendingHeader = renderToStaticMarkup(
+      createElement(Header, {
+        activeTab: 'home',
+        onNavigate: () => {},
+        user: regularUser,
+        isAdmin: false,
+        cloudSync: { status: 'offline', hasPendingWrites: true },
+      })
+    );
+    expect(offlinePendingHeader).toContain('ઓફલાઇન (સિંક બાકી)');
+
+    const onlinePendingHeader = renderToStaticMarkup(
+      createElement(Header, {
+        activeTab: 'home',
+        onNavigate: () => {},
+        user: regularUser,
+        isAdmin: false,
+        cloudSync: { status: 'synced', hasPendingWrites: true },
+      })
+    );
+    expect(onlinePendingHeader).toContain('સિંક બાકી...');
+
+    const preparedWithOptional = prepareSofaQuotationForCloud({
+      id: 'opt-1',
+      customerName: 'Ramesh',
+      serviceType: 'sofa',
+      deliveryDate: '2026-12-20',
+      fabricCode: 'Velvet Grey #14',
+      totals: { grand: 5000 },
+      breakdown: [],
+      formData: {},
+    });
+    expect(preparedWithOptional.deliveryDate).toBe('2026-12-20');
+    expect(preparedWithOptional.fabricCode).toBe('Velvet Grey #14');
+
+    const preparedCurtainOptional = prepareCurtainQuotationForCloud({
+      id: 'c-opt-1',
+      type: 'eyelet',
+      customer: { name: 'Ramesh', phone: '9876543210', date: '2026-12-11' },
+      deliveryDate: '2026-12-25',
+      fabricCode: 'Linen Cream #02',
+      subtotal: 4000,
+      grandTotal: 4000,
+      items: [],
+    });
+    expect(preparedCurtainOptional.deliveryDate).toBe('2026-12-25');
+    expect(preparedCurtainOptional.fabricCode).toBe('Linen Cream #02');
   });
 
   it('clears local quotes, drafts, and sensitive API keys on sign-out and rejects oversized xlsx', async () => {

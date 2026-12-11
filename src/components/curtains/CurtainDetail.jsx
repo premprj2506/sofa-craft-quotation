@@ -78,7 +78,7 @@ export default function CurtainDetail({
         <div className="form-card">
           <div className="quote-view-header">
             <div className="logo-text">
-              {settings?.shopName || 'Sofa Craft'}
+              {settings?.shopName || 'Sofa Nirman'}
             </div>
             <div className="sub">
               {settings?.shopTagline || 'પડદા એસ્ટિમેટ'} · #{quote.id}
@@ -103,6 +103,18 @@ export default function CurtainDetail({
               <div className="label">તારીખ</div>
               <div className="value">{quote.customer?.date || '—'}</div>
             </div>
+            {quote.deliveryDate && (
+              <div className="meta-item">
+                <div className="label">ડિલિવરી તારીખ</div>
+                <div className="value">{quote.deliveryDate}</div>
+              </div>
+            )}
+            {quote.fabricCode && (
+              <div className="meta-item">
+                <div className="label">કાપડ / કલર કોડ</div>
+                <div className="value">{quote.fabricCode}</div>
+              </div>
+            )}
             <div className="meta-item">
               <div className="label">પડદાનો પ્રકાર</div>
               <div className="value">{quote.typeName}</div>

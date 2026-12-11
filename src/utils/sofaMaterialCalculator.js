@@ -53,6 +53,9 @@ export const RECRON_LINES = 2;
 // Stapler Pin Box Constants (1 box per 5 total sofa feet step)
 export const STAPLER_STEP_FEET = 5;
 
+// Default Sofa Majuri (Labour) Rate per total sofa foot
+export const DEFAULT_SOFA_LABOUR_PER_FOOT = 150;
+
 export function round2(val) {
   return Math.round(num(val) * 100) / 100;
 }
@@ -1381,6 +1384,7 @@ export function calculateAllMaterials(sections, handleCount, options = {}) {
 export function estimateSofaMaterialCost({
   purpose = 'full_sofa',
   coverSubType = 'simple',
+  totalSofaFeet = 0,
   kapad,
   coverKapad,
   foam4,
@@ -1400,12 +1404,13 @@ export function estimateSofaMaterialCost({
     const q = Math.max(0, num(qty));
     const r = Math.max(0, num(rate));
     if (q <= 0 || r <= 0) return;
+    const roundedQty = round2(q);
     items.push({
       label,
-      qty: round2(q),
+      qty: roundedQty,
       unit,
       rate: r,
-      amount: Math.round(q * r),
+      amount: Math.round(roundedQty * r * 100) / 100,
     });
   };
 
@@ -1430,6 +1435,26 @@ export function estimateSofaMaterialCost({
     pushItem('સ્ટેપલર પિન', stapler?.boxes, 'બોક્સ', num(reup.stapler_rate ?? 120));
   }
 
-  const total = items.reduce((sum, item) => sum + item.amount, 0);
-  return { items, total };
+  const roundCurrency = (v) => Math.round(num(v) * 100) / 100;
+  const materialTotal = roundCurrency(items.reduce((sum, item) => sum + item.amount, 0));
+  const feet = Math.max(0, round2(num(totalSofaFeet)));
+  const rawLabourRate = rates?.sofaLabourPerFoot;
+  const labourRate = Math.max(
+    0,
+    num(rawLabourRate == null || rawLabourRate === '' ? DEFAULT_SOFA_LABOUR_PER_FOOT : rawLabourRate)
+  );
+  const labour =
+    purpose !== 'sofa_cover' && feet > 0 && labourRate > 0
+      ? {
+          label: 'સોફા મજૂરી',
+          qty: feet,
+          unit: 'ફૂટ',
+          rate: labourRate,
+          amount: roundCurrency(feet * labourRate),
+        }
+      : null;
+  const labourTotal = labour ? labour.amount : 0;
+  const total = roundCurrency(materialTotal + labourTotal);
+
+  return { items, materialTotal, labour, labourTotal, total };
 }

@@ -20,7 +20,7 @@ function cleanWhatsAppPhone(rawPhone) {
 }
 
 export function buildSofaWhatsAppMessage(quote, settings) {
-  const shopName = settings?.shopName || 'Sofa Craft';
+  const shopName = settings?.shopName || 'Sofa Nirman';
   const shopPhone = settings?.shopPhone ? `\n📞 ${settings.shopPhone}` : '';
   const t = quote.totals || {};
 
@@ -30,6 +30,12 @@ export function buildSofaWhatsAppMessage(quote, settings) {
     `👤 ગ્રાહક: ${quote.customerName || '—'}`,
     `🛠️ સેવા: ${quote.serviceLabel || quote.serviceType || '—'}`,
   ];
+  if (quote.deliveryDate) {
+    lines.push(`🚚 ડિલિવરી તારીખ: ${quote.deliveryDate}`);
+  }
+  if (quote.fabricCode) {
+    lines.push(`🧵 કાપડ / કલર કોડ: ${quote.fabricCode}`);
+  }
 
   if (quote.serviceType === 'mattress') {
     const comp = quote.mattressCompanyName ? `${quote.mattressCompanyName} · ` : '';
@@ -83,7 +89,7 @@ export function buildSofaWhatsAppMessage(quote, settings) {
 }
 
 export function buildCurtainWhatsAppMessage(quote, settings) {
-  const shopName = settings?.shopName || 'Sofa Craft';
+  const shopName = settings?.shopName || 'Sofa Nirman';
   const isMulti = Array.isArray(quote.windows) && quote.windows.length > 0;
 
   const lines = [
@@ -92,6 +98,12 @@ export function buildCurtainWhatsAppMessage(quote, settings) {
     `👤 ગ્રાહક: ${quote.customer?.name || '—'}`,
     `🪟 પ્રકાર: ${quote.typeName || 'Curtains'}`,
   ];
+  if (quote.deliveryDate) {
+    lines.push(`🚚 ડિલિવરી તારીખ: ${quote.deliveryDate}`);
+  }
+  if (quote.fabricCode) {
+    lines.push(`🧵 કાપડ / કલર કોડ: ${quote.fabricCode}`);
+  }
 
   if (isMulti) {
     lines.push('', `*બારી / રૂમ મુજબ વિગત (${quote.windows.length} પડદા):*`);
@@ -282,7 +294,7 @@ export function buildBedMaterialWhatsAppMessage(payload) {
 }
 
 export function buildCombinedCustomerWhatsAppMessage(group, settings) {
-  const shopName = settings?.shopName || 'Sofa Craft';
+  const shopName = settings?.shopName || 'Sofa Nirman';
   const lines = [
     `*${shopName} — સંયુક્ત ગ્રાહક કોટેશન*`,
     `ગ્રાહક: *${group?.name || '—'}*`,

@@ -18,7 +18,7 @@ export default function ServiceGrid({
   onSelectService,
   onNavigate,
   totalQuotesCount = 0,
-  shopName = 'Sofa Craft',
+  shopName = 'Sofa Nirman',
   quotations = [],
   curtainQuotations = [],
   onViewQuote,

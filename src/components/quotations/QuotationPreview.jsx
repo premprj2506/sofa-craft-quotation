@@ -18,6 +18,8 @@ export default function QuotationPreview({
   customerName,
   customerPhone,
   quotationDate,
+  deliveryDate = '',
+  fabricCode = '',
   service,
   serviceLabel,
   mattressCompany,
@@ -52,6 +54,8 @@ export default function QuotationPreview({
       customerName,
       customerPhone,
       date: quotationDate,
+      ...(deliveryDate ? { deliveryDate } : {}),
+      ...(fabricCode ? { fabricCode } : {}),
       serviceType: service?.id || 'multi',
       serviceLabel: resolvedLabel,
       mattressCompany,
@@ -90,7 +94,7 @@ export default function QuotationPreview({
       <div className="print-container">
         <div className="form-card">
           <div className="quote-view-header">
-            <div className="logo-text">{settings?.shopName || 'Sofa Craft'}</div>
+            <div className="logo-text">{settings?.shopName || 'Sofa Nirman'}</div>
             <div className="sub">
               {settings?.shopTagline || 'સોફા અને પડદા કોટેશન સિસ્ટમ'}
             </div>
@@ -114,6 +118,18 @@ export default function QuotationPreview({
               <div className="label">તારીખ</div>
               <div className="value">{quotationDate}</div>
             </div>
+            {deliveryDate && (
+              <div className="meta-item">
+                <div className="label">ડિલિવરી તારીખ</div>
+                <div className="value">{deliveryDate}</div>
+              </div>
+            )}
+            {fabricCode && (
+              <div className="meta-item">
+                <div className="label">કાપડ / કલર કોડ</div>
+                <div className="value">{fabricCode}</div>
+              </div>
+            )}
             <div className="meta-item">
               <div className="label">સેવા</div>
               <div className="value" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>

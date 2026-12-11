@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { fmt, num } from '../../utils/formatters';
+import { num } from '../../utils/formatters';
 import {
   INCHES_PER_METER,
   estimateSofaMaterialCost,
@@ -10,6 +10,7 @@ import {
   PrintIcon,
   ShareIcon,
 } from '../common/Icons';
+import MaterialCostBreakdown from './MaterialCostBreakdown';
 
 function TwoLaneGrid({ packed }) {
   const lane1Winner = packed.lane1Sum >= packed.lane2Sum;
@@ -86,6 +87,7 @@ export default function MaterialSummaryPanel({
   const costEstimate = estimateSofaMaterialCost({
     purpose,
     coverSubType,
+    totalSofaFeet,
     kapad,
     coverKapad,
     foam4,
@@ -238,6 +240,7 @@ export default function MaterialSummaryPanel({
                     madarpateQty: madarpat.meters,
                     recronQty: recron.meters,
                     staplerQty: stapler.boxes,
+                    labour: costEstimate.labourTotal,
                   })
                 }
               >
@@ -289,51 +292,16 @@ export default function MaterialSummaryPanel({
           </div>
 
           {/* Karigar-Only Material Cost Reference */}
-          <button
-            type="button"
-            className="calc-details-toggle no-print"
-            aria-expanded={showCostHelper}
-            onClick={() => setShowCostHelper((prev) => !prev)}
-            style={{ marginBottom: showCostHelper ? 0 : '10px' }}
-          >
-            <span className="calc-details-title">
-              <span>અંદાજિત મટિરિયલ ખર્ચ (ફક્ત કારીગર માટે)</span>
-              <span className="calc-details-tag">₹ {fmt(costEstimate.total)}</span>
-            </span>
-            <span className="calc-details-action">
-              {showCostHelper ? 'બંધ કરો ▲' : 'ખર્ચ જુઓ ▼'}
-            </span>
-          </button>
-
-          <div
-            className={`collapsible-body calc-details-panel no-print ${
-              showCostHelper ? '' : 'is-collapsed'
-            }`}
-            style={{ marginBottom: showCostHelper ? '10px' : 0 }}
-          >
-            {costEstimate.items.map((row) => (
-              <div key={row.label} className="mat-line-detail">
-                <span>
-                  {row.label} ({row.qty} {row.unit} × ₹{fmt(row.rate)})
-                </span>
-                <strong>₹ {fmt(row.amount)}</strong>
-              </div>
-            ))}
-            <div className="mat-sub-block" style={{ paddingBottom: 0, borderBottom: 'none' }}>
-              <div className="mat-sub-header">
-                <span>કુલ અંદાજિત માલ ખર્ચ (મજૂરી વગર)</span>
-                <strong>₹ {fmt(costEstimate.total)}</strong>
-              </div>
-              <div className="dim-hint-text">
-                સેટિંગ્સમાંના દરો મુજબ — આ ફક્ત તમારા અંદાજ માટે છે, ગ્રાહક બિલમાં નહીં આવે.
-              </div>
-            </div>
-          </div>
+          <MaterialCostBreakdown
+            costEstimate={costEstimate}
+            isOpen={showCostHelper}
+            onToggle={() => setShowCostHelper((prev) => !prev)}
+          />
 
           {/* Expandable Detailed Calculation Breakdown */}
           <button
             type="button"
-            className="calc-details-toggle no-print"
+            className={`calc-details-toggle no-print ${showDetails ? 'is-open' : ''}`}
             aria-expanded={showDetails}
             onClick={() => setShowDetails((prev) => !prev)}
           >
@@ -346,12 +314,16 @@ export default function MaterialSummaryPanel({
             </span>
           </button>
 
-          <div className={`collapsible-body calc-details-panel ${showDetails ? '' : 'is-collapsed'}`}>
+          <div
+            className={`collapsible-body calc-details-panel calc-details-card ${
+              showDetails ? '' : 'is-collapsed'
+            }`}
+          >
             {!isCover ? (
               <>
                 <div className="calc-detail-section-label">૧) કાપડ કટિંગ (54" પનો)</div>
 
-                <div className="mat-sub-block" style={{ paddingTop: 0 }}>
+                <div className="mat-sub-block">
                   <div className="mat-sub-header">
                     <span>બેઠક કાપડ ({hasLounger ? '+5" · લોન્જર +12"' : '+5" વધારો'})</span>
                     <strong>{kapad.bethakMeters.toFixed(2)} m</strong>
@@ -372,7 +344,7 @@ export default function MaterialSummaryPanel({
                     <strong>{kapad.tekoMeters.toFixed(2)} m</strong>
                   </div>
                   <TwoLaneGrid packed={kapad.tekoPacked} />
-                  <div className="mat-line-detail" style={{ marginTop: '8px' }}>
+                  <div className="mat-line-detail" style={{ marginTop: '6px' }}>
                     <span>મોટી લાઈન</span>
                     <span className="mat-formula">
                       {kapad.tekoPacked.maxInches}" ÷ 39 ={' '}
@@ -381,8 +353,8 @@ export default function MaterialSummaryPanel({
                   </div>
                 </div>
 
-                <div className="mat-sub-block" style={{ borderBottom: 'none', paddingBottom: '4px' }}>
-                  <div className="mat-sub-header" style={{ marginBottom: 0 }}>
+                <div className="mat-sub-block">
+                  <div className="mat-sub-header is-solo">
                     <span>હેન્ડલ કાપડ ({kapad.handleCount} નંગ × 1 મી.)</span>
                     <strong>{kapad.handleMeters.toFixed(2)} m</strong>
                   </div>
@@ -391,8 +363,8 @@ export default function MaterialSummaryPanel({
                 <div className="calc-detail-section-label">૨) ફોમ અને સ્ટેન્ઝો</div>
 
                 {/* 4-Inch Foam */}
-                <div className="foam-summary-box" style={{ marginTop: '8px' }}>
-                  <div className="mat-sub-header" style={{ marginBottom: '6px' }}>
+                <div className="foam-summary-box">
+                  <div className="mat-sub-header">
                     <span>4" સ્પંચ (પહોળાઈ {foam4.seatDepthInches}")</span>
                     <strong>{foam4.totalSqft.toFixed(2)} ચો.ફૂટ</strong>
                   </div>
@@ -442,7 +414,7 @@ export default function MaterialSummaryPanel({
 
                 {/* 2-Inch Foam */}
                 <div className="foam-summary-box">
-                  <div className="mat-sub-header" style={{ marginBottom: '6px' }}>
+                  <div className="mat-sub-header">
                     <span>2" ટેકો સીટ (3×6 · ઊંચાઈ {foam2.tekoHeightInches}")</span>
                     <strong>{foam2.sheetsNeeded} શીટ</strong>
                   </div>
@@ -467,7 +439,7 @@ export default function MaterialSummaryPanel({
 
                 {/* 1-Inch Foam */}
                 <div className="foam-summary-box">
-                  <div className="mat-sub-header" style={{ marginBottom: '6px' }}>
+                  <div className="mat-sub-header">
                     <span>1" ની સીટ (3×6 · ૦.૫ રાઉન્ડ)</span>
                     <strong>{foam1.totalSheets} સીટ</strong>
                   </div>
@@ -499,12 +471,12 @@ export default function MaterialSummaryPanel({
                 {/* 15mm Stanzo */}
                 {stanzo.active && (
                   <div className="foam-summary-box">
-                    <div className="mat-sub-header" style={{ marginBottom: '6px' }}>
+                    <div className="mat-sub-header">
                       <span>15mm સ્ટેન્ઝો (54" પનો · +{stanzo.allowance}")</span>
                       <strong>{stanzo.meters.toFixed(2)} m</strong>
                     </div>
                     <TwoLaneGrid packed={stanzo.packed} />
-                    <div className="mat-line-detail" style={{ marginTop: '8px' }}>
+                    <div className="mat-line-detail" style={{ marginTop: '6px' }}>
                       <span>મોટી લાઈન</span>
                       <span className="mat-formula">
                         {stanzo.packed.maxInches}" ÷ 39 ={' '}
@@ -516,7 +488,7 @@ export default function MaterialSummaryPanel({
 
                 <div className="calc-detail-section-label">૩) અન્ય મટિરિયલ્સ</div>
 
-                <div className="foam-summary-box calc-other-box" style={{ marginTop: '8px' }}>
+                <div className="foam-summary-box calc-other-box">
                   <div className="calc-other-row">
                     <div>
                       <div className="calc-other-name">માદરપાટ ({madarpat.pano}" પનો · {madarpat.lines} લાઈન)</div>
@@ -561,7 +533,7 @@ export default function MaterialSummaryPanel({
 
                 {coverKapad.activeCase === 'case1_regular24' && (
                   <>
-                    <div className="mat-sub-block" style={{ paddingTop: 0 }}>
+                    <div className="mat-sub-block">
                       <div className="mat-sub-header">
                         <span>બેઠક કવર (2-લાઈન · +{coverKapad.bethakAllowance}")</span>
                         <strong>{coverKapad.bethakMeters.toFixed(2)} m</strong>
@@ -592,7 +564,7 @@ export default function MaterialSummaryPanel({
                 )}
 
                 {coverKapad.activeCase === 'case2_wide28' && (
-                  <div className="mat-sub-block" style={{ paddingTop: 0 }}>
+                  <div className="mat-sub-block">
                     <div className="mat-sub-header">
                       <span>મોટી બેઠક (બેઠક અને ટેકો સામસામે)</span>
                       <strong>{coverKapad.pairedMeters.toFixed(2)} m</strong>
@@ -617,7 +589,7 @@ export default function MaterialSummaryPanel({
 
                 {coverKapad.activeCase === 'case3_lounger' && (
                   <>
-                    <div className="mat-sub-block" style={{ paddingTop: 0 }}>
+                    <div className="mat-sub-block">
                       <div className="mat-sub-header">
                         <span>સીધો / L ભાગ (બેઠક અને ટેકો સામસામે)</span>
                         <strong>{coverKapad.pairedMeters.toFixed(2)} m</strong>
@@ -656,8 +628,8 @@ export default function MaterialSummaryPanel({
                   </>
                 )}
 
-                <div className="mat-sub-block" style={{ borderBottom: 'none', paddingBottom: 0 }}>
-                  <div className="mat-sub-header">
+                <div className="mat-sub-block">
+                  <div className={`mat-sub-header ${coverKapad.handleCount <= 0 ? 'is-solo' : ''}`}>
                     <span>
                       હેન્ડલ કવર ({coverKapad.handleCount} નંગ · {coverKapad.handleCutInches}"/નંગ)
                     </span>

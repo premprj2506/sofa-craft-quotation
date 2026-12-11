@@ -373,7 +373,7 @@ async function renderInvoiceToPDF({
 
 export function exportSofaPDF(quote, showToast, settings, options = {}) {
   const t = quote.totals || {};
-  const shopName = settings?.shopName || 'Sofa Craft';
+  const shopName = settings?.shopName || 'Sofa Nirman';
   const shopTagline = settings?.shopTagline || 'સોફા અને પડદા કોટેશન સિસ્ટમ';
 
   const metaRows = [
@@ -382,6 +382,12 @@ export function exportSofaPDF(quote, showToast, settings, options = {}) {
     { label: 'ફોન નંબર (Phone)', value: quote.customerPhone || '—' },
     { label: 'સેવા (Service)', value: quote.serviceLabel || quote.serviceType || '—' },
   ];
+  if (quote.deliveryDate) {
+    metaRows.push({ label: 'ડિલિવરી તારીખ', value: quote.deliveryDate });
+  }
+  if (quote.fabricCode) {
+    metaRows.push({ label: 'કાપડ / કલર કોડ', value: quote.fabricCode });
+  }
 
   if (quote.serviceType === 'mattress') {
     if (quote.mattressCompanyName) {
@@ -467,15 +473,21 @@ export function shareSofaPDF(quote, showToast, settings, shareText = '') {
 }
 
 export function exportCurtainPDF(quote, showToast, settings, options = {}) {
-  const shopName = settings?.shopName || 'Sofa Craft';
+  const shopName = settings?.shopName || 'Sofa Nirman';
   const isMulti = Array.isArray(quote.windows) && quote.windows.length > 0;
 
   const metaRows = [
     { label: 'ગ્રાહક (Customer)', value: quote.customer?.name || '—' },
-    { label: 'તારીખ (Date)', value: quote.customer?.date || '—' },
     { label: 'ફોન નંબર (Phone)', value: quote.customer?.phone || '—' },
+    { label: 'તારીખ (Date)', value: quote.customer?.date || '—' },
     { label: 'પડદા પ્રકાર', value: quote.typeName || 'Curtain Quotation' },
   ];
+  if (quote.deliveryDate) {
+    metaRows.push({ label: 'ડિલિવરી તારીખ', value: quote.deliveryDate });
+  }
+  if (quote.fabricCode) {
+    metaRows.push({ label: 'કાપડ / કલર કોડ', value: quote.fabricCode });
+  }
 
   let rows = [];
   if (isMulti) {
@@ -572,7 +584,7 @@ export function shareCurtainPDF(quote, showToast, settings, shareText = '') {
 }
 
 export function exportCombinedCustomerPDF(group, showToast, settings, options = {}) {
-  const shopName = settings?.shopName || 'Sofa Craft';
+  const shopName = settings?.shopName || 'Sofa Nirman';
   const shopTagline = settings?.shopTagline || 'સોફા અને પડદા સંયુક્ત કોટેશન';
   const items = Array.isArray(group?.items) ? group.items : [];
 
@@ -699,7 +711,7 @@ export function exportKarigarPDF(params, showToast, options = {}) {
 
 export function exportBedMaterialPDF(payload, settings, showToast, options = {}) {
   const mode = payload?.mode || 'bed';
-  const shopName = settings?.shopName || 'Sofa Craft';
+  const shopName = settings?.shopName || 'Sofa Nirman';
   const customerMeta = payload?.customerName
     ? [{ label: 'ગ્રાહક', value: String(payload.customerName).trim() }]
     : [];

@@ -10,6 +10,13 @@ export default function SettingsCloudCard({
   onSignIn,
 }) {
   const syncStatus = cloudSync?.status || 'synced';
+  const hasPendingWrites = Boolean(cloudSync?.hasPendingWrites);
+  const syncVisualClass =
+    syncStatus === 'offline'
+      ? 'offline'
+      : hasPendingWrites && syncStatus !== 'error' && syncStatus !== 'syncing'
+      ? 'pending'
+      : syncStatus;
 
   return (
     <div className="form-card settings-card-modern">
@@ -34,15 +41,19 @@ export default function SettingsCloudCard({
           </p>
         </div>
         {user && (
-          <span className={`cloud-sync-pill ${syncStatus}`}>
-            <span className={`sync-dot ${syncStatus}`} aria-hidden="true" />
+          <span className={`cloud-sync-pill ${syncVisualClass}`}>
+            <span className={`sync-dot ${syncVisualClass}`} aria-hidden="true" />
             <span>
               {syncStatus === 'syncing'
                 ? 'સિંક ચાલુ...'
                 : syncStatus === 'offline'
-                ? 'ઓફલાઇન (સેવ સુરક્ષિત)'
+                ? hasPendingWrites
+                  ? 'ઓફલાઇન (સિંક બાકી · સેવ સુરક્ષિત)'
+                  : 'ઓફલાઇન (સેવ સુરક્ષિત)'
                 : syncStatus === 'error'
                 ? 'સિંક ભૂલ'
+                : hasPendingWrites
+                ? 'ક્લાઉડ અપલોડ બાકી...'
                 : 'સિંક ચાલુ ✓'}
             </span>
           </span>
@@ -74,7 +85,7 @@ export default function SettingsCloudCard({
               </span>
             </div>
           </div>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <div className="cloud-sync-actions">
             {onSyncNow && (
               <button
                 type="button"

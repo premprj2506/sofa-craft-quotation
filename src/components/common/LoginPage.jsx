@@ -10,10 +10,10 @@ import {
 
 function renderBrandTitle(shopName) {
   const trimmed = String(shopName || '').trim();
-  if (!trimmed || trimmed.toLowerCase() === 'sofa craft') {
+  if (!trimmed || trimmed.toLowerCase() === 'sofa nirman' || trimmed.toLowerCase() === 'sofa craft') {
     return (
       <>
-        Sofa <span className="auth-brand-accent">Craft</span>
+        Sofa <span className="auth-brand-accent">Nirman</span>
       </>
     );
   }
@@ -42,7 +42,7 @@ const LOGIN_HIGHLIGHTS = [
 ];
 
 export default function LoginPage({
-  shopName = 'Sofa Craft',
+  shopName = 'Sofa Nirman',
   authBusy = false,
   isFirebaseReady = true,
   onSignIn,
@@ -57,7 +57,7 @@ export default function LoginPage({
               <BrandLogoMark size={54} />
             </div>
             <div className="auth-brand-heading">
-              <span className="auth-brand-kicker">SOFA · CURTAIN · CRAFT</span>
+              <span className="auth-brand-kicker">SOFA · BED · CURTAIN</span>
               <h1 className="auth-brand-title">{renderBrandTitle(shopName)}</h1>
             </div>
           </div>

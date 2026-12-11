@@ -272,7 +272,7 @@ export function buildBackupPayload({ sofaQuotations, curtainQuotations, settings
     settings: settings || null,
   };
   const dateStr = getLocalDateStr();
-  const fileName = `sofa-craft-backup-${dateStr}.json`;
+  const fileName = `sofa-nirman-backup-${dateStr}.json`;
   const json = JSON.stringify(payload, null, 2);
   const totalCount =
     (Array.isArray(sofaQuotations) ? sofaQuotations.length : 0) +

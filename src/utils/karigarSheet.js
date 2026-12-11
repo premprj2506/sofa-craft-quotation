@@ -44,7 +44,7 @@ export function buildKarigarSheetData({
   customerName = '',
   settings = {},
 }) {
-  const shopName = settings?.shopName || 'Sofa Craft';
+  const shopName = settings?.shopName || 'Sofa Nirman';
   const cleanCustomer = String(customerName || '').trim();
   const isCover = purpose === 'sofa_cover';
   const count = isCover ? coverKapad.handleCount : num(handleCount);

@@ -139,6 +139,13 @@ export default function CurtainCalculator({
     };
   });
 
+  const [deliveryDate, setDeliveryDate] = useState(
+    () => initialQuote?.deliveryDate || draft?.deliveryDate || ''
+  );
+  const [fabricCode, setFabricCode] = useState(
+    () => initialQuote?.fabricCode || draft?.fabricCode || ''
+  );
+
   const [measurements, setMeasurements] = useState(() => {
     const m = initialLastWin?.measurements || initialQuote?.measurements || draft?.measurements;
     return m
@@ -193,11 +200,23 @@ export default function CurtainCalculator({
       roomName,
       currentType,
       customer,
+      deliveryDate,
+      fabricCode,
       measurements,
       dynamicValues,
       adjustments,
     }),
-    [addedWindows, roomName, currentType, customer, measurements, dynamicValues, adjustments]
+    [
+      addedWindows,
+      roomName,
+      currentType,
+      customer,
+      deliveryDate,
+      fabricCode,
+      measurements,
+      dynamicValues,
+      adjustments,
+    ]
   );
 
   useAutoSaveDraft(CURTAIN_DRAFT_KEY, curtainDraftPayload, isFreshMode);
@@ -346,12 +365,16 @@ export default function CurtainCalculator({
         items: activeItems,
         subtotal: activeSubtotal,
       };
+      const cleanDelivery = String(deliveryDate || '').trim();
+      const cleanFabric = String(fabricCode || '').trim();
       return {
         id,
         type: only.type,
         typeName: only.typeName,
         roomName: only.roomName,
         customer: { ...customer },
+        ...(cleanDelivery ? { deliveryDate: cleanDelivery } : {}),
+        ...(cleanFabric ? { fabricCode: cleanFabric } : {}),
         measurements: { ...only.measurements },
         dynamicValues: { ...(only.dynamicValues || {}) },
         adjustments: { ...adjustments },
@@ -366,11 +389,15 @@ export default function CurtainCalculator({
       };
     }
 
+    const cleanDelivery = String(deliveryDate || '').trim();
+    const cleanFabric = String(fabricCode || '').trim();
     return {
       id,
       type: 'multi',
       typeName: `કુલ ${allWindows.length} બારી / રૂમ પડદા`,
       customer: { ...customer },
+      ...(cleanDelivery ? { deliveryDate: cleanDelivery } : {}),
+      ...(cleanFabric ? { fabricCode: cleanFabric } : {}),
       windows: allWindows,
       adjustments: { ...adjustments },
       items: allWindows.flatMap((w) => w.items || []),
@@ -544,6 +571,8 @@ export default function CurtainCalculator({
             customerName={customer.name}
             customerPhone={customer.phone}
             quotationDate={customer.date}
+            deliveryDate={deliveryDate}
+            fabricCode={fabricCode}
             savedCustomers={savedCustomers}
             namePlaceholder="દા.ત. નરેશભાઈ"
             phonePlaceholder="દા.ત. 7984083528"
@@ -554,6 +583,10 @@ export default function CurtainCalculator({
                 setCustomer((prev) => ({ ...prev, phone: val }));
               } else if (field === 'quotationDate') {
                 setCustomer((prev) => ({ ...prev, date: val }));
+              } else if (field === 'deliveryDate') {
+                setDeliveryDate(val);
+              } else if (field === 'fabricCode') {
+                setFabricCode(val);
               }
             }}
           />

@@ -1,3 +1,4 @@
+import { auth } from './firebaseClient.js';
 import { CURTAIN_CONFIG } from '../constants/curtainConfig.js';
 import { generatePresetSections } from '../utils/sofaMaterialCalculator.js';
 import { suggestBedbackParts } from '../utils/bedMaterialCalculator.js';
@@ -31,6 +32,192 @@ const GEMINI_ENDPOINT_BASE = String(
 )
   .trim()
   .replace(/\/+$/, '');
+const GEMINI_PROXY_URL = String(
+  env.VITE_GEMINI_PROXY_URL || '/.netlify/functions/gemini'
+).trim();
+
+export const AI_QUOTA_STORAGE_KEY = 'sofa_ai_quota_state_v1';
+export const AI_QUOTA_EVENT = 'sofa-ai-quota-changed';
+export const DEFAULT_AI_DAILY_LIMIT = (() => {
+  const raw = Number(env.VITE_AI_DAILY_LIMIT);
+  return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 20;
+})();
+
+function getSafeStorage() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage;
+    }
+    if (typeof globalThis !== 'undefined' && globalThis.localStorage) {
+      return globalThis.localStorage;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function readQuotaStore() {
+  const storage = getSafeStorage();
+  const today = getLocalDateStr();
+  const fallback = { date: today, used: 0, exhaustedDate: '', expired: false, reason: '' };
+  if (!storage || typeof storage.getItem !== 'function') return fallback;
+  try {
+    const raw = storage.getItem(AI_QUOTA_STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return fallback;
+    const expired = Boolean(parsed.expired);
+    if (parsed.date !== today) {
+      return {
+        date: today,
+        used: 0,
+        exhaustedDate: expired ? String(parsed.exhaustedDate || today) : '',
+        expired,
+        reason: expired ? String(parsed.reason || '') : '',
+      };
+    }
+    return {
+      date: today,
+      used: Math.max(0, Number(parsed.used) || 0),
+      exhaustedDate: String(parsed.exhaustedDate || ''),
+      expired,
+      reason: String(parsed.reason || ''),
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function notifyQuotaChanged() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new CustomEvent(AI_QUOTA_EVENT));
+    }
+  } catch {
+    // Ignore in non-DOM test environments
+  }
+}
+
+function writeQuotaStore(next) {
+  const storage = getSafeStorage();
+  if (!storage || typeof storage.setItem !== 'function') return;
+  try {
+    storage.setItem(AI_QUOTA_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota errors
+  }
+  notifyQuotaChanged();
+}
+
+export function getAiQuotaStatus({ apiKey = '' } = {}) {
+  const store = readQuotaStore();
+  const today = getLocalDateStr();
+  const limit = DEFAULT_AI_DAILY_LIMIT;
+  const used = Math.max(0, store.used);
+  const expired = Boolean(store.expired);
+  const exhausted = Boolean(expired || store.exhaustedDate === today || used >= limit);
+  const remaining = Math.max(0, limit - used);
+  const mode = String(apiKey || '').trim() ? 'personal' : 'server';
+  const defaultExhaustedMsg = expired
+    ? 'AI ફ્રી-ટાયર કીની સમયમર્યાદા સમાપ્ત થઈ ગઈ છે. વધારાનો ચાર્જ ટાળવા AI સુવિધા બંધ કરવામાં આવી છે.'
+    : `આજની ફ્રી AI ટેસ્ટ લિમિટ (${limit}/${limit}) પૂરી થઈ ગઈ છે. કોઈ પેઇડ ચાર્જ ન લાગે તે માટે AI સુવિધા આપમેળે બંધ કરવામાં આવી છે.`;
+
+  return {
+    date: today,
+    used,
+    limit,
+    remaining,
+    exhausted,
+    expired,
+    mode,
+    reason: exhausted ? store.reason || defaultExhaustedMsg : '',
+  };
+}
+
+export function markAiQuotaExhausted({ reason = '', expired = false } = {}) {
+  const store = readQuotaStore();
+  const today = getLocalDateStr();
+  const cleanReason =
+    String(reason || '').trim() ||
+    (expired
+      ? 'Gemini ફ્રી-ટાયર કીની સમયમર્યાદા પૂરી થઈ ગઈ છે. વધારાનો ચાર્જ ટાળવા AI સુવિધા બંધ કરવામાં આવી છે.'
+      : 'Gemini API નો ફ્રી-ટાયર ક્વોટા પૂર્ણ થઈ ગયો છે. વધારાનો ચાર્જ ટાળવા AI સુવિધા આપમેળે બંધ કરવામાં આવી છે.');
+
+  writeQuotaStore({
+    ...store,
+    date: today,
+    exhaustedDate: today,
+    expired: Boolean(expired || store.expired),
+    reason: cleanReason,
+  });
+}
+
+export function recordAiUsage() {
+  const store = readQuotaStore();
+  const today = getLocalDateStr();
+  const nextUsed = store.used + 1;
+  const reachedCap = nextUsed >= DEFAULT_AI_DAILY_LIMIT;
+  writeQuotaStore({
+    ...store,
+    date: today,
+    used: nextUsed,
+    exhaustedDate: reachedCap ? today : store.exhaustedDate,
+    reason:
+      reachedCap && !store.reason
+        ? `આજની ફ્રી AI ટેસ્ટ લિમિટ (${DEFAULT_AI_DAILY_LIMIT}/${DEFAULT_AI_DAILY_LIMIT}) પૂરી થઈ ગઈ છે. કોઈ પેઇડ ચાર્જ ન લાગે તે માટે AI સુવિધા આપમેળે બંધ કરવામાં આવી છે.`
+        : store.reason,
+  });
+  return nextUsed;
+}
+
+export function resetAiQuotaState() {
+  const today = getLocalDateStr();
+  writeQuotaStore({
+    date: today,
+    used: 0,
+    exhaustedDate: '',
+    expired: false,
+    reason: '',
+  });
+}
+
+function createAiQuotaError(message, expired = false) {
+  const err = new Error(message);
+  err.code = 'AI_QUOTA_EXHAUSTED';
+  err.isQuotaError = true;
+  err.expired = expired;
+  return err;
+}
+
+function detectQuotaOrExpiredResponse(status, payload) {
+  const errCode = String(payload?.error?.code || '').trim();
+  const apiMsg = String(payload?.error?.message || '').trim();
+  const lower = apiMsg.toLowerCase();
+  const expiredFlag =
+    Boolean(payload?.error?.expired) ||
+    lower.includes('expired') ||
+    lower.includes('api_key_invalid') ||
+    lower.includes('billing') ||
+    lower.includes('trial');
+  const quotaFlag =
+    errCode === 'AI_QUOTA_EXHAUSTED' ||
+    status === 429 ||
+    status === 402 ||
+    lower.includes('resource_exhausted') ||
+    lower.includes('quota') ||
+    lower.includes('rate limit') ||
+    lower.includes('free tier') ||
+    lower.includes('limit exceeded') ||
+    lower.includes('credit') ||
+    lower.includes('exhausted');
+
+  if (quotaFlag) return { isQuota: true, expired: expiredFlag, apiMsg };
+  if ((status === 400 || status === 403) && expiredFlag) {
+    return { isQuota: true, expired: true, apiMsg };
+  }
+  return { isQuota: false, expired: false, apiMsg };
+}
 
 const VALID_SHAPES = new Set([
   'single_straight',
@@ -119,8 +306,9 @@ export async function callGeminiJson({
   audioData = null,
 }) {
   const key = String(apiKey || '').trim();
-  if (!key) {
-    throw new Error('કૃપા કરીને સેટિંગ્સમાં Gemini API Key દાખલ કરો.');
+  const quotaBefore = getAiQuotaStatus({ apiKey: key });
+  if (quotaBefore.exhausted) {
+    throw createAiQuotaError(quotaBefore.reason, quotaBefore.expired);
   }
 
   const parts = [{ text: promptText }];
@@ -142,38 +330,78 @@ export async function callGeminiJson({
   }
 
   const targetModel = resolveActiveGeminiModel(model);
-  const url = `${GEMINI_ENDPOINT_BASE}/${encodeURIComponent(targetModel)}:generateContent`;
+  const canUseProxy =
+    typeof window !== 'undefined' || Boolean(env.VITE_GEMINI_PROXY_URL);
 
   let res;
-  try {
-    res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': key,
-      },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.2,
+  if (key) {
+    const url = `${GEMINI_ENDPOINT_BASE}/${encodeURIComponent(targetModel)}:generateContent`;
+    recordAiUsage();
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': key,
         },
-      }),
-    });
-  } catch {
-    throw new Error('ઇન્ટરનેટ કનેક્શન નથી અથવા Gemini સર્વર સુધી પહોંચી શકાયું નહીં.');
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0.2,
+          },
+        }),
+      });
+    } catch {
+      throw new Error('ઇન્ટરનેટ કનેક્શન નથી અથવા Gemini સર્વર સુધી પહોંચી શકાયું નહીં.');
+    }
+  } else if (canUseProxy && GEMINI_PROXY_URL) {
+    let idToken = '';
+    try {
+      if (auth?.currentUser?.getIdToken) {
+        idToken = await auth.currentUser.getIdToken();
+      }
+    } catch {
+      idToken = '';
+    }
+    recordAiUsage();
+    try {
+      res = await fetch(GEMINI_PROXY_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+        },
+        body: JSON.stringify({
+          model: targetModel,
+          parts,
+        }),
+      });
+    } catch {
+      throw new Error('ઇન્ટરનેટ કનેક્શન નથી અથવા Gemini Proxy સુધી પહોંચી શકાયું નહીં.');
+    }
+    if (res.status === 404 || res.status === 405 || res.status === 503) {
+      throw new Error('કૃપા કરીને સેટિંગ્સમાં Gemini API Key દાખલ કરો.');
+    }
+  } else {
+    throw new Error('કૃપા કરીને સેટિંગ્સમાં Gemini API Key દાખલ કરો.');
   }
 
   const payload = await res.json().catch(() => null);
   if (!res.ok) {
-    const apiMsg = payload?.error?.message || `HTTP ${res.status}`;
-    if (res.status === 400 || res.status === 403 || apiMsg.toLowerCase().includes('api key')) {
-      throw new Error(`Gemini API Key માન્ય નથી અથવા પ્રતિબંધિત છે (${apiMsg}).`);
+    const { isQuota, expired, apiMsg } = detectQuotaOrExpiredResponse(res.status, payload);
+    if (isQuota) {
+      const exhaustedMsg = expired
+        ? 'Gemini ફ્રી-ટાયર Key ની સમયમર્યાદા સમાપ્ત થઈ ગઈ છે. વધારાનો ચાર્જ ટાળવા AI સુવિધા આપમેળે બંધ કરવામાં આવી છે.'
+        : 'Gemini API નો ફ્રી-ટાયર ક્વોટા પૂર્ણ થઈ ગયો છે. વધારાનો ચાર્જ ટાળવા AI સુવિધા આપમેળે બંધ કરવામાં આવી છે.';
+      markAiQuotaExhausted({ reason: exhaustedMsg, expired });
+      throw createAiQuotaError(exhaustedMsg, expired);
     }
-    if (res.status === 429) {
-      throw new Error('Gemini API ની મર્યાદા (quota) પૂરી થઈ છે — થોડી વાર પછી ફરી પ્રયાસ કરો.');
+    const cleanErr = apiMsg || `HTTP ${res.status}`;
+    if (res.status === 400 || res.status === 403 || cleanErr.toLowerCase().includes('api key')) {
+      throw new Error(`Gemini API Key માન્ય નથી અથવા પ્રતિબંધિત છે (${cleanErr}).`);
     }
-    throw new Error(`AI વિશ્લેષણ નિષ્ફળ ગયું: ${apiMsg}`);
+    throw new Error(`AI વિશ્લેષણ નિષ્ફળ ગયું: ${cleanErr}`);
   }
 
   const textPart = payload?.candidates?.[0]?.content?.parts
@@ -466,23 +694,26 @@ export async function analyzeProjectSlipOrVoice({
   audioData = null,
   apiKey = '',
   model = DEFAULT_GEMINI_MODEL,
+  offlineOnly = false,
 }) {
   const cleanText = String(text || '').trim();
   const hasApiKey = String(apiKey || '').trim().length > 0;
+  const canUseProxy =
+    typeof window !== 'undefined' || Boolean(env.VITE_GEMINI_PROXY_URL);
+  const isOffline =
+    typeof navigator !== 'undefined' && navigator.onLine === false;
 
-  if (!hasApiKey) {
-    if (imageData || audioData) {
-      throw new Error(
-        'ચિઠ્ઠીનો ફોટો કે વોઇસ સમજવા માટે સેટિંગ્સમાં Gemini API Key નાખો (અથવા નીચે લખીને/ડેમોથી તપાસો).'
-      );
-    }
+  if (
+    offlineOnly ||
+    (!hasApiKey && (!canUseProxy || isOffline) && !imageData && !audioData)
+  ) {
     return {
       source: 'offline_parser',
       data: normalizeParsedProjectPayload(parseQuickProjectTextOffline(cleanText)),
     };
   }
 
-  const promptText = `You are an expert workshop estimator assistant for an Indian Sofa, Bed/Headboard & Curtain shop ("Sofa Craft" in Gujarat).
+  const promptText = `You are an expert workshop estimator assistant for an Indian Sofa, Bed/Headboard & Curtain shop ("Sofa Nirman" in Gujarat).
 Extract ALL measurements and details from the provided Gujarati/Hindi/English text, handwritten diary slip photo, or voice recording.
 Workshop conventions:
 - Sofa dimensions are usually in feet unless marked inches ("). "L" or "L-shape" = l_corner + straight section. "8+6 L" means mainFt=8, cornerFt=3 (or 6ft return -> l_corner + straight). "lounger" = l_corner + lounger. "cover" / "કવર" = sofa_cover. "bhag" / "ભાગવાળો" / "stanzo" = tekoMode "bhag". "lining" / "12mm" = "lining12mm".
@@ -534,7 +765,7 @@ ${cleanText ? `User text/notes: """${cleanText}"""` : 'Analyze the attached imag
   });
 
   return {
-    source: 'gemini',
+    source: hasApiKey ? 'gemini' : 'gemini_proxy',
     data: normalizeParsedProjectPayload(rawJson),
   };
 }
@@ -549,7 +780,7 @@ export async function analyzeRoomInterior({
   if (!imageData?.data) {
     throw new Error('કૃપા કરીને પહેલા રૂમનો ફોટો અપલોડ કરો.');
   }
-  const promptText = `You are an expert Indian interior & upholstery consultant helping a Sofa & Curtain shop owner ("Sofa Craft") advise their customer in simple, natural, persuasive Gujarati.
+  const promptText = `You are an expert Indian interior & upholstery consultant helping a Sofa & Curtain shop owner ("Sofa Nirman") advise their customer in simple, natural, persuasive Gujarati.
 Room context: ${roomType}. ${notes ? `Customer preference/note: ${notes}` : ''}
 Inspect the wall paint color, floor tiles/wood tone, daylight, and existing furniture in this room photo.
 Recommend 3 tasteful sofa/headboard fabric or leatherette combinations AND the best matching curtain style & shade from ("આઇલેટ પડદા", "અરેબિયન પડદા", "ચપટીવાળા અરેબિયન પડદા").

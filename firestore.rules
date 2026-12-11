@@ -61,6 +61,8 @@ service cloud.firestore {
     //   - customerName: string (required, 0..200 chars)
     //   - customerPhone: string | null (optional, 0..50 chars)
     //   - date: string | null (optional, 0..40 chars)
+    //   - deliveryDate: string | null (optional, 0..40 chars)
+    //   - fabricCode: string | null (optional, 0..200 chars)
     //   - serviceType: string (required, 1..50 chars)
     //   - serviceLabel: string | null (optional, 0..200 chars)
     //   - status: string (optional, enum: 'pending' | 'confirmed' | 'done')
@@ -87,6 +89,8 @@ service cloud.firestore {
     //   - typeName: string | null (optional, 0..200 chars)
     //   - roomName: string | null (optional, 0..200 chars)
     //   - customer: map (required, keys only: name, phone, date)
+    //   - deliveryDate: string | null (optional, 0..40 chars)
+    //   - fabricCode: string | null (optional, 0..200 chars)
     //   - status: string (optional, enum: 'pending' | 'confirmed' | 'done')
     //   - advance: number (required, >= 0)
     //   - subtotal: number (required, >= 0)
@@ -339,6 +343,8 @@ service cloud.firestore {
                'customerName',
                'customerPhone',
                'date',
+               'deliveryDate',
+               'fabricCode',
                'serviceType',
                'serviceLabel',
                'status',
@@ -380,6 +386,8 @@ service cloud.firestore {
              validStringLength('customerName', 0, 200) &&
              isOptionalStringOrNull(data, 'customerPhone', 0, 50) &&
              isOptionalStringOrNull(data, 'date', 0, 40) &&
+             isOptionalStringOrNull(data, 'deliveryDate', 0, 40) &&
+             isOptionalStringOrNull(data, 'fabricCode', 0, 200) &&
              validStringLength('serviceType', 1, 50) &&
              isOptionalStringOrNull(data, 'serviceLabel', 0, 200) &&
              isValidOptionalStatus(data) &&
@@ -420,6 +428,8 @@ service cloud.firestore {
                'typeName',
                'roomName',
                'customer',
+               'deliveryDate',
+               'fabricCode',
                'status',
                'advance',
                'subtotal',
@@ -449,6 +459,8 @@ service cloud.firestore {
              isOptionalStringOrNull(data, 'typeName', 0, 200) &&
              isOptionalStringOrNull(data, 'roomName', 0, 200) &&
              isValidCurtainCustomer(data.customer) &&
+             isOptionalStringOrNull(data, 'deliveryDate', 0, 40) &&
+             isOptionalStringOrNull(data, 'fabricCode', 0, 200) &&
              isValidOptionalStatus(data) &&
              isNonNegNumber(data.advance) &&
              isNonNegNumber(data.subtotal) &&

@@ -8,6 +8,7 @@ import {
   DEFAULT_SEAT_DEPTH_INCHES,
   DEFAULT_LOUNGER_CORNER_LEN_INCHES,
   DEFAULT_LOUNGER_CORNER_WIDTH_INCHES,
+  DEFAULT_SOFA_LABOUR_PER_FOOT,
   DEFAULT_TEKO_HEIGHT_INCHES,
   detectMatchingPresetShape,
   FOAM1_TEKO_WIDTH_DEFAULT,
@@ -558,7 +559,7 @@ export default function MaterialCalculator({
     <div>
       {/* Print-Only Header for Karigar Cutting Sheet */}
       <div className="print-only-header">
-        <h2>{settings?.shopName || 'Sofa Craft'} — કારીગર કટિંગ શીટ</h2>
+        <h2>{settings?.shopName || 'Sofa Nirman'} — કારીગર કટિંગ શીટ</h2>
         <p>
           કામ:{' '}
           {purpose === 'sofa_cover'
@@ -1329,6 +1330,18 @@ export default function MaterialCalculator({
                 madarpateQty: madarpat.meters,
                 recronQty: recron.meters,
                 staplerQty: stapler.boxes,
+                labour: Math.round(
+                  round2(num(totalSofaFeet)) *
+                    Math.max(
+                      0,
+                      num(
+                        settings?.rates?.sofaLabourPerFoot == null ||
+                          settings?.rates?.sofaLabourPerFoot === ''
+                          ? DEFAULT_SOFA_LABOUR_PER_FOOT
+                          : settings.rates.sofaLabourPerFoot
+                      )
+                    )
+                ),
               })
         }
         targetSideId="material-summary-side"

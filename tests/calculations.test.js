@@ -3,6 +3,7 @@ import {
   evalMathExpr,
   evalLabour,
   isMathExpression,
+  roundToCustomFeet,
   sanitizeMathExprInput,
 } from '../src/utils/formatters.js';
 import {
@@ -305,5 +306,43 @@ describe('calculations', () => {
     const majuriRow = rows.find((r) => r.label === 'મજૂરી');
     expect(majuriRow?.amount).toBe(216);
     expect(majuriRow?.value).toBe('16+200');
+  });
+
+  it('rounds custom mattress/bed feet cleanly without float drift and clamps negatives', () => {
+    expect(roundToCustomFeet(0)).toBe(0);
+    expect(roundToCustomFeet(-3.2)).toBe(0);
+    expect(roundToCustomFeet(30)).toBe(30);
+    expect(roundToCustomFeet(30.000000000000004)).toBe(30);
+    expect(roundToCustomFeet(30.5)).toBe(30.5);
+    expect(roundToCustomFeet(30.500000000000004)).toBe(30.5);
+    expect(roundToCustomFeet(30.51)).toBe(31);
+
+    // Custom mattress rounding: (72 * 62) / 144 = 31 -> 31 * 290 = 8990
+    expect(
+      calcSubtotal({
+        selectedService: 'mattress',
+        formData: { width: 72, height: 62, rate: 290 },
+      })
+    ).toBe(8990);
+
+    // Avoid IEEE-754 drift in GST / Commission totals (3333 + 18% GST = 3932.94)
+    const oddTotals = calcTotals({ subtotal: 3333, commission: 0, discount: 0, gst: 18 });
+    expect(oddTotals.gstAmt).toBe(599.94);
+    expect(oddTotals.grand).toBe(3932.94);
+
+    // Negative qty/rates cannot produce negative subtotals
+    expect(
+      calcSubtotal({
+        selectedService: 'sofa',
+        formData: { feet: -10, rate: 1950 },
+      })
+    ).toBe(0);
+    expect(
+      calcSubtotal({
+        selectedService: 'cover',
+        coverType: 'sponge',
+        formData: { kapad_rate: -400, kapad_meter: 5, labour: '500' },
+      })
+    ).toBe(500);
   });
 });

@@ -147,7 +147,7 @@ export default function QuotationDetail({
       <div className="print-container">
         <div className="form-card">
           <div className="quote-view-header">
-            <div className="logo-text">{settings?.shopName || 'Sofa Craft'}</div>
+            <div className="logo-text">{settings?.shopName || 'Sofa Nirman'}</div>
             <div className="sub">
               {settings?.shopTagline || 'સોફા અને પડદા કોટેશન સિસ્ટમ'} · #{quote.id}
             </div>
@@ -171,6 +171,18 @@ export default function QuotationDetail({
               <div className="label">તારીખ</div>
               <div className="value">{quote.date}</div>
             </div>
+            {quote.deliveryDate && (
+              <div className="meta-item">
+                <div className="label">ડિલિવરી તારીખ</div>
+                <div className="value">{quote.deliveryDate}</div>
+              </div>
+            )}
+            {quote.fabricCode && (
+              <div className="meta-item">
+                <div className="label">કાપડ / કલર કોડ</div>
+                <div className="value">{quote.fabricCode}</div>
+              </div>
+            )}
             <div className="meta-item">
               <div className="label">સેવા</div>
               <div className="value">

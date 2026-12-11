@@ -83,7 +83,7 @@ describe('Direct PDF file sharing via OS Share Sheet', () => {
         totals: { sub: 11700, commission: 0, disc: 0, gstAmt: 0, grand: 11700 },
       },
       undefined,
-      { shopName: 'Sofa Craft' },
+      { shopName: 'Sofa Nirman' },
       'Sample summary'
     );
 
@@ -112,7 +112,7 @@ describe('Direct PDF file sharing via OS Share Sheet', () => {
         grandTotal: 1800,
       },
       showToast,
-      { shopName: 'Sofa Craft' }
+      { shopName: 'Sofa Nirman' }
     );
 
     expect(shareMock).not.toHaveBeenCalled();

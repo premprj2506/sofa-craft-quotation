@@ -115,11 +115,11 @@ export function evalLabour(val) {
 }
 
 export function roundToCustomFeet(value) {
-  const val = num(value);
-  const floor = Math.floor(val);
-  const decimal = val - floor;
-  if (decimal === 0) return floor;
-  if (decimal <= 0.5) return floor + 0.5;
+  const val = Math.max(0, num(value));
+  const floor = Math.floor(val + 1e-9);
+  const decimal = Math.max(0, val - floor);
+  if (decimal <= 1e-9) return floor;
+  if (decimal <= 0.5 + 1e-9) return floor + 0.5;
   return floor + 1;
 }
 
