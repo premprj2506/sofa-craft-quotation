@@ -101,7 +101,7 @@ function normalizeMattressCompanies(list) {
 
 export const DEFAULT_SETTINGS = {
   shopName: 'Sofa Nirman',
-  shopTagline: 'સોફા અને પડદા કોટેશન સિસ્ટમ',
+  shopTagline: 'સોફા, બેડ અને પડદાનું વિશ્વસનીય ફર્નિશિંગ',
   shopPhone: '',
   shopAddress: '',
   quoteNote: 'આ કોટેશન અંદાજિત છે. કામ શરૂ કરતા પહેલા માપ અને ડિઝાઇન કન્ફર્મ કરવામાં આવશે.',
@@ -212,10 +212,17 @@ export function normalizeSettings(parsed) {
       ? DEFAULT_SETTINGS.shopName
       : rawShopName;
 
+  const rawShopTagline = String(parsed.shopTagline || '').trim();
+  const normalizedShopTagline =
+    !rawShopTagline || rawShopTagline === 'સોફા અને પડદા કોટેશન સિસ્ટમ'
+      ? DEFAULT_SETTINGS.shopTagline
+      : rawShopTagline;
+
   return {
     ...DEFAULT_SETTINGS,
     ...parsed,
     shopName: normalizedShopName,
+    shopTagline: normalizedShopTagline,
     rates: {
       ...DEFAULT_SETTINGS.rates,
       ...(parsed.rates || {}),

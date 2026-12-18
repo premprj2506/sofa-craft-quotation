@@ -894,7 +894,7 @@ export function calculateBedbackMaterial({
     bedbackType,
     typeLabel: typeLabelMap[bedbackType] || 'સીધો ટેકો',
     materialType: isLeather ? 'leather' : 'kapad',
-    materialLabel: isLeather ? 'લેધર (મિક્સ કટિંગ)' : 'કાપડ (એક જ દિશા)',
+    materialLabel: isLeather ? 'લેધર' : 'શેડ વાળું કાપડ',
     widthInches: W,
     heightInches: H,
     bedbackCount: count,

@@ -5,7 +5,7 @@ import {
 } from './storage.js';
 import { getLocalDateStr } from './formatters.js';
 
-export const VALID_PAGES = new Set([
+const VALID_PAGES = new Set([
   'home',
   'form',
   'summary',
@@ -16,6 +16,7 @@ export const VALID_PAGES = new Set([
   'material',
   'bedMaterial',
   'ai',
+  'help',
   'settings',
 ]);
 

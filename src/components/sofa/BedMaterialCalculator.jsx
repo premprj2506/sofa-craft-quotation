@@ -36,6 +36,7 @@ import {
 } from '../common/Icons';
 import MobileStickyBar from '../common/MobileStickyBar';
 import MaterialToolSwitcher from '../common/MaterialToolSwitcher';
+import ConfirmModal from '../common/ConfirmModal';
 import BedSectionForm from './BedSectionForm';
 import BedbackSectionForm from './BedbackSectionForm';
 import MaterialCostBreakdown from './MaterialCostBreakdown';
@@ -244,7 +245,9 @@ export default function BedMaterialCalculator({
     [bedParams, bedbackState]
   );
 
-  const handleReset = () => {
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+
+  const performReset = () => {
     clearStorageDraft(BED_MATERIAL_DRAFT_KEY);
     setRoomName('');
     setAddedEntries([]);
@@ -257,7 +260,12 @@ export default function BedMaterialCalculator({
     setDesignType('simple');
     setBedCount('1');
     setBedbackState(INITIAL_BEDBACK_STATE);
+    setConfirmResetOpen(false);
     if (showToast) showToast('ડિફોલ્ટ માપ પર રિસેટ કર્યું');
+  };
+
+  const handleReset = () => {
+    setConfirmResetOpen(true);
   };
 
   const currentEntry = useMemo(
@@ -487,14 +495,14 @@ export default function BedMaterialCalculator({
                 className={`tab ${bedbackState.materialType === 'kapad' ? 'active' : ''}`}
                 onClick={() => updateBedbackField('materialType', 'kapad')}
               >
-                કાપડ (એક દિશા)
+                શેડ વાળું કાપડ
               </button>
               <button
                 type="button"
                 className={`tab ${bedbackState.materialType === 'leather' ? 'active' : ''}`}
                 onClick={() => updateBedbackField('materialType', 'leather')}
               >
-                લેધર (મિક્સ)
+                લેધર
               </button>
             </div>
           )}
@@ -503,7 +511,7 @@ export default function BedMaterialCalculator({
 
       <div className="workspace-grid">
         {/* Left Column */}
-        <div className="workspace-main">
+        <div id="bed-calc-inputs" className="workspace-main">
           <div className="bed-room-inline no-print">
             <label htmlFor="bed-room-name">રૂમ / બેડ નામ:</label>
             <input
@@ -1092,41 +1100,47 @@ export default function BedMaterialCalculator({
         }
         value={`${(isMultiMode ? multiSummary.totalFabricAllMeters : heroMeters).toFixed(2)} મીટર`}
         subItems={
-          isMultiMode
-            ? [
-                ...(multiSummary.totalFoam1Sheets > 0
-                  ? [{ label: '1" સ્પંચ', value: multiSummary.totalFoam1Sheets }]
-                  : []),
-                ...(multiSummary.totalFoam2Sheets > 0
-                  ? [{ label: '2" ફોમ', value: multiSummary.totalFoam2Sheets }]
-                  : []),
-                { label: 'ફેવિ', value: `${multiSummary.totalFevicolLiters}L` },
-                { label: 'પિન', value: multiSummary.totalStaplerBoxes },
-              ]
-            : workType === 'bed'
-            ? [
-                { label: '1" સ્પંચ', value: bedResult.foam1Sheets },
-                { label: 'ફેવિ', value: `${bedResult.fevicolLiters}L` },
-                { label: 'પિન', value: bedResult.staplerBoxes },
-              ]
-            : workType === 'bedback'
-            ? [
-                {
-                  label: `2" (${activeBestFoam2?.label || '3×6'})`,
-                  value: activeBestFoam2?.sheetsNeeded ?? 0,
-                },
-                { label: 'ફેવિ', value: `${bedbackResult.fevicolLiters}L` },
-                { label: 'પિન', value: bedbackResult.staplerBoxes },
-              ]
-            : [
-                { label: '1" સ્પંચ', value: combineResult.foam1Sheets },
-                {
-                  label: `2" (${activeBestFoam2?.label || '3×6'})`,
-                  value: activeBestFoam2?.sheetsNeeded ?? 0,
-                },
-                { label: 'ફેવિ', value: `${combineResult.fevicolLiters}L` },
-                { label: 'પિન', value: combineResult.staplerBoxes },
-              ]
+          [
+            ...(isMultiMode
+              ? [
+                  ...(multiSummary.totalFoam1Sheets > 0
+                    ? [{ label: '1" સ્પંચ', value: multiSummary.totalFoam1Sheets }]
+                    : []),
+                  ...(multiSummary.totalFoam2Sheets > 0
+                    ? [{ label: '2" ફોમ', value: multiSummary.totalFoam2Sheets }]
+                    : []),
+                  { label: 'ફેવિ', value: `${multiSummary.totalFevicolLiters}L` },
+                  { label: 'પિન', value: multiSummary.totalStaplerBoxes },
+                ]
+              : workType === 'bed'
+              ? [
+                  { label: '1" સ્પંચ', value: bedResult.foam1Sheets },
+                  { label: 'ફેવિ', value: `${bedResult.fevicolLiters}L` },
+                  { label: 'પિન', value: bedResult.staplerBoxes },
+                ]
+              : workType === 'bedback'
+              ? [
+                  {
+                    label: `2" (${activeBestFoam2?.label || '3×6'})`,
+                    value: activeBestFoam2?.sheetsNeeded ?? 0,
+                  },
+                  { label: 'ફેવિ', value: `${bedbackResult.fevicolLiters}L` },
+                  { label: 'પિન', value: bedbackResult.staplerBoxes },
+                ]
+              : [
+                  { label: '1" સ્પંચ', value: combineResult.foam1Sheets },
+                  {
+                    label: `2" (${activeBestFoam2?.label || '3×6'})`,
+                    value: activeBestFoam2?.sheetsNeeded ?? 0,
+                  },
+                  { label: 'ફેવિ', value: `${combineResult.fevicolLiters}L` },
+                  { label: 'પિન', value: combineResult.staplerBoxes },
+                ]),
+            {
+              label: 'ખર્ચ',
+              value: `₹${Math.round(bedCostEstimate.total).toLocaleString('en-IN')}`,
+            },
+          ]
         }
         secondaryActionLabel="મોકલો"
         onSecondaryAction={handleWhatsApp}
@@ -1139,6 +1153,16 @@ export default function BedMaterialCalculator({
         onAction={handleTransferToQuote}
         targetSideId="bed-material-summary"
         variant="teal"
+      />
+
+      <ConfirmModal
+        open={confirmResetOpen}
+        title="માપ રિસેટ કરવા છે?"
+        message="હાલના બધા બેડ અને ટેકાના માપ સાફ થઈને ડિફોલ્ટ પર આવી જશે."
+        confirmLabel="હા, રિસેટ કરો"
+        danger
+        onConfirm={performReset}
+        onCancel={() => setConfirmResetOpen(false)}
       />
     </div>
   );

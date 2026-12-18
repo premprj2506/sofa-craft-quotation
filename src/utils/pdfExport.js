@@ -371,10 +371,55 @@ async function renderInvoiceToPDF({
   }
 }
 
+function buildCustomerPdfTotals({
+  sub = 0,
+  commAmt = 0,
+  discAmt = 0,
+  gstPct = null,
+  gstAmt = 0,
+  grand = 0,
+  advance = 0,
+  formatMoney,
+}) {
+  // Never expose internal commission on customer PDFs; fold into displayed subtotal if non-zero
+  const displaySub = Math.round((num(sub) + num(commAmt)) * 100) / 100;
+  const hasDisc = num(discAmt) > 0;
+  const hasGst = (gstPct != null && num(gstPct) > 0) || num(gstAmt) > 0;
+  const adv = Math.max(0, num(advance));
+  const totalLines = [];
+
+  if (hasDisc || hasGst || adv > 0) {
+    totalLines.push(['પેટા-કુલ (Subtotal)', formatMoney(displaySub)]);
+  }
+  if (hasDisc) {
+    totalLines.push(['− ડિસ્કાઉન્ટ (Discount)', `- ${formatMoney(discAmt)}`]);
+  }
+  if (hasGst) {
+    totalLines.push([
+      `+ જીએસટી (GST${gstPct != null ? ` ${num(gstPct)}%` : ''})`,
+      formatMoney(gstAmt),
+    ]);
+  }
+
+  let finalLabel = 'કુલ રકમ (Grand Total)';
+  let finalValue = formatMoney(grand);
+  if (adv > 0) {
+    const balance = Math.max(0, num(grand) - adv);
+    totalLines.push(
+      ['કુલ રકમ (Grand Total)', formatMoney(grand)],
+      ['એડવાન્સ / બાનું (Advance)', `- ${formatMoney(adv)}`]
+    );
+    finalLabel = 'બાકી રકમ (Balance Due)';
+    finalValue = formatMoney(balance);
+  }
+
+  return { totalLines, finalLabel, finalValue };
+}
+
 export function exportSofaPDF(quote, showToast, settings, options = {}) {
   const t = quote.totals || {};
   const shopName = settings?.shopName || 'Sofa Nirman';
-  const shopTagline = settings?.shopTagline || 'સોફા અને પડદા કોટેશન સિસ્ટમ';
+  const shopTagline = settings?.shopTagline || 'સોફા, બેડ અને પડદાનું વિશ્વસનીય ફર્નિશિંગ';
 
   const metaRows = [
     { label: 'ગ્રાહક (Customer)', value: quote.customerName || '—' },
@@ -422,25 +467,20 @@ export function exportSofaPDF(quote, showToast, settings, options = {}) {
     header: item.header,
   }));
 
-  const totalLines = [
-    ['પેટા-કુલ (Subtotal)', `₹ ${fmt(t.sub)}`],
-    [`+ કમિશન (Commission ${quote.commission || 0}%)`, `₹ ${fmt(t.commission)}`],
-    ['− ડિસ્કાઉન્ટ (Discount)', `- ₹ ${fmt(t.disc || quote.discount || 0)}`],
-    [`+ જીએસટી (GST ${quote.gst || 0}%)`, `₹ ${fmt(t.gstAmt)}`],
-  ];
-
-  const adv = num(quote.advance);
-  let sofaFinalLabel = 'કુલ રકમ (Grand Total)';
-  let sofaFinalValue = `₹ ${fmt(t.grand)}`;
-  if (adv > 0) {
-    const balance = Math.max(0, num(t.grand) - adv);
-    totalLines.push(
-      ['કુલ રકમ (Grand Total)', `₹ ${fmt(t.grand)}`],
-      ['એડવાન્સ / બાનું (Advance)', `- ₹ ${fmt(adv)}`]
-    );
-    sofaFinalLabel = 'બાકી રકમ (Balance Due)';
-    sofaFinalValue = `₹ ${fmt(balance)}`;
-  }
+  const {
+    totalLines,
+    finalLabel: sofaFinalLabel,
+    finalValue: sofaFinalValue,
+  } = buildCustomerPdfTotals({
+    sub: t.sub,
+    commAmt: t.commission,
+    discAmt: t.disc || quote.discount || 0,
+    gstPct: quote.gst || 0,
+    gstAmt: t.gstAmt,
+    grand: t.grand,
+    advance: quote.advance,
+    formatMoney: (val) => `₹ ${fmt(val)}`,
+  });
 
   const custSanitized = (quote.customerName || 'customer').replace(/\s+/g, '_');
 
@@ -527,31 +567,20 @@ export function exportCurtainPDF(quote, showToast, settings, options = {}) {
     }));
   }
 
-  const totalLines = [
-    ['પેટા-કુલ (Subtotal)', fmtCurtain(quote.subtotal)],
-    [
-      `+ કમિશન (Commission${quote.adjustments?.commission != null ? ` ${quote.adjustments.commission}%` : ''})`,
-      fmtCurtain(quote.commissionAmt),
-    ],
-    ['− ડિસ્કાઉન્ટ (Discount)', `- ${fmtCurtain(quote.discount)}`],
-    [
-      `+ જીએસટી (GST${quote.adjustments?.gst != null ? ` ${quote.adjustments.gst}%` : ''})`,
-      fmtCurtain(quote.gstAmt),
-    ],
-  ];
-
-  const adv = num(quote.advance);
-  let curtainFinalLabel = 'કુલ રકમ (Grand Total)';
-  let curtainFinalValue = fmtCurtain(quote.grandTotal);
-  if (adv > 0) {
-    const balance = Math.max(0, num(quote.grandTotal) - adv);
-    totalLines.push(
-      ['કુલ રકમ (Grand Total)', fmtCurtain(quote.grandTotal)],
-      ['એડવાન્સ / બાનું (Advance)', `- ${fmtCurtain(adv)}`]
-    );
-    curtainFinalLabel = 'બાકી રકમ (Balance Due)';
-    curtainFinalValue = fmtCurtain(balance);
-  }
+  const {
+    totalLines,
+    finalLabel: curtainFinalLabel,
+    finalValue: curtainFinalValue,
+  } = buildCustomerPdfTotals({
+    sub: quote.subtotal,
+    commAmt: quote.commissionAmt,
+    discAmt: quote.discount,
+    gstPct: quote.adjustments?.gst,
+    gstAmt: quote.gstAmt,
+    grand: quote.grandTotal,
+    advance: quote.advance,
+    formatMoney: fmtCurtain,
+  });
 
   const custSanitized = (quote.customer?.name || 'curtain').replace(/\s+/g, '_');
 
@@ -585,7 +614,7 @@ export function shareCurtainPDF(quote, showToast, settings, shareText = '') {
 
 export function exportCombinedCustomerPDF(group, showToast, settings, options = {}) {
   const shopName = settings?.shopName || 'Sofa Nirman';
-  const shopTagline = settings?.shopTagline || 'સોફા અને પડદા સંયુક્ત કોટેશન';
+  const shopTagline = settings?.shopTagline || 'સોફા, બેડ અને પડદાનું વિશ્વસનીય ફર્નિશિંગ';
   const items = Array.isArray(group?.items) ? group.items : [];
 
   const metaRows = [

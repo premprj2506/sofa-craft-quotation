@@ -1,5 +1,4 @@
 import { fmt, num } from '../../utils/formatters';
-import { getStatusMeta } from '../../constants/orderStatus';
 import { formatMattressWarrantyLabel } from '../../utils/settings';
 import TotalsSummaryRows from '../common/TotalsSummaryRows';
 import {
@@ -44,7 +43,6 @@ export default function QuotationPreview({
   const isMatt = service?.id === 'mattress';
   const resolvedLabel = serviceLabel || service?.label || '';
   const adv = Math.max(0, num(advance));
-  const statusMeta = getStatusMeta(status);
   const resolvedWarLabel =
     mattressWarrantyLabel ||
     formatMattressWarrantyLabel(mattressWarranty, mattressCompany, settings);
@@ -96,7 +94,7 @@ export default function QuotationPreview({
           <div className="quote-view-header">
             <div className="logo-text">{settings?.shopName || 'Sofa Nirman'}</div>
             <div className="sub">
-              {settings?.shopTagline || 'સોફા અને પડદા કોટેશન સિસ્ટમ'}
+              {settings?.shopTagline || 'સોફા, બેડ અને પડદાનું વિશ્વસનીય ફર્નિશિંગ'}
             </div>
             {(settings?.shopPhone || settings?.shopAddress) && (
               <div className="sub" style={{ marginTop: '4px' }}>
@@ -135,14 +133,6 @@ export default function QuotationPreview({
               <div className="value" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 {service && <ServiceIcon id={service.id} size={16} />}
                 <span>{resolvedLabel}</span>
-              </div>
-            </div>
-            <div className="meta-item">
-              <div className="label">સ્ટેટસ</div>
-              <div className="value">
-                <span className={`status-pill status-${statusMeta.id}`}>
-                  {statusMeta.label}
-                </span>
               </div>
             </div>
             {isMatt && (

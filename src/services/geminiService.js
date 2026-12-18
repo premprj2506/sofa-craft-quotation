@@ -298,6 +298,21 @@ function parseJsonFromGeminiResponse(rawText) {
   return JSON.parse(cleaned);
 }
 
+const AI_FETCH_TIMEOUT_MS = 25000;
+
+async function fetchAiWithTimeout(url, init) {
+  if (typeof AbortController === 'undefined') {
+    return fetch(url, init);
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), AI_FETCH_TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...init, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function callGeminiJson({
   apiKey,
   model = DEFAULT_GEMINI_MODEL,
@@ -338,7 +353,7 @@ export async function callGeminiJson({
     const url = `${GEMINI_ENDPOINT_BASE}/${encodeURIComponent(targetModel)}:generateContent`;
     recordAiUsage();
     try {
-      res = await fetch(url, {
+      res = await fetchAiWithTimeout(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -366,7 +381,7 @@ export async function callGeminiJson({
     }
     recordAiUsage();
     try {
-      res = await fetch(GEMINI_PROXY_URL, {
+      res = await fetchAiWithTimeout(GEMINI_PROXY_URL, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

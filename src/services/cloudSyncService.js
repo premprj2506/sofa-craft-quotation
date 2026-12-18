@@ -5,18 +5,21 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocsFromServer,
   limit,
   onSnapshot,
   orderBy,
   query,
   setDoc,
   startAfter,
+  waitForPendingWrites,
   where,
   writeBatch,
 } from 'firebase/firestore';
 import { db } from './firebaseClient.js';
 import { PROFILE_PING_KEY, sanitizeParsedJson } from '../utils/storage.js';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../utils/settings.js';
+import { calcQuotationProfit } from '../utils/calculations.js';
 import { num } from '../utils/formatters.js';
 
 const env = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env : {};
@@ -27,6 +30,7 @@ const VALID_STATUSES = new Set(['pending', 'confirmed', 'done']);
 const BATCH_CHUNK_LIMIT = 400;
 const PROFILE_PING_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const ADMIN_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const PENDING_WRITES_FLUSH_TIMEOUT_MS = 12000;
 export const ADMIN_FETCH_BATCH_SIZE = 25;
 
 let adminUsersCache = { data: null, fetchedAt: 0 };
@@ -62,6 +66,8 @@ const SOFA_ALLOWED_KEYS = [
   'mattressThickness',
   'mattressWarranty',
   'mattressWarrantyLabel',
+  'actualCost',
+  'costNote',
 ];
 
 const CURTAIN_ALLOWED_KEYS = [
@@ -84,6 +90,8 @@ const CURTAIN_ALLOWED_KEYS = [
   'discount',
   'deliveryDate',
   'fabricCode',
+  'actualCost',
+  'costNote',
   'updatedAt',
 ];
 
@@ -183,6 +191,21 @@ export function stripUndefinedDeep(value) {
   return value;
 }
 
+function normalizeOptionalCostFields(out, clean) {
+  if (clean.actualCost === null) {
+    out.actualCost = null;
+  } else if (clean.actualCost !== undefined && clean.actualCost !== '') {
+    out.actualCost = clampNonNeg(clean.actualCost, 0);
+  } else {
+    delete out.actualCost;
+  }
+
+  if (out.costNote !== undefined) {
+    const trimmed = typeof out.costNote === 'string' ? out.costNote.trim() : out.costNote;
+    out.costNote = clampOptionalStringOrNull(trimmed, 300);
+  }
+}
+
 /**
  * Normalizes a sofa/multi quotation document to satisfy firestore.rules strictly.
  */
@@ -251,6 +274,7 @@ export function prepareSofaQuotationForCloud(quote) {
     }
   });
 
+  normalizeOptionalCostFields(out, clean);
   out.updatedAt = Number(clean.updatedAt) > 0 ? Number(clean.updatedAt) : Date.now();
   return out;
 }
@@ -320,6 +344,7 @@ export function prepareCurtainQuotationForCloud(quote) {
     out.fabricCode = clampOptionalStringOrNull(out.fabricCode, 200);
   }
 
+  normalizeOptionalCostFields(out, clean);
   out.updatedAt = Number(clean.updatedAt) > 0 ? Number(clean.updatedAt) : Date.now();
   return out;
 }
@@ -595,6 +620,13 @@ export function normalizeAdminQuotationRow(raw, kind, ownerUid = '', userMap = n
   const serviceLabel = isCurtain
     ? String(q.typeName || 'પડદા')
     : String(q.serviceLabel || q.serviceType || 'Sofa');
+  const sub = isCurtain ? (q.subtotal ?? amount) : (q.totals?.sub ?? amount);
+  const disc = isCurtain ? (q.discount ?? 0) : (q.totals?.disc ?? q.discount ?? 0);
+  const profitInfo = calcQuotationProfit({
+    subtotal: sub,
+    discount: disc,
+    actualCost: q.actualCost,
+  });
 
   return {
     ...q,
@@ -616,6 +648,12 @@ export function normalizeAdminQuotationRow(raw, kind, ownerUid = '', userMap = n
     _advance: advance,
     _balance: balance,
     _status: status,
+    _netRevenue: profitInfo.netRevenue,
+    _actualCost: profitInfo.actualCost,
+    _hasCost: profitInfo.hasCost,
+    _profit: profitInfo.profit,
+    _marginPct: profitInfo.marginPct,
+    _costNote: String(q.costNote || '').trim(),
     _sortTs: Number(q.updatedAt || q.id || 0),
   };
 }
@@ -625,7 +663,13 @@ async function runCollectionGroupBatch({
   statusFilter = 'all',
   cursorDoc = null,
   batchSize = ADMIN_FETCH_BATCH_SIZE,
+  forceRefresh = false,
 }) {
+  const readSnap = (q) =>
+    forceRefresh && typeof getDocsFromServer === 'function'
+      ? getDocsFromServer(q)
+      : getDocs(q);
+
   const baseRef = collectionGroup(db, groupName);
   const constraints = [];
   if (statusFilter && statusFilter !== 'all') {
@@ -638,7 +682,17 @@ async function runCollectionGroupBatch({
   constraints.push(limit(batchSize));
 
   try {
-    return await getDocs(query(baseRef, ...constraints));
+    const snap = await readSnap(query(baseRef, ...constraints));
+    if (!snap.empty || cursorDoc) {
+      return snap;
+    }
+    // Fallback when initial ordered query returns 0 (e.g. legacy docs without updatedAt)
+    const unorderedConstraints = [];
+    if (statusFilter && statusFilter !== 'all') {
+      unorderedConstraints.push(where('status', '==', statusFilter));
+    }
+    unorderedConstraints.push(limit(batchSize));
+    return await readSnap(query(baseRef, ...unorderedConstraints));
   } catch (err) {
     // Graceful fallback if collection-group composite index is still building
     if (err?.code === 'failed-precondition') {
@@ -647,7 +701,7 @@ async function runCollectionGroupBatch({
         fallbackConstraints.push(where('status', '==', statusFilter));
       }
       fallbackConstraints.push(limit(batchSize));
-      return getDocs(query(baseRef, ...fallbackConstraints));
+      return readSnap(query(baseRef, ...fallbackConstraints));
     }
     throw err;
   }
@@ -705,6 +759,7 @@ export async function fetchAdminAllQuotations({
           statusFilter,
           cursorDoc: cursorSofa,
           batchSize,
+          forceRefresh,
         })
       : Promise.resolve(null),
     needCurtain
@@ -713,6 +768,7 @@ export async function fetchAdminAllQuotations({
           statusFilter,
           cursorDoc: cursorCurtain,
           batchSize,
+          forceRefresh,
         })
       : Promise.resolve(null),
   ]);
@@ -763,6 +819,54 @@ export async function fetchAdminAllQuotations({
 
   adminQuotesCache.set(cacheKey, { payload: result, fetchedAt: now });
   return result;
+}
+
+/**
+ * Merges cloud Admin quotation rows with the current Admin's own local/pending
+ * quotations so unsynced drafts or newly created quotes are visible immediately.
+ */
+export function mergeAdminCloudAndLocalRows({
+  cloudRows = [],
+  localSofa = [],
+  localCurtains = [],
+  currentUser = null,
+} = {}) {
+  const mergedMap = new Map();
+  (cloudRows || []).forEach((row) => {
+    if (row?._rowKey) mergedMap.set(row._rowKey, row);
+  });
+
+  const uid = currentUser?.uid || '';
+  if (!uid) {
+    return Array.from(mergedMap.values()).sort((a, b) => b._sortTs - a._sortTs);
+  }
+
+  const userMap = new Map([
+    [
+      uid,
+      {
+        uid,
+        displayName: currentUser.displayName || '',
+        email: currentUser.email || '',
+      },
+    ],
+  ]);
+
+  const appendMissing = (items, kind) => {
+    (items || []).forEach((q) => {
+      if (!q || q.id == null) return;
+      const key = `${kind}:${uid}:${String(q.id)}`;
+      if (!mergedMap.has(key)) {
+        const normalized = normalizeAdminQuotationRow(q, kind, uid, userMap);
+        mergedMap.set(key, { ...normalized, _pendingSync: true });
+      }
+    });
+  };
+
+  appendMissing(localSofa, 'sofa');
+  appendMissing(localCurtains, 'curtain');
+
+  return Array.from(mergedMap.values()).sort((a, b) => b._sortTs - a._sortTs);
 }
 
 /**
@@ -925,7 +1029,43 @@ export async function uploadMissingLocalQuotes({
 }
 
 /**
+ * Waits for queued local Firestore writes to flush to the server with a timeout guard.
+ */
+export async function waitForPendingCloudWrites(
+  timeoutMs = PENDING_WRITES_FLUSH_TIMEOUT_MS,
+  waitFn = waitForPendingWrites,
+  targetDb = db
+) {
+  if (!targetDb || typeof waitFn !== 'function') {
+    return { flushed: true, timedOut: false };
+  }
+  let timerId = null;
+  let timedOut = false;
+  try {
+    const timeoutPromise = new Promise((resolve) => {
+      timerId = setTimeout(() => {
+        timedOut = true;
+        resolve();
+      }, timeoutMs);
+    });
+    await Promise.race([waitFn(targetDb), timeoutPromise]);
+    return { flushed: !timedOut, timedOut };
+  } finally {
+    if (timerId !== null) clearTimeout(timerId);
+  }
+}
+
+async function fetchServerCollectionSnapshot(colRef) {
+  if (typeof getDocsFromServer === 'function') {
+    return getDocsFromServer(colRef);
+  }
+  return getDocs(colRef);
+}
+
+/**
  * Manual full sync used by "હમણાં સિંક કરો" button.
+ * Flushes pending local Firestore writes, verifies server collection state,
+ * and uploads any local quotations still missing on the server.
  */
 export async function syncLocalDataToCloud({
   uid,
@@ -934,11 +1074,31 @@ export async function syncLocalDataToCloud({
   localCurtains = [],
   localSettings = DEFAULT_SETTINGS,
 }) {
-  if (!db || !uid) return { uploadedSofa: 0, uploadedCurtains: 0 };
+  if (!db || !uid) {
+    return {
+      uploadedSofa: 0,
+      uploadedCurtains: 0,
+      synced: false,
+      hasPendingWrites: false,
+      offline: false,
+    };
+  }
+
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return {
+      uploadedSofa: 0,
+      uploadedCurtains: 0,
+      synced: false,
+      hasPendingWrites: true,
+      offline: true,
+    };
+  }
+
+  const firstFlush = await waitForPendingCloudWrites();
 
   const [sofaSnap, curtainSnap] = await Promise.all([
-    getDocs(sofaCollection(uid)),
-    getDocs(curtainCollection(uid)),
+    fetchServerCollectionSnapshot(sofaCollection(uid)),
+    fetchServerCollectionSnapshot(curtainCollection(uid)),
   ]);
 
   const existingSofaIds = new Set(sofaSnap.docs.map((d) => String(d.id)));
@@ -952,10 +1112,22 @@ export async function syncLocalDataToCloud({
     localCurtains,
   });
 
+  let timedOut = firstFlush.timedOut;
+  if (res.uploadedSofa + res.uploadedCurtains > 0) {
+    const secondFlush = await waitForPendingCloudWrites();
+    timedOut = timedOut || secondFlush.timedOut;
+  }
+
   if (isAdmin) {
     await ensureAppSettingsSeeded(uid, localSettings);
   }
-  return res;
+
+  return {
+    ...res,
+    synced: !timedOut,
+    hasPendingWrites: timedOut,
+    offline: false,
+  };
 }
 
 /**
@@ -1008,6 +1180,7 @@ export function subscribeUserCloudData(
 
   const unsubSofa = onSnapshot(
     sofaCollection(uid),
+    { includeMetadataChanges: true },
     (snapshot) => {
       const list = snapshot.docs.map((d) =>
         sanitizeParsedJson({ ...d.data(), id: d.id })
@@ -1022,6 +1195,7 @@ export function subscribeUserCloudData(
 
   const unsubCurtains = onSnapshot(
     curtainCollection(uid),
+    { includeMetadataChanges: true },
     (snapshot) => {
       const list = snapshot.docs.map((d) =>
         sanitizeParsedJson({ ...d.data(), id: d.id })

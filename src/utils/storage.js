@@ -8,8 +8,8 @@ const DRAFT_STORAGE_KEY = 'sofa_quote_draft_v1';
 export const CURTAIN_DRAFT_KEY = 'curtain_calc_draft_v1';
 export const MATERIAL_DRAFT_KEY = 'sofa_material_draft_v1';
 export const BED_MATERIAL_DRAFT_KEY = 'bed_material_draft_v1';
-export const BACKUP_META_KEY = 'sofa_craft_backup_meta_v1';
-export const LAST_UID_KEY = 'sofa_craft_last_uid_v1';
+const BACKUP_META_KEY = 'sofa_craft_backup_meta_v1';
+const LAST_UID_KEY = 'sofa_craft_last_uid_v1';
 export const PROFILE_PING_KEY = 'sofa_craft_profile_ping_v1';
 const BACKUP_REMINDER_DAYS = 15;
 const BACKUP_REMINDER_QUOTE_DELTA = 10;
@@ -36,10 +36,10 @@ export function sanitizeParsedJson(value) {
   return value;
 }
 
-export function loadSofaQuotations() {
+function loadQuotationsList(storageKey, errorLabel) {
   try {
     if (typeof localStorage === 'undefined') return [];
-    const raw = localStorage.getItem(SOFA_STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed)
@@ -48,54 +48,39 @@ export function loadSofaQuotations() {
           .map((item) => sanitizeParsedJson(item))
       : [];
   } catch (e) {
-    logError('Failed to load sofa quotations', e);
+    logError(errorLabel, e);
     return [];
   }
+}
+
+function saveQuotationsList(storageKey, list, errorLabel) {
+  try {
+    if (typeof localStorage === 'undefined') return false;
+    localStorage.setItem(
+      storageKey,
+      JSON.stringify(Array.isArray(list) ? list : [])
+    );
+    return true;
+  } catch (e) {
+    logError(errorLabel, e);
+    return false;
+  }
+}
+
+export function loadSofaQuotations() {
+  return loadQuotationsList(SOFA_STORAGE_KEY, 'Failed to load sofa quotations');
 }
 
 export function saveSofaQuotations(list) {
-  try {
-    if (typeof localStorage === 'undefined') return false;
-    localStorage.setItem(
-      SOFA_STORAGE_KEY,
-      JSON.stringify(Array.isArray(list) ? list : [])
-    );
-    return true;
-  } catch (e) {
-    logError('Failed to save sofa quotations', e);
-    return false;
-  }
+  return saveQuotationsList(SOFA_STORAGE_KEY, list, 'Failed to save sofa quotations');
 }
 
 export function loadCurtainQuotations() {
-  try {
-    if (typeof localStorage === 'undefined') return [];
-    const raw = localStorage.getItem(CURTAIN_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed)
-      ? parsed
-          .filter((item) => item && typeof item === 'object' && !Array.isArray(item))
-          .map((item) => sanitizeParsedJson(item))
-      : [];
-  } catch (e) {
-    logError('Failed to load curtain quotations', e);
-    return [];
-  }
+  return loadQuotationsList(CURTAIN_STORAGE_KEY, 'Failed to load curtain quotations');
 }
 
 export function saveCurtainQuotations(list) {
-  try {
-    if (typeof localStorage === 'undefined') return false;
-    localStorage.setItem(
-      CURTAIN_STORAGE_KEY,
-      JSON.stringify(Array.isArray(list) ? list : [])
-    );
-    return true;
-  } catch (e) {
-    logError('Failed to save curtain quotations', e);
-    return false;
-  }
+  return saveQuotationsList(CURTAIN_STORAGE_KEY, list, 'Failed to save curtain quotations');
 }
 
 export function loadStorageDraft(storageKey) {
@@ -183,7 +168,7 @@ export function clearUserLocalSessionData() {
   ].forEach((key) => clearStorageDraft(key));
 }
 
-export function loadBackupMeta() {
+function loadBackupMeta() {
   try {
     if (typeof localStorage === 'undefined') {
       return { lastBackupAt: null, countAtBackup: 0, snoozedUntil: null };

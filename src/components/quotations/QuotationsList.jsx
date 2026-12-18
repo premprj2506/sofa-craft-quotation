@@ -37,6 +37,7 @@ import {
   TrashIcon,
   UploadIcon,
   WhatsAppIcon,
+  CalendarIcon,
 } from '../common/Icons';
 
 export default function QuotationsList({
@@ -52,10 +53,13 @@ export default function QuotationsList({
   onNewQuote,
   showToast,
   user = null,
+  isAdmin = true,
 }) {
+  const showBackupControls = isAdmin || !user;
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState('all'); // 'all' | 'sofa' | 'curtains'
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'confirmed' | 'done'
+  const [onlyDueFilter, setOnlyDueFilter] = useState(false);
   const [groupByCustomer, setGroupByCustomer] = useState(false);
   const [showBackupMenu, setShowBackupMenu] = useState(false);
   const [backupBannerHidden, setBackupBannerHidden] = useState(false);
@@ -67,9 +71,15 @@ export default function QuotationsList({
     [quotations, curtainQuotations, filterType]
   );
 
+  const dueCount = useMemo(
+    () => combined.filter((q) => q._balance > 0).length,
+    [combined]
+  );
+
   const filtered = useMemo(
     () =>
       combined.filter((q) => {
+        if (onlyDueFilter && !(q._balance > 0)) return false;
         if (statusFilter !== 'all' && q._status !== statusFilter) return false;
         if (!searchQuery.trim()) return true;
         const term = searchQuery.toLowerCase();
@@ -79,7 +89,7 @@ export default function QuotationsList({
           q._service.toLowerCase().includes(term)
         );
       }),
-    [combined, statusFilter, searchQuery]
+    [combined, onlyDueFilter, statusFilter, searchQuery]
   );
 
   const receivables = useMemo(
@@ -189,23 +199,27 @@ export default function QuotationsList({
           </p>
         </div>
         <div className="list-top-actions simple-actions no-print">
-          <button
-            type="button"
-            className="btn btn-outline"
-            style={{ padding: '8px 13px', fontSize: '13px' }}
-            onClick={() => setShowBackupMenu((prev) => !prev)}
-            aria-expanded={showBackupMenu}
-          >
-            <DownloadIcon size={16} />
-            <span>બેકઅપ / રિસ્ટોર {showBackupMenu ? '▲' : '▼'}</span>
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,application/json"
-            style={{ display: 'none' }}
-            onChange={handleFileChange}
-          />
+          {showBackupControls && (
+            <>
+              <button
+                type="button"
+                className="btn btn-outline"
+                style={{ padding: '8px 13px', fontSize: '13px' }}
+                onClick={() => setShowBackupMenu((prev) => !prev)}
+                aria-expanded={showBackupMenu}
+              >
+                <DownloadIcon size={16} />
+                <span>બેકઅપ / રિસ્ટોર {showBackupMenu ? '▲' : '▼'}</span>
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json,application/json"
+                style={{ display: 'none' }}
+                onChange={handleFileChange}
+              />
+            </>
+          )}
           <button
             type="button"
             className="btn btn-primary"
@@ -217,7 +231,7 @@ export default function QuotationsList({
         </div>
       </div>
 
-      {showBackupMenu && (
+      {showBackupControls && showBackupMenu && (
         <div className="backup-drawer-bar no-print">
           <button
             type="button"
@@ -249,7 +263,7 @@ export default function QuotationsList({
         </div>
       )}
 
-      {backupNudge && (
+      {showBackupControls && backupNudge && (
         <div className="backup-nudge-banner no-print" role="status">
           <span>
             તમારો ડેટા ફક્ત આ બ્રાઉઝરમાં સેવ છે — સુરક્ષા માટે Drive કે WhatsApp પર બેકઅપ મોકલી લો.
@@ -334,6 +348,7 @@ export default function QuotationsList({
           <SearchIcon size={17} className="search-icon-svg" />
           <input
             type="text"
+            className="search-field"
             placeholder="ગ્રાહકનું નામ, ફોન કે સેવા શોધો..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -375,6 +390,15 @@ export default function QuotationsList({
               </button>
             );
           })}
+          {dueCount > 0 && (
+            <button
+              type="button"
+              className={`status-filter-pill status-due ${onlyDueFilter ? 'active' : ''}`}
+              onClick={() => setOnlyDueFilter((prev) => !prev)}
+            >
+              ફક્ત બાકી પેમેન્ટ ({dueCount})
+            </button>
+          )}
         </div>
       )}
 
@@ -393,6 +417,17 @@ export default function QuotationsList({
             <span className="recv-label">કુલ બાકી ઉઘરાણી</span>
             <strong className="recv-val">₹ {fmt(receivables.balance)}</strong>
           </div>
+          {receivables.costCount > 0 && (
+            <div className={`recv-card ${receivables.totalProfit >= 0 ? 'profit' : 'loss'}`}>
+              <span className="recv-label">
+                નોંધાયેલ નફો ({receivables.costCount})
+              </span>
+              <strong className="recv-val">
+                {receivables.totalProfit >= 0 ? '+' : '-'}₹{' '}
+                {fmt(Math.abs(receivables.totalProfit))}
+              </strong>
+            </div>
+          )}
         </div>
       )}
 
@@ -425,6 +460,16 @@ export default function QuotationsList({
                   {grp.advance > 0 && (
                     <div className="list-balance-due">
                       બાકી: ₹ {fmt(grp.balance)}
+                    </div>
+                  )}
+                  {grp.costCount > 0 && (
+                    <div
+                      className={`quote-profit-pill ${
+                        grp.totalProfit >= 0 ? 'gain' : 'loss'
+                      }`}
+                    >
+                      નફો: {grp.totalProfit >= 0 ? '+' : '-'}₹{' '}
+                      {fmt(Math.abs(grp.totalProfit))}
                     </div>
                   )}
                 </div>
@@ -526,19 +571,26 @@ export default function QuotationsList({
 
                   <div className="quote-info">
                     <div className="quote-name">
-                      {q._name}
+                      <span>{q._name}</span>
                       {q._phone && (
-                        <span className="quote-phone-pill">{q._phone}</span>
+                        <span className="quote-phone-meta">· {q._phone}</span>
                       )}
                     </div>
                     <div className="quote-meta">
                       <span>{q._date || '—'}</span>
+                      <span className="quote-meta-dot" aria-hidden="true">·</span>
                       <span className={`quote-badge ${isCurtain ? 'maroon' : ''}`}>
                         {q._service}
                       </span>
                       <span className={`status-pill status-${statusMeta.id}`}>
                         {statusMeta.label}
                       </span>
+                      {q._deliveryDate && (
+                        <span className="quote-delivery-meta">
+                          <CalendarIcon size={12} />
+                          <span>{q._deliveryDate}</span>
+                        </span>
+                      )}
                     </div>
                   </div>
                 </button>
@@ -556,6 +608,13 @@ export default function QuotationsList({
                   {q._advance > 0 && (
                     <div className="list-balance-due">
                       બાકી: {isCurtain ? fmtCurtain(q._balance) : `₹ ${fmt(q._balance)}`}
+                    </div>
+                  )}
+                  {q._hasCost && (
+                    <div
+                      className={`quote-profit-pill ${q._profit >= 0 ? 'gain' : 'loss'}`}
+                    >
+                      નફો: {q._profit >= 0 ? '+' : '-'}₹ {fmt(Math.abs(q._profit))}
                     </div>
                   )}
                   <div className="quote-inline-actions no-print">

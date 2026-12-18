@@ -73,6 +73,7 @@ export default function MaterialSummaryPanel({
   recron,
   stapler,
   settings,
+  costEstimate: externalCostEstimate = null,
   onTransferToQuote,
   onKarigarWhatsApp,
   onKarigarPDF,
@@ -84,22 +85,24 @@ export default function MaterialSummaryPanel({
   const isCover = purpose === 'sofa_cover';
   const totalFabricMeters = isCover ? coverKapad.totalMeters : kapad.totalMeters;
   const bestSheet4 = foam4.recommendedSheet;
-  const costEstimate = estimateSofaMaterialCost({
-    purpose,
-    coverSubType,
-    totalSofaFeet,
-    kapad,
-    coverKapad,
-    foam4,
-    foam2,
-    foam1,
-    stanzo,
-    fevicol,
-    madarpat,
-    recron,
-    stapler,
-    rates: settings?.rates,
-  });
+  const costEstimate =
+    externalCostEstimate ||
+    estimateSofaMaterialCost({
+      purpose,
+      coverSubType,
+      totalSofaFeet,
+      kapad,
+      coverKapad,
+      foam4,
+      foam2,
+      foam1,
+      stanzo,
+      fevicol,
+      madarpat,
+      recron,
+      stapler,
+      rates: settings?.rates,
+    });
 
   return (
     <aside id="material-summary-side" className="workspace-side">

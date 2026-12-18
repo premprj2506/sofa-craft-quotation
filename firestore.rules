@@ -75,6 +75,8 @@ service cloud.firestore {
     //   - formData: map (required, <= 80 keys)
     //   - cartItems: list | null (optional, <= 50 items)
     //   - karigarSnapshots: list | null (optional, <= 50 items)
+    //   - actualCost: number | null (optional, >= 0, private Karigar cost)
+    //   - costNote: string | null (optional, 0..300 chars, private Karigar cost note)
     //   - updatedAt: timestamp | number | string | null (optional)
     //   - Legacy/service-specific optional fields:
     //     sofaType, sofaCompany, sofaCompanyName, coverType, bedType,
@@ -103,6 +105,8 @@ service cloud.firestore {
     //   - commissionAmt: number | null (optional, >= 0)
     //   - gstAmt: number | null (optional, >= 0)
     //   - discount: number | null (optional, >= 0)
+    //   - actualCost: number | null (optional, >= 0, private Karigar cost)
+    //   - costNote: string | null (optional, 0..300 chars, private Karigar cost note)
     //   - updatedAt: timestamp | number | string | null (optional)
     //
     // ===============================================================
@@ -357,6 +361,8 @@ service cloud.firestore {
                'formData',
                'cartItems',
                'karigarSnapshots',
+               'actualCost',
+               'costNote',
                'updatedAt',
                'sofaType',
                'sofaCompany',
@@ -400,6 +406,8 @@ service cloud.firestore {
              data.formData is map && data.formData.keys().size() <= 80 &&
              isOptionalList(data, 'cartItems', 50) &&
              isOptionalList(data, 'karigarSnapshots', 50) &&
+             isOptionalNonNegNumber(data, 'actualCost') &&
+             isOptionalStringOrNull(data, 'costNote', 0, 300) &&
              isValidOptionalTimestampLike(data, 'updatedAt') &&
              isOptionalStringOrNull(data, 'sofaType', 0, 50) &&
              isOptionalStringOrNull(data, 'sofaCompany', 0, 100) &&
@@ -442,6 +450,8 @@ service cloud.firestore {
                'commissionAmt',
                'gstAmt',
                'discount',
+               'actualCost',
+               'costNote',
                'updatedAt'
              ]) &&
              hasRequiredFields([
@@ -473,6 +483,8 @@ service cloud.firestore {
              isOptionalNonNegNumber(data, 'commissionAmt') &&
              isOptionalNonNegNumber(data, 'gstAmt') &&
              isOptionalNonNegNumber(data, 'discount') &&
+             isOptionalNonNegNumber(data, 'actualCost') &&
+             isOptionalStringOrNull(data, 'costNote', 0, 300) &&
              isValidOptionalTimestampLike(data, 'updatedAt');
     }
 
@@ -485,6 +497,7 @@ service cloud.firestore {
                'coverStanzoRate',
                'coverFevicolRate',
                'coverLabour',
+               'sofaLabourPerFoot',
                'reupholstery',
                'bed',
                'mattress',
@@ -498,6 +511,7 @@ service cloud.firestore {
              isOptionalNonNegNumber(rates, 'coverStanzoRate') &&
              isOptionalNonNegNumber(rates, 'coverFevicolRate') &&
              isOptionalNonNegNumber(rates, 'coverLabour') &&
+             isOptionalNonNegNumber(rates, 'sofaLabourPerFoot') &&
              isOptionalMap(rates, 'reupholstery', 25) &&
              isOptionalMap(rates, 'bed', 25) &&
              isOptionalMap(rates, 'mattress', 20) &&

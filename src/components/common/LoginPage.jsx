@@ -57,7 +57,7 @@ export default function LoginPage({
               <BrandLogoMark size={54} />
             </div>
             <div className="auth-brand-heading">
-              <span className="auth-brand-kicker">SOFA · BED · CURTAIN</span>
+              <span className="auth-brand-kicker">SOFA · BED · MATTRESS · CURTAIN</span>
               <h1 className="auth-brand-title">{renderBrandTitle(shopName)}</h1>
             </div>
           </div>

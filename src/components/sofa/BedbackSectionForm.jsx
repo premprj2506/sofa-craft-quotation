@@ -373,8 +373,8 @@ export default function BedbackSectionForm({
               className={`bedback-suggest-chip ${isSuggestionActive(opt) ? 'active' : ''}`}
               onClick={() => applySuggestedOption(opt)}
             >
-              <span>{opt.label}</span>
               {opt.badge && <small>{opt.badge}</small>}
+              <span>{opt.label}</span>
             </button>
           ))}
         </div>
@@ -433,14 +433,14 @@ export default function BedbackSectionForm({
               className={`tab ${materialType === 'kapad' ? 'active' : ''}`}
               onClick={() => onChangeField('materialType', 'kapad')}
             >
-              કાપડ (એક જ દિશા · શેડ મુજબ)
+              શેડ વાળું કાપડ
             </button>
             <button
               type="button"
               className={`tab ${materialType === 'leather' ? 'active' : ''}`}
               onClick={() => onChangeField('materialType', 'leather')}
             >
-              લેધર (ઊભા-આડા મિક્સ)
+              લેધર
             </button>
           </div>
         </div>

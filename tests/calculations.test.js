@@ -12,6 +12,7 @@ import {
   calcSubtotal,
   calcTotals,
   calcBreakdown,
+  calcQuotationProfit,
   normalizeQuotationSummaries,
   computeReceivablesSummary,
   groupCustomerSummaries,
@@ -140,7 +141,15 @@ describe('calculations', () => {
     expect(items).toHaveLength(2);
     expect(items[0]._name).toBe('Amit');
     const summary = computeReceivablesSummary(items);
-    expect(summary).toEqual({ total: 23000, advance: 13000, balance: 10000 });
+    expect(summary).toEqual({
+      total: 23000,
+      advance: 13000,
+      balance: 10000,
+      netRevenue: 0,
+      totalCost: 0,
+      totalProfit: 0,
+      costCount: 0,
+    });
   });
 
   it('computes itemized bed material costs, breakdown rows, and custom bed settings defaults', () => {
@@ -344,5 +353,154 @@ describe('calculations', () => {
         formData: { kapad_rate: -400, kapad_meter: 5, labour: '500' },
       })
     ).toBe(500);
+  });
+
+  it('maintains 100% parity between calcSubtotal and calcBreakdown line-item sums across services', () => {
+    const scenarios = [
+      {
+        selectedService: 'sofa',
+        sofaType: 'structure',
+        sofaCompanyName: 'Kurlon',
+        formData: { feet: 10.5, rate: 1950 },
+      },
+      {
+        selectedService: 'reupholstery',
+        formData: { kapad_rate: 30.5, kapad_qty: 1.15, fevicol_rate: -50, labour: '1000+500' },
+      },
+      {
+        selectedService: 'cover',
+        coverType: 'sponge',
+        formData: {
+          kapad_meter: 2.35,
+          kapad_rate: 410.5,
+          stanzo_meter: 1.25,
+          stanzo_rate: 260,
+          fevicol_qty: 1.5,
+          fevicol_rate: 300,
+          labour: 900,
+        },
+      },
+      {
+        selectedService: 'bed',
+        bedType: 'bed',
+        formData: { workType: 'combine', kapad_qty: 4.3, kapad_rate: 450, labour: '2000+800' },
+      },
+      {
+        selectedService: 'mattress',
+        formData: { width: 72, height: 62, rate: 290 },
+      },
+    ];
+
+    scenarios.forEach((sc) => {
+      const sub = calcSubtotal(sc);
+      const rows = calcBreakdown(sc);
+      const breakdownSum = Math.round(
+        rows.reduce((sum, r) => sum + (typeof r.amount === 'number' ? r.amount : 0), 0) * 100
+      ) / 100;
+      expect(breakdownSum).toBe(sub);
+    });
+  });
+
+  it('computes net revenue, profit, margin, and summary rollups from actualCost (excluding GST and commission)', () => {
+    // Gain scenario: Subtotal 20,000 - Discount 1,000 = Net Revenue 19,000; Cost 13,300 -> Profit 5,700 (30%)
+    const gain = calcQuotationProfit({ subtotal: 20000, discount: 1000, actualCost: 13300 });
+    expect(gain).toEqual({
+      subtotal: 20000,
+      discount: 1000,
+      netRevenue: 19000,
+      actualCost: 13300,
+      hasCost: true,
+      profit: 5700,
+      marginPct: 30,
+    });
+
+    // Loss scenario: Subtotal 5,000 - Discount 0 = Net Revenue 5,000; Cost 6,250 -> Profit -1,250 (-25%)
+    const loss = calcQuotationProfit({ subtotal: 5000, discount: 0, actualCost: 6250 });
+    expect(loss).toEqual({
+      subtotal: 5000,
+      discount: 0,
+      netRevenue: 5000,
+      actualCost: 6250,
+      hasCost: true,
+      profit: -1250,
+      marginPct: -25,
+    });
+
+    // Zero cost explicitly recorded vs missing/null/negative
+    const zeroCost = calcQuotationProfit({ subtotal: 4000, discount: 500, actualCost: 0 });
+    expect(zeroCost.hasCost).toBe(true);
+    expect(zeroCost.profit).toBe(3500);
+    expect(zeroCost.marginPct).toBe(100);
+
+    const noCost = calcQuotationProfit({ subtotal: 4000, discount: 500, actualCost: null });
+    expect(noCost).toEqual({
+      subtotal: 4000,
+      discount: 500,
+      netRevenue: 3500,
+      actualCost: null,
+      hasCost: false,
+      profit: null,
+      marginPct: 0,
+    });
+
+    const invalidNeg = calcQuotationProfit({ subtotal: 4000, discount: 0, actualCost: -50 });
+    expect(invalidNeg.hasCost).toBe(false);
+    expect(invalidNeg.profit).toBeNull();
+
+    // Zero net revenue guard (marginPct = 0, no NaN/Infinity)
+    const zeroRev = calcQuotationProfit({ subtotal: 500, discount: 800, actualCost: 200 });
+    expect(zeroRev.netRevenue).toBe(0);
+    expect(zeroRev.profit).toBe(-200);
+    expect(zeroRev.marginPct).toBe(0);
+
+    // Combined Sofa (with GST & Commission ignored for profit) + Curtain quotes rollup
+    const summaries = normalizeQuotationSummaries(
+      [
+        {
+          id: 's1',
+          customerName: 'રમેશભાઈ',
+          customerPhone: '9876543210',
+          totals: { sub: 20000, disc: 1000, commission: 1500, gstAmt: 3690, grand: 24190 },
+          advance: 5000,
+          actualCost: 14000,
+        },
+        {
+          id: 's2',
+          customerName: 'સુરેશભાઈ',
+          customerPhone: '9999999999',
+          totals: { sub: 10000, disc: 0, grand: 10000 },
+          advance: 0,
+        },
+      ],
+      [
+        {
+          id: 'c1',
+          customer: { name: 'રમેશભાઈ', phone: '9876543210' },
+          subtotal: 5000,
+          discount: 500,
+          gstAmt: 810,
+          grandTotal: 5310,
+          advance: 1000,
+          actualCost: 3000,
+        },
+      ]
+    );
+
+    const receivables = computeReceivablesSummary(summaries);
+    expect(receivables.costCount).toBe(2);
+    expect(receivables.netRevenue).toBe(23500); // (20000-1000) + (5000-500)
+    expect(receivables.totalCost).toBe(17000); // 14000 + 3000
+    expect(receivables.totalProfit).toBe(6500); // 5000 + 1500
+
+    const groups = groupCustomerSummaries(summaries);
+    const rameshGroup = groups.find((g) => g.phone === '9876543210');
+    expect(rameshGroup.costCount).toBe(2);
+    expect(rameshGroup.netRevenue).toBe(23500);
+    expect(rameshGroup.totalCost).toBe(17000);
+    expect(rameshGroup.totalProfit).toBe(6500);
+
+    const sureshGroup = groups.find((g) => g.phone === '9999999999');
+    expect(sureshGroup.costCount).toBe(0);
+    expect(sureshGroup.totalProfit).toBe(0);
   });
 });

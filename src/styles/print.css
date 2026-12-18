@@ -85,9 +85,10 @@
   }
 
   .quote-view-header {
-    padding: 12px 0 16px;
+    padding: 8px 0 14px;
     border-bottom: 2px solid #000;
-    margin-bottom: 16px;
+    margin: 0 0 14px;
+    background: none;
     text-align: center;
   }
 

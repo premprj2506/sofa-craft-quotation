@@ -11,6 +11,7 @@ import {
   DEFAULT_SOFA_LABOUR_PER_FOOT,
   DEFAULT_TEKO_HEIGHT_INCHES,
   detectMatchingPresetShape,
+  estimateSofaMaterialCost,
   FOAM1_TEKO_WIDTH_DEFAULT,
   MADARPAT_PANO_DEFAULT,
   MADARPAT_HANDLE_INCHES_DEFAULT,
@@ -41,6 +42,7 @@ import MaterialSummaryPanel from './MaterialSummaryPanel';
 import CollapsibleCard from '../common/CollapsibleCard';
 import MobileStickyBar from '../common/MobileStickyBar';
 import MaterialToolSwitcher from '../common/MaterialToolSwitcher';
+import ConfirmModal from '../common/ConfirmModal';
 import {
   ArrowLeftIcon,
   RulerIcon,
@@ -256,7 +258,9 @@ export default function MaterialCalculator({
     });
   };
 
-  const handleReset = () => {
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+
+  const performReset = () => {
     clearStorageDraft(MATERIAL_DRAFT_KEY);
     setMode('total');
     setDimUnit('ft');
@@ -267,7 +271,12 @@ export default function MaterialCalculator({
     setSections(preset.sections);
     setHandleCount(preset.handleCount);
     setTekoMode('normal');
+    setConfirmResetOpen(false);
     if (showToast) showToast('ડિફોલ્ટ માપ પર રિસેટ કર્યું');
+  };
+
+  const handleReset = () => {
+    setConfirmResetOpen(true);
   };
 
   const syncTotalFromParts = (nextSections, nextHandles = handleCount) => {
@@ -554,6 +563,41 @@ export default function MaterialCalculator({
   };
 
   const seatFeetOnly = Math.max(0, Math.round((totalSofaFeet - num(handleCount)) * 100) / 100);
+  const sofaCostEstimate = useMemo(
+    () =>
+      estimateSofaMaterialCost({
+        purpose,
+        coverSubType,
+        totalSofaFeet,
+        kapad,
+        coverKapad,
+        foam4,
+        foam2,
+        foam1,
+        stanzo,
+        fevicol,
+        madarpat,
+        recron,
+        stapler,
+        rates: settings?.rates,
+      }),
+    [
+      purpose,
+      coverSubType,
+      totalSofaFeet,
+      kapad,
+      coverKapad,
+      foam4,
+      foam2,
+      foam1,
+      stanzo,
+      fevicol,
+      madarpat,
+      recron,
+      stapler,
+      settings?.rates,
+    ]
+  );
 
   return (
     <div>
@@ -616,7 +660,7 @@ export default function MaterialCalculator({
 
       <div className="workspace-grid">
         {/* Left Column: Streamlined 2-Step Inputs + Diagram */}
-        <div className="workspace-main">
+        <div id="sofa-calc-inputs" className="workspace-main">
           {/* Card 1: Sofa Size, Shape, Parts & Handles */}
           <div className="form-card no-print">
             <div className="calc-card-head-row">
@@ -1282,6 +1326,7 @@ export default function MaterialCalculator({
           recron={recron}
           stapler={stapler}
           settings={settings}
+          costEstimate={sofaCostEstimate}
           onTransferToQuote={handleTransferWithSnapshot}
           onKarigarWhatsApp={handleKarigarWhatsApp}
           onKarigarPDF={handleKarigarPDF}
@@ -1304,14 +1349,23 @@ export default function MaterialCalculator({
                 ...(stanzo.active
                   ? [{ label: 'સ્ટેન્ઝો', value: `${stanzo.meters.toFixed(1)}m` }]
                   : [{ label: 'ફેવિ', value: `${fevicol.liters}L` }]),
+                {
+                  label: 'ખર્ચ',
+                  value: `₹${Math.round(sofaCostEstimate.total).toLocaleString('en-IN')}`,
+                },
               ]
-            : []
+            : [
+                {
+                  label: 'માપ',
+                  value: `${totalSofaFeet} ફૂટ · ${num(handleCount)} હેન્ડલ`,
+                },
+                {
+                  label: 'ખર્ચ',
+                  value: `₹${Math.round(sofaCostEstimate.total).toLocaleString('en-IN')}`,
+                },
+              ]
         }
-        subText={
-          purpose === 'sofa_cover'
-            ? `${totalSofaFeet} ફૂટ · ${num(handleCount)} હેન્ડલ`
-            : undefined
-        }
+        subText={undefined}
         secondaryActionLabel="મોકલો"
         onSecondaryAction={handleKarigarWhatsApp}
         secondaryIcon="share"
@@ -1346,6 +1400,16 @@ export default function MaterialCalculator({
         }
         targetSideId="material-summary-side"
         variant="teal"
+      />
+
+      <ConfirmModal
+        open={confirmResetOpen}
+        title="માપ રિસેટ કરવા છે?"
+        message="હાલના બધા સોફા માપ સાફ થઈને ડિફોલ્ટ 16 ફૂટ પર આવી જશે."
+        confirmLabel="હા, રિસેટ કરો"
+        danger
+        onConfirm={performReset}
+        onCancel={() => setConfirmResetOpen(false)}
       />
     </div>
   );

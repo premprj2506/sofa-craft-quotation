@@ -138,12 +138,7 @@ export function feetToInches(feet) {
   return Math.round(Math.max(0, num(feet)) * 12 * 100) / 100;
 }
 
-export function inchesToFeet(inches, decimals = 4) {
-  const factor = Math.pow(10, decimals);
-  return Math.round((Math.max(0, num(inches)) / 12) * factor) / factor;
-}
-
-export function formatFeetAndInches(totalInches) {
+function formatFeetAndInches(totalInches) {
   const total = Math.max(0, Math.round(num(totalInches) * 100) / 100);
   const wholeFt = Math.floor(total / 12 + 1e-9);
   const remIn = Math.round((total - wholeFt * 12) * 100) / 100;

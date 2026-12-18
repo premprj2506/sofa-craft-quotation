@@ -10,6 +10,7 @@ export default function TotalsSummaryRows({
   grand = 0,
   advance = 0,
   showPctLabels = true,
+  hideCommission = false,
   grandClassName = '',
   formatter = (val) => `₹ ${fmt(val)}`,
 }) {
@@ -19,7 +20,8 @@ export default function TotalsSummaryRows({
   const discAmt = num(discountAmt);
   const gPct = num(gstPct);
   const gAmt = num(gstAmt);
-  const showCommission = commPct > 0 || commAmt > 0;
+  const displaySub = hideCommission ? Math.round((num(sub) + commAmt) * 100) / 100 : num(sub);
+  const showCommission = !hideCommission && (commPct > 0 || commAmt > 0);
   const showDiscount = discAmt > 0;
   const showGst = gPct > 0 || gAmt > 0;
   const hasAnyAdjustment = showCommission || showDiscount || showGst;
@@ -30,7 +32,7 @@ export default function TotalsSummaryRows({
       {(hasAnyAdjustment || adv > 0) && (
         <div className="total-row">
           <span>પેટા-કુલ</span>
-          <span>{formatter(sub)}</span>
+          <span>{formatter(displaySub)}</span>
         </div>
       )}
       {showCommission && (

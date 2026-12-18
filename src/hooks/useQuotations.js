@@ -16,6 +16,7 @@ import {
   normalizeSettings,
 } from '../utils/settings';
 import {
+  clearAdminCaches,
   deleteCurtainQuoteFromCloud,
   deleteSofaQuoteFromCloud,
   ensureAppSettingsSeeded,
@@ -43,6 +44,19 @@ function mergeByIdDesc(primary = [], secondary = []) {
   return Array.from(map.values()).sort(
     (a, b) => Number(b.id || 0) - Number(a.id || 0)
   );
+}
+
+function mergePreservedCostFields(existing, quotePayload) {
+  if (!existing) return quotePayload;
+  return {
+    ...(existing.actualCost !== undefined && quotePayload.actualCost === undefined
+      ? { actualCost: existing.actualCost }
+      : {}),
+    ...(existing.costNote !== undefined && quotePayload.costNote === undefined
+      ? { costNote: existing.costNote }
+      : {}),
+    ...quotePayload,
+  };
 }
 
 export function useQuotations({
@@ -127,6 +141,22 @@ export function useQuotations({
 
     let sofaReconciled = preLoginSofa.length === 0;
     let curtainReconciled = preLoginCurtains.length === 0;
+    let sofaPending = false;
+    let curtainPending = false;
+
+    const applySnapshotSyncState = (meta) => {
+      const isOffline =
+        (Boolean(meta?.fromCache) &&
+          typeof navigator !== 'undefined' &&
+          !navigator.onLine) ||
+        (typeof navigator !== 'undefined' && navigator.onLine === false);
+      setCloudSyncState({
+        uid,
+        status: isOffline ? 'offline' : 'synced',
+        hasPendingWrites: sofaPending || curtainPending,
+        lastSyncedAt: Date.now(),
+      });
+    };
 
     const unsubscribe = subscribeUserCloudData(uid, {
       onSofaChange: (cloudList, meta) => {
@@ -147,6 +177,7 @@ export function useQuotations({
               localSofa: preLoginSofa,
             })
               .then(({ uploadedSofa }) => {
+                if (uploadedSofa > 0) clearAdminCaches();
                 if (!cancelled && uploadedSofa > 0) {
                   latestRef.current.showToast?.(
                     `ક્લાઉડમાં ${uploadedSofa} જૂના સોફા કોટેશન સિંક થયા!`
@@ -165,16 +196,8 @@ export function useQuotations({
           const fresh = nextList.find((q) => String(q.id) === String(prev.id));
           return fresh || prev;
         });
-        const isOffline =
-          meta?.fromCache &&
-          typeof navigator !== 'undefined' &&
-          !navigator.onLine;
-        setCloudSyncState({
-          uid,
-          status: isOffline ? 'offline' : 'synced',
-          hasPendingWrites: Boolean(meta?.hasPendingWrites),
-          lastSyncedAt: Date.now(),
-        });
+        sofaPending = Boolean(meta?.hasPendingWrites);
+        applySnapshotSyncState(meta);
       },
       onCurtainsChange: (cloudList, meta) => {
         if (cancelled) return;
@@ -194,6 +217,7 @@ export function useQuotations({
               localCurtains: preLoginCurtains,
             })
               .then(({ uploadedCurtains }) => {
+                if (uploadedCurtains > 0) clearAdminCaches();
                 if (!cancelled && uploadedCurtains > 0) {
                   latestRef.current.showToast?.(
                     `ક્લાઉડમાં ${uploadedCurtains} જૂના પડદા કોટેશન સિંક થયા!`
@@ -212,18 +236,8 @@ export function useQuotations({
           const fresh = nextList.find((q) => String(q.id) === String(prev.id));
           return fresh || prev;
         });
-        const isOffline =
-          meta?.fromCache &&
-          typeof navigator !== 'undefined' &&
-          !navigator.onLine;
-        setCloudSyncState((prev) => ({
-          uid,
-          status: isOffline ? 'offline' : 'synced',
-          hasPendingWrites:
-            Boolean(meta?.hasPendingWrites) ||
-            (prev.uid === uid ? prev.hasPendingWrites : false),
-          lastSyncedAt: Date.now(),
-        }));
+        curtainPending = Boolean(meta?.hasPendingWrites);
+        applySnapshotSyncState(meta);
       },
       onSettingsChange: (cloudSettings) => {
         if (cancelled) return;
@@ -246,9 +260,33 @@ export function useQuotations({
       },
     });
 
+    const handleOffline = () => {
+      if (cancelled) return;
+      setCloudSyncState((prev) =>
+        prev.uid === uid ? { ...prev, status: 'offline' } : prev
+      );
+    };
+    const handleOnline = () => {
+      if (cancelled) return;
+      setCloudSyncState((prev) =>
+        prev.uid === uid && (prev.status === 'offline' || prev.status === 'error')
+          ? { ...prev, status: prev.hasPendingWrites ? 'syncing' : 'synced' }
+          : prev
+      );
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('offline', handleOffline);
+      window.addEventListener('online', handleOnline);
+    }
+
     return () => {
       cancelled = true;
       unsubscribe();
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('offline', handleOffline);
+        window.removeEventListener('online', handleOnline);
+      }
     };
   }, [user?.uid]);
 
@@ -279,6 +317,16 @@ export function useQuotations({
   const syncNow = async () => {
     const uid = user?.uid;
     if (!uid) return false;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setCloudSyncState((prev) => ({
+        uid,
+        status: 'offline',
+        hasPendingWrites: prev.uid === uid ? prev.hasPendingWrites : false,
+        lastSyncedAt: prev.uid === uid ? prev.lastSyncedAt : null,
+      }));
+      showToast?.('ઇન્ટરનેટ બંધ છે — ઓનલાઇન થતાં જ ઓટો-સિંક થશે.');
+      return false;
+    }
     setCloudSyncState((prev) => ({
       uid,
       status: 'syncing',
@@ -287,17 +335,43 @@ export function useQuotations({
     }));
     try {
       const snap = latestRef.current;
-      const { uploadedSofa, uploadedCurtains } = await syncLocalDataToCloud({
+      const {
+        uploadedSofa = 0,
+        uploadedCurtains = 0,
+        synced = true,
+        hasPendingWrites = false,
+        offline = false,
+      } = await syncLocalDataToCloud({
         uid,
         isAdmin: snap.isAdmin,
         localSofa: snap.quotations,
         localCurtains: snap.curtainQuotations,
         localSettings: snap.settings,
       });
+      if (offline) {
+        setCloudSyncState((prev) => ({
+          uid,
+          status: 'offline',
+          hasPendingWrites: prev.uid === uid ? prev.hasPendingWrites : Boolean(hasPendingWrites),
+          lastSyncedAt: prev.uid === uid ? prev.lastSyncedAt : null,
+        }));
+        showToast?.('ઇન્ટરનેટ બંધ છે — ઓનલાઇન થતાં જ ઓટો-સિંક થશે.');
+        return false;
+      }
+      if (!synced) {
+        setCloudSyncState((prev) => ({
+          uid,
+          status: 'offline',
+          hasPendingWrites: Boolean(hasPendingWrites),
+          lastSyncedAt: prev.uid === uid ? prev.lastSyncedAt : null,
+        }));
+        showToast?.('સર્વર સાથે કનેક્શન ધીમું છે — થોડી વારમાં ફરી સિંક કરો.');
+        return false;
+      }
       setCloudSyncState({
         uid,
         status: 'synced',
-        hasPendingWrites: false,
+        hasPendingWrites: Boolean(hasPendingWrites),
         lastSyncedAt: Date.now(),
       });
       showToast?.(
@@ -319,19 +393,31 @@ export function useQuotations({
     }
   };
 
+  const reportCloudMutationError = (label, err) => {
+    logError(label, err);
+    if (err?.code === 'permission-denied') {
+      showToast?.('ક્લાઉડ પરમિશન ભૂલ — Firestore Rules તપાસો.');
+    }
+  };
+
   const persistSofaQuote = (quotePayload, editingQuoteId) => {
+    const existing = editingQuoteId
+      ? quotations.find((q) => q.id === editingQuoteId)
+      : null;
+    const payloadToSave = mergePreservedCostFields(existing, quotePayload);
     const updated = editingQuoteId
-      ? quotations.map((q) => (q.id === editingQuoteId ? quotePayload : q))
-      : [quotePayload, ...quotations];
+      ? quotations.map((q) => (q.id === editingQuoteId ? payloadToSave : q))
+      : [payloadToSave, ...quotations];
 
     if (!saveSofaQuotations(updated)) {
       showToast(STORAGE_FULL_MSG);
       return false;
     }
     setQuotations(updated);
+    clearAdminCaches();
     if (user?.uid) {
-      saveSofaQuoteToCloud(user.uid, quotePayload).catch((err) =>
-        logError('Failed to sync sofa quote', err)
+      saveSofaQuoteToCloud(user.uid, payloadToSave).catch((err) =>
+        reportCloudMutationError('Failed to sync sofa quote', err)
       );
     }
     showToast(editingQuoteId ? 'કોટેશન અપડેટ થયું!' : 'કોટેશન સેવ થયું!');
@@ -340,20 +426,25 @@ export function useQuotations({
 
   const persistCurtainQuote = (quotePayload, editingId = null) => {
     const isEditFlow = Boolean(editingId);
+    const existing = isEditFlow
+      ? curtainQuotations.find((q) => String(q.id) === String(editingId))
+      : null;
+    const payloadToSave = mergePreservedCostFields(existing, quotePayload);
     const updated = isEditFlow
       ? curtainQuotations.map((q) =>
-          String(q.id) === String(editingId) ? quotePayload : q
+          String(q.id) === String(editingId) ? payloadToSave : q
         )
-      : [quotePayload, ...curtainQuotations];
+      : [payloadToSave, ...curtainQuotations];
 
     if (!saveCurtainQuotations(updated)) {
       showToast(STORAGE_FULL_MSG);
       return false;
     }
     setCurtainQuotations(updated);
+    clearAdminCaches();
     if (user?.uid) {
-      saveCurtainQuoteToCloud(user.uid, quotePayload).catch((err) =>
-        logError('Failed to sync curtain quote', err)
+      saveCurtainQuoteToCloud(user.uid, payloadToSave).catch((err) =>
+        reportCloudMutationError('Failed to sync curtain quote', err)
       );
     }
     showToast(isEditFlow ? 'પડદા કોટેશન અપડેટ થયું!' : 'પડદા કોટેશન સેવ થયું!');
@@ -363,6 +454,7 @@ export function useQuotations({
   const handleDeleteQuotation = (id) => {
     const updated = quotations.filter((q) => q.id !== id);
     setQuotations(updated);
+    clearAdminCaches();
     if (!saveSofaQuotations(updated)) {
       showToast('સ્ટોરેજ અપડેટમાં ભૂલ આવી — કૃપા કરી JSON બેકઅપ લો.');
     } else {
@@ -370,7 +462,7 @@ export function useQuotations({
     }
     if (user?.uid) {
       deleteSofaQuoteFromCloud(user.uid, id).catch((err) =>
-        logError('Failed to delete sofa quote from cloud', err)
+        reportCloudMutationError('Failed to delete sofa quote from cloud', err)
       );
     }
     goToPage('quotes', { replace: true });
@@ -379,6 +471,7 @@ export function useQuotations({
   const handleDeleteCurtainQuote = (id) => {
     const updated = curtainQuotations.filter((q) => q.id !== id);
     setCurtainQuotations(updated);
+    clearAdminCaches();
     if (!saveCurtainQuotations(updated)) {
       showToast('સ્ટોરેજ અપડેટમાં ભૂલ આવી — કૃપા કરી JSON બેકઅપ લો.');
     } else {
@@ -386,7 +479,7 @@ export function useQuotations({
     }
     if (user?.uid) {
       deleteCurtainQuoteFromCloud(user.uid, id).catch((err) =>
-        logError('Failed to delete curtain quote from cloud', err)
+        reportCloudMutationError('Failed to delete curtain quote from cloud', err)
       );
     }
     if (page === 'viewCurtain') goToPage('quotes', { replace: true });
@@ -404,51 +497,68 @@ export function useQuotations({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleUpdateSofaQuoteMeta = (id, patch) => {
+  const applyQuoteMetaUpdate = ({
+    id,
+    patch,
+    list,
+    saveList,
+    setList,
+    setViewItem,
+    currentViewId,
+    saveCloudFn,
+    syncErrorLabel,
+    successMsg,
+  }) => {
     let nextView = null;
-    const updated = quotations.map((q) => {
+    const updated = list.map((q) => {
       if (q.id !== id) return q;
       nextView = { ...q, ...patch };
       return nextView;
     });
-    if (!saveSofaQuotations(updated)) {
+    if (!saveList(updated)) {
       showToast(STORAGE_FULL_MSG);
       return;
     }
-    setQuotations(updated);
-    if (nextView && viewQuote?.id === id) {
-      setViewQuote(nextView);
+    setList(updated);
+    clearAdminCaches();
+    if (nextView && currentViewId === id) {
+      setViewItem(nextView);
     }
     if (nextView && user?.uid) {
-      saveSofaQuoteToCloud(user.uid, nextView).catch((err) =>
-        logError('Failed to sync sofa quote meta', err)
+      saveCloudFn(user.uid, nextView).catch((err) =>
+        reportCloudMutationError(syncErrorLabel, err)
       );
     }
-    showToast('કોટેશન અપડેટ થયું!');
+    showToast(successMsg);
   };
 
-  const handleUpdateCurtainQuoteMeta = (id, patch) => {
-    let nextView = null;
-    const updated = curtainQuotations.map((q) => {
-      if (q.id !== id) return q;
-      nextView = { ...q, ...patch };
-      return nextView;
+  const handleUpdateSofaQuoteMeta = (id, patch) =>
+    applyQuoteMetaUpdate({
+      id,
+      patch,
+      list: quotations,
+      saveList: saveSofaQuotations,
+      setList: setQuotations,
+      setViewItem: setViewQuote,
+      currentViewId: viewQuote?.id,
+      saveCloudFn: saveSofaQuoteToCloud,
+      syncErrorLabel: 'Failed to sync sofa quote meta',
+      successMsg: 'કોટેશન અપડેટ થયું!',
     });
-    if (!saveCurtainQuotations(updated)) {
-      showToast(STORAGE_FULL_MSG);
-      return;
-    }
-    setCurtainQuotations(updated);
-    if (nextView && viewCurtainQuote?.id === id) {
-      setViewCurtainQuote(nextView);
-    }
-    if (nextView && user?.uid) {
-      saveCurtainQuoteToCloud(user.uid, nextView).catch((err) =>
-        logError('Failed to sync curtain quote meta', err)
-      );
-    }
-    showToast('પડદા કોટેશન અપડેટ થયું!');
-  };
+
+  const handleUpdateCurtainQuoteMeta = (id, patch) =>
+    applyQuoteMetaUpdate({
+      id,
+      patch,
+      list: curtainQuotations,
+      saveList: saveCurtainQuotations,
+      setList: setCurtainQuotations,
+      setViewItem: setViewCurtainQuote,
+      currentViewId: viewCurtainQuote?.id,
+      saveCloudFn: saveCurtainQuoteToCloud,
+      syncErrorLabel: 'Failed to sync curtain quote meta',
+      successMsg: 'પડદા કોટેશન અપડેટ થયું!',
+    });
 
   const handleEditCurtainQuote = (quote, isEditMode) => {
     setEditingCurtainState({
@@ -456,6 +566,14 @@ export function useQuotations({
         ? quote
         : {
             ...quote,
+            deliveryDate: '',
+            advance: 0,
+            status: 'pending',
+            adjustments: {
+              ...(quote.adjustments || {}),
+              advance: 0,
+              status: 'pending',
+            },
             customer: {
               ...quote.customer,
               date: getLocalDateStr(),
@@ -479,7 +597,7 @@ export function useQuotations({
     setSettings(newSettings);
     if (user?.uid && isAdmin) {
       saveSettingsToCloud(user.uid, newSettings, true).catch((err) =>
-        logError('Failed to sync settings', err)
+        reportCloudMutationError('Failed to sync settings', err)
       );
     }
     if (!silent) showToast('સેટિંગ્સ સેવ થઈ ગઈ!');
@@ -513,7 +631,7 @@ export function useQuotations({
       saveSettings(next);
       if (user?.uid && isAdmin) {
         saveSettingsToCloud(user.uid, next, true).catch((err) =>
-          logError('Failed to sync material defaults', err)
+          reportCloudMutationError('Failed to sync material defaults', err)
         );
       }
       return next;
@@ -558,6 +676,7 @@ export function useQuotations({
 
     setQuotations(mergedSofa);
     setCurtainQuotations(mergedCurtain);
+    clearAdminCaches();
     if (nextSettings) setSettings(nextSettings);
 
     if (user?.uid) {
@@ -567,7 +686,7 @@ export function useQuotations({
         sofaQuotations: backup.sofaQuotations,
         curtainQuotations: backup.curtainQuotations,
         settings: nextSettings,
-      }).catch((err) => logError('Failed to sync imported backup', err));
+      }).catch((err) => reportCloudMutationError('Failed to sync imported backup', err));
     }
 
     showToast(

@@ -49,9 +49,11 @@ if (hasRequiredFirebaseConfig) {
             localCache: persistentLocalCache({
               tabManager: persistentMultipleTabManager(),
             }),
+            experimentalForceLongPolling: true,
             ignoreUndefinedProperties: true,
           }
         : {
+            experimentalForceLongPolling: true,
             ignoreUndefinedProperties: true,
           }
     );

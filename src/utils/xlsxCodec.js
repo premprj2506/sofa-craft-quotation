@@ -149,7 +149,7 @@ async function inflateRawBytes(compressed) {
 /**
  * Extracts entries from a ZIP archive (supports STORE method 0 and DEFLATE method 8).
  */
-export async function readZipEntries(inputBytes) {
+async function readZipEntries(inputBytes) {
   const bytes =
     inputBytes instanceof Uint8Array ? inputBytes : new Uint8Array(inputBytes);
   if (bytes.length > MAX_XLSX_BYTES) {

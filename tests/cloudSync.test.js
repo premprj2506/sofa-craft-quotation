@@ -36,6 +36,11 @@ import Header from '../src/components/common/Header.jsx';
 import MobileNav from '../src/components/common/MobileNav.jsx';
 import SettingsPage from '../src/components/common/SettingsPage.jsx';
 import AdminQuotationsPanel from '../src/components/common/AdminQuotationsPanel.jsx';
+import {
+  mergeAdminCloudAndLocalRows,
+  syncLocalDataToCloud,
+  waitForPendingCloudWrites,
+} from '../src/services/cloudSyncService.js';
 
 describe('cloudSync utilities', () => {
   it('strips undefined values and forbidden prototype keys deeply', () => {
@@ -72,14 +77,28 @@ describe('cloudSync utilities', () => {
       formData: { feet: 10, rate: 1950 },
     };
 
-    const doc = prepareSofaQuotationForCloud(raw);
+    const doc = prepareSofaQuotationForCloud({
+      ...raw,
+      actualCost: 11200,
+      costNote: 'x'.repeat(350),
+    });
     expect(doc.id).toBe('1700000123');
     expect(doc.status).toBe('pending');
     expect(doc.advance).toBe(0);
+    expect(doc.actualCost).toBe(11200);
+    expect(doc.costNote).toHaveLength(300);
     expect('sofaCompany' in doc).toBe(false);
     expect('cartItems' in doc).toBe(false);
     expect('extraLegacyField' in doc).toBe(false);
     expect(typeof doc.updatedAt).toBe('number');
+
+    const clearedCostDoc = prepareSofaQuotationForCloud({
+      ...raw,
+      actualCost: null,
+      costNote: '',
+    });
+    expect(clearedCostDoc.actualCost).toBeNull();
+    expect(clearedCostDoc.costNote).toBe('');
   });
 
   it('normalizes curtain quotation documents and clamps customer keys', () => {
@@ -97,6 +116,8 @@ describe('cloudSync utilities', () => {
       grandTotal: 4000,
       items: [{ label: 'Pipe', value: 500 }],
       status: 'confirmed',
+      actualCost: 2750,
+      costNote: '  Stitching + rod cost  ',
     };
 
     const doc = prepareCurtainQuotationForCloud(raw);
@@ -107,6 +128,8 @@ describe('cloudSync utilities', () => {
       date: '2026-12-10',
     });
     expect(doc.status).toBe('confirmed');
+    expect(doc.actualCost).toBe(2750);
+    expect(doc.costNote).toBe('Stitching + rod cost');
   });
 
   it('strips ai config before uploading settings and preserves local API key on merge', () => {
@@ -350,5 +373,113 @@ describe('cloudSync utilities', () => {
       })
     );
     expect(blockedPanel).toBe('');
+  });
+
+  it('handles pending-write flush timeouts, null db guards, and header pending/synced states', async () => {
+    const noDbRes = await waitForPendingCloudWrites(50, () => Promise.resolve(), null);
+    expect(noDbRes).toEqual({ flushed: true, timedOut: false });
+
+    const fastFlush = await waitForPendingCloudWrites(50, () => Promise.resolve(), {});
+    expect(fastFlush).toEqual({ flushed: true, timedOut: false });
+
+    const slowFlush = await waitForPendingCloudWrites(15, () => new Promise(() => {}), {});
+    expect(slowFlush).toEqual({ flushed: false, timedOut: true });
+
+    const origNavigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    try {
+      Object.defineProperty(globalThis, 'navigator', {
+        configurable: true,
+        value: { onLine: false },
+      });
+      const offlineSync = await syncLocalDataToCloud({ uid: 'uid-1' });
+      expect(offlineSync).toEqual({
+        uploadedSofa: 0,
+        uploadedCurtains: 0,
+        synced: false,
+        hasPendingWrites: true,
+        offline: true,
+      });
+    } finally {
+      if (origNavigatorDescriptor) {
+        Object.defineProperty(globalThis, 'navigator', origNavigatorDescriptor);
+      } else {
+        delete globalThis.navigator;
+      }
+    }
+
+    const noUidSync = await syncLocalDataToCloud({ uid: '' });
+    expect(noUidSync).toEqual({
+      uploadedSofa: 0,
+      uploadedCurtains: 0,
+      synced: false,
+      hasPendingWrites: false,
+      offline: false,
+    });
+
+    const pendingHeaderHtml = renderToStaticMarkup(
+      createElement(Header, {
+        activeTab: 'home',
+        onNavigate: () => {},
+        user: { uid: 'u1', email: 'staff@example.com', displayName: 'Staff' },
+        isAdmin: false,
+        cloudSync: { status: 'synced', hasPendingWrites: true },
+        onSyncNow: () => {},
+      })
+    );
+    expect(pendingHeaderHtml).toContain('સિંક બાકી...');
+
+    const syncedHeaderHtml = renderToStaticMarkup(
+      createElement(Header, {
+        activeTab: 'home',
+        onNavigate: () => {},
+        user: { uid: 'u1', email: 'staff@example.com', displayName: 'Staff' },
+        isAdmin: false,
+        cloudSync: { status: 'synced', hasPendingWrites: false },
+        onSyncNow: () => {},
+      })
+    );
+    expect(syncedHeaderHtml).toContain('સિંક ✓');
+
+    const mergedAdminRows = mergeAdminCloudAndLocalRows({
+      cloudRows: [],
+      localSofa: [
+        {
+          id: '555',
+          customerName: 'Nitin Patel',
+          serviceType: 'sofa',
+          advance: 1000,
+          totals: { grand: 9000 },
+          status: 'pending',
+          updatedAt: 5000,
+        },
+      ],
+      localCurtains: [],
+      currentUser: { uid: 'uid-admin', displayName: 'Prem', email: 'admin@example.com' },
+    });
+    expect(mergedAdminRows).toHaveLength(1);
+    expect(mergedAdminRows[0]._pendingSync).toBe(true);
+    expect(mergedAdminRows[0]._name).toBe('Nitin Patel');
+
+    const adminWithLocalHtml = renderToStaticMarkup(
+      createElement(AdminQuotationsPanel, {
+        user: { uid: 'uid-admin', displayName: 'Prem', email: 'admin@example.com' },
+        isAdmin: true,
+        localSofaQuotations: [
+          {
+            id: '555',
+            customerName: 'Nitin Patel',
+            serviceType: 'sofa',
+            advance: 1000,
+            totals: { grand: 9000 },
+            status: 'pending',
+            updatedAt: 5000,
+          },
+        ],
+        cloudSync: { status: 'synced', hasPendingWrites: true },
+        onSyncNow: () => {},
+      })
+    );
+    expect(adminWithLocalHtml).toContain('Nitin Patel');
+    expect(adminWithLocalHtml).toContain('સિંક બાકી');
   });
 });

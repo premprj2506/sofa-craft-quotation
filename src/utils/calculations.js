@@ -165,27 +165,28 @@ export function calcBreakdown({
         : 'Size (કદ)';
     const billingFeet = resolveSofaBillingFeet(fd);
     const displayFeet = Math.round(billingFeet * 100) / 100;
+    const rate = Math.max(0, num(fd.rate));
     const isInch =
       fd.measureUnit === 'in' && fd.inches !== undefined && fd.inches !== '';
-    const amount = Math.round(billingFeet * num(fd.rate) * 100) / 100;
+    const amount = roundMoney(billingFeet * rate);
     items.push({
       label: typeLabel,
       value: isInch
-        ? `${num(fd.inches)}" (${displayFeet} ft) × ₹${num(fd.rate)}/ft`
-        : `${num(fd.feet)} ft × ₹${num(fd.rate)}/ft`,
+        ? `${Math.max(0, num(fd.inches))}" (${displayFeet} ft) × ₹${rate}/ft`
+        : `${Math.max(0, num(fd.feet))} ft × ₹${rate}/ft`,
       amount,
     });
   }
 
   if (s === 'reupholstery') {
     REUPHOLSTERY_ITEMS.forEach((item) => {
-      const r = num(fd[item.key + '_rate']);
-      const q = num(fd[item.key + '_qty']);
+      const r = Math.max(0, num(fd[item.key + '_rate']));
+      const q = Math.max(0, num(fd[item.key + '_qty']));
       if (r || q) {
         items.push({
           label: item.label,
           value: `${q} ${item.unit} × ₹${r}`,
-          amount: r * q,
+          amount: roundMoney(r * q),
         });
       }
     });
@@ -197,32 +198,32 @@ export function calcBreakdown({
   }
 
   if (s === 'cover') {
-    const km = num(fd.kapad_meter);
-    const kr = num(fd.kapad_rate);
+    const km = Math.max(0, num(fd.kapad_meter));
+    const kr = Math.max(0, num(fd.kapad_rate));
     if (km || kr) {
       items.push({
         label: 'કાપડ',
         value: `${km} મીટર × ₹${kr}`,
-        amount: km * kr,
+        amount: roundMoney(km * kr),
       });
     }
     if (coverType === 'sponge') {
-      const sm = num(fd.stanzo_meter);
-      const sr = num(fd.stanzo_rate);
+      const sm = Math.max(0, num(fd.stanzo_meter));
+      const sr = Math.max(0, num(fd.stanzo_rate));
       if (sm || sr) {
         items.push({
           label: '15mm સ્ટેન્ઝો (પેડિંગ)',
           value: `${sm} મીટર × ₹${sr}`,
-          amount: sm * sr,
+          amount: roundMoney(sm * sr),
         });
       }
-      const fq = num(fd.fevicol_qty);
-      const fr = num(fd.fevicol_rate);
+      const fq = Math.max(0, num(fd.fevicol_qty));
+      const fr = Math.max(0, num(fd.fevicol_rate));
       if (fq || fr) {
         items.push({
           label: 'ફેવિકોલ',
           value: `${fq} લિટર × ₹${fr}`,
-          amount: fq * fr,
+          amount: roundMoney(fq * fr),
         });
       }
     }
@@ -273,8 +274,8 @@ export function calcBreakdown({
         BED_FOAM2_SHEET_SIZES[0];
 
       BED_MATERIAL_ITEMS.forEach((item) => {
-        const r = num(fd[`${item.key}_rate`]);
-        const q = num(fd[`${item.key}_qty`]);
+        const r = Math.max(0, num(fd[`${item.key}_rate`]));
+        const q = Math.max(0, num(fd[`${item.key}_qty`]));
         if (r || q) {
           let label = item.label;
           if (item.key === 'kapad') {
@@ -285,7 +286,7 @@ export function calcBreakdown({
           items.push({
             label,
             value: `${q} ${item.unit} × ₹${r}`,
-            amount: r * q,
+            amount: roundMoney(r * q),
           });
         }
       });
@@ -299,9 +300,9 @@ export function calcBreakdown({
   }
 
   if (s === 'mattress') {
-    const w = num(fd.width);
-    const h = num(fd.height);
-    const rate = num(fd.rate);
+    const w = Math.max(0, num(fd.width));
+    const h = Math.max(0, num(fd.height));
+    const rate = Math.max(0, num(fd.rate));
     const rawFeet = w && h ? (w * h) / 144 : 0;
     const rounded = rawFeet ? roundToCustomFeet(rawFeet) : 0;
 
@@ -326,11 +327,46 @@ export function calcBreakdown({
     items.push({
       label: 'કુલ ખર્ચ',
       value: `${rounded} ફૂટ × ₹${rate}`,
-      amount: rounded * rate,
+      amount: roundMoney(rounded * rate),
     });
   }
 
   return items;
+}
+
+/**
+ * Computes Karigar / shop net revenue, actual cost, net profit, and margin %.
+ * Net revenue excludes GST and commission (Subtotal - Discount).
+ */
+export function calcQuotationProfit({
+  subtotal = 0,
+  discount = 0,
+  actualCost = null,
+} = {}) {
+  const sub = Math.max(0, roundMoney(subtotal));
+  const disc = Math.max(0, roundMoney(discount));
+  const netRevenue = Math.max(0, roundMoney(sub - disc));
+  const rawCost = actualCost;
+  const hasCost =
+    rawCost !== null &&
+    rawCost !== undefined &&
+    rawCost !== '' &&
+    Number.isFinite(Number(rawCost)) &&
+    Number(rawCost) >= 0;
+  const cost = hasCost ? roundMoney(Number(rawCost)) : null;
+  const profit = hasCost ? roundMoney(netRevenue - cost) : null;
+  const marginPct =
+    hasCost && netRevenue > 0 ? Math.round((profit / netRevenue) * 1000) / 10 : 0;
+
+  return {
+    subtotal: sub,
+    discount: disc,
+    netRevenue,
+    actualCost: cost,
+    hasCost,
+    profit,
+    marginPct,
+  };
 }
 
 /**
@@ -345,34 +381,62 @@ export function normalizeQuotationSummaries(
   const normalizedSofa = (quotations || []).map((q) => {
     const amount = q.totals?.grand || 0;
     const advance = Math.max(0, num(q.advance));
+    const sub = q.totals?.sub ?? amount;
+    const disc = q.totals?.disc ?? q.discount ?? 0;
+    const profitInfo = calcQuotationProfit({
+      subtotal: sub,
+      discount: disc,
+      actualCost: q.actualCost,
+    });
     return {
       ...q,
       _kind: 'sofa',
       _name: q.customerName || 'નામ વગર',
       _phone: q.customerPhone || '',
       _date: q.date || '',
+      _deliveryDate: String(q.deliveryDate || '').trim(),
       _service: q.serviceLabel || q.serviceType || 'Sofa',
       _amount: amount,
       _advance: advance,
       _balance: Math.max(0, num(amount) - advance),
       _status: q.status || 'pending',
+      _netRevenue: profitInfo.netRevenue,
+      _actualCost: profitInfo.actualCost,
+      _hasCost: profitInfo.hasCost,
+      _profit: profitInfo.profit,
+      _marginPct: profitInfo.marginPct,
+      _costNote: String(q.costNote || '').trim(),
     };
   });
 
   const normalizedCurtains = (curtainQuotations || []).map((q) => {
     const amount = q.grandTotal || 0;
     const advance = Math.max(0, num(q.advance));
+    const sub = q.subtotal ?? amount;
+    const disc = q.discount ?? 0;
+    const profitInfo = calcQuotationProfit({
+      subtotal: sub,
+      discount: disc,
+      actualCost: q.actualCost,
+    });
     return {
       ...q,
       _kind: 'curtain',
       _name: q.customer?.name || 'નામ વગર',
       _phone: q.customer?.phone || '',
       _date: q.customer?.date || '',
+      _deliveryDate: String(q.deliveryDate || '').trim(),
       _service: q.typeName || 'પડદા',
       _amount: amount,
       _advance: advance,
       _balance: Math.max(0, num(amount) - advance),
       _status: q.status || 'pending',
+      _netRevenue: profitInfo.netRevenue,
+      _actualCost: profitInfo.actualCost,
+      _hasCost: profitInfo.hasCost,
+      _profit: profitInfo.profit,
+      _marginPct: profitInfo.marginPct,
+      _costNote: String(q.costNote || '').trim(),
     };
   });
 
@@ -395,9 +459,15 @@ export function computeReceivablesSummary(items = []) {
       acc.total += num(q._amount);
       acc.advance += num(q._advance);
       acc.balance += num(q._balance);
+      if (q._hasCost) {
+        acc.costCount += 1;
+        acc.netRevenue += num(q._netRevenue);
+        acc.totalCost += num(q._actualCost);
+        acc.totalProfit = roundMoney(acc.totalProfit + num(q._profit));
+      }
       return acc;
     },
-    { total: 0, advance: 0, balance: 0 }
+    { total: 0, advance: 0, balance: 0, netRevenue: 0, totalCost: 0, totalProfit: 0, costCount: 0 }
   );
 }
 
@@ -428,6 +498,10 @@ export function groupCustomerSummaries(items = []) {
         total: 0,
         advance: 0,
         balance: 0,
+        netRevenue: 0,
+        totalCost: 0,
+        totalProfit: 0,
+        costCount: 0,
         latestDate: q._date || '',
         latestId: Number(q.id || 0),
       });
@@ -451,6 +525,12 @@ export function groupCustomerSummaries(items = []) {
     group.total += num(q._amount);
     group.advance += num(q._advance);
     group.balance += num(q._balance);
+    if (q._hasCost) {
+      group.costCount += 1;
+      group.netRevenue = roundMoney(group.netRevenue + num(q._netRevenue));
+      group.totalCost = roundMoney(group.totalCost + num(q._actualCost));
+      group.totalProfit = roundMoney(group.totalProfit + num(q._profit));
+    }
 
     if (Number(q.id || 0) >= group.latestId) {
       group.latestId = Number(q.id || 0);

@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { shareSofaPDF, shareCurtainPDF } from '../src/utils/pdfExport.js';
+import {
+  exportCurtainPDF,
+  exportSofaPDF,
+  shareCurtainPDF,
+  shareSofaPDF,
+} from '../src/utils/pdfExport.js';
 
 function installPdfEnvMocks({ canShareFiles = true } = {}) {
   const savedFiles = [];
@@ -55,7 +60,7 @@ function installPdfEnvMocks({ canShareFiles = true } = {}) {
     configurable: true,
   });
 
-  return { savedFiles, shareMock, canShareMock };
+  return { savedFiles, shareMock, canShareMock, fakeCtx };
 }
 
 describe('Direct PDF file sharing via OS Share Sheet', () => {
@@ -119,5 +124,51 @@ describe('Direct PDF file sharing via OS Share Sheet', () => {
     expect(savedFiles).toHaveLength(1);
     expect(savedFiles[0]).toMatch(/^curtain_.*202\.pdf$/);
     expect(showToast).toHaveBeenCalled();
+  });
+
+  it('never includes commission line in customer Sofa or Curtain PDFs (whether 0% or non-zero)', async () => {
+    const { fakeCtx } = installPdfEnvMocks({ canShareFiles: false });
+
+    await exportSofaPDF(
+      {
+        id: '303',
+        customerName: 'સુરેશભાઈ',
+        date: '2026-12-18',
+        serviceLabel: 'નવા સોફા',
+        commission: 10,
+        discount: 0,
+        gst: 0,
+        advance: 1000,
+        breakdown: [{ label: 'સોફા', value: '10 ft', amount: 10000 }],
+        totals: { sub: 10000, commission: 1000, disc: 0, gstAmt: 0, grand: 11000 },
+      },
+      undefined,
+      { shopName: 'Sofa Nirman' }
+    );
+
+    await exportCurtainPDF(
+      {
+        id: '304',
+        customer: { name: 'રમેશભાઈ', date: '2026-12-18' },
+        typeName: 'આઇલેટ પડદા',
+        items: [{ label: 'કાપડ', value: 2000 }],
+        subtotal: 2000,
+        adjustments: { commission: 0, gst: 0 },
+        commissionAmt: 0,
+        discount: 0,
+        gstAmt: 0,
+        grandTotal: 2000,
+      },
+      undefined,
+      { shopName: 'Sofa Nirman' }
+    );
+
+    const renderedTexts = fakeCtx.fillText.mock.calls.map(([txt]) => String(txt)).join('\n');
+    expect(renderedTexts).not.toContain('કમિશન');
+    expect(renderedTexts).not.toContain('Commission');
+    expect(renderedTexts).not.toContain('ડિસ્કાઉન્ટ');
+    expect(renderedTexts).not.toContain('જીએસટી');
+    // Sofa PDF with commission 10% + advance folds commission into subtotal cleanly (10,000 + 1,000 = 11,000)
+    expect(renderedTexts).toContain('₹ 11,000.00');
   });
 });

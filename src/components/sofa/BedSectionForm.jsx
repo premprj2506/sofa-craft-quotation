@@ -59,37 +59,41 @@ export default function BedSectionForm({
         <div className="form-row">
           <div className="form-group">
             <label>બેડની લંબાઈ ({isInch ? 'ઇંચ' : 'ફૂટ'})</label>
-            <input
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step={isInch ? '1' : '0.5'}
-              value={lengthValue}
-              placeholder={isInch ? 'દા.ત. 72' : 'દા.ત. 6'}
-              onChange={(e) => onChangeLength(e.target.value)}
-            />
-            {formatDimHint(lengthValue, bedUnit) && (
-              <div className="dim-hint-text">
-                {formatDimHint(lengthValue, bedUnit)}
-              </div>
-            )}
+            <div className="dim-input-wrap">
+              <input
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step={isInch ? '1' : '0.5'}
+                value={lengthValue}
+                placeholder={isInch ? 'દા.ત. 72' : 'દા.ત. 6'}
+                onChange={(e) => onChangeLength(e.target.value)}
+              />
+              {formatDimHint(lengthValue, bedUnit) && (
+                <span className="dim-input-badge">
+                  {formatDimHint(lengthValue, bedUnit)}
+                </span>
+              )}
+            </div>
           </div>
           <div className="form-group">
             <label>બેડની પહોળાઈ ({isInch ? 'ઇંચ' : 'ફૂટ'})</label>
-            <input
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step={isInch ? '1' : '0.5'}
-              value={widthValue}
-              placeholder={isInch ? 'દા.ત. 60' : 'દા.ત. 5'}
-              onChange={(e) => onChangeWidth(e.target.value)}
-            />
-            {formatDimHint(widthValue, bedUnit) && (
-              <div className="dim-hint-text">
-                {formatDimHint(widthValue, bedUnit)}
-              </div>
-            )}
+            <div className="dim-input-wrap">
+              <input
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step={isInch ? '1' : '0.5'}
+                value={widthValue}
+                placeholder={isInch ? 'દા.ત. 60' : 'દા.ત. 5'}
+                onChange={(e) => onChangeWidth(e.target.value)}
+              />
+              {formatDimHint(widthValue, bedUnit) && (
+                <span className="dim-input-badge">
+                  {formatDimHint(widthValue, bedUnit)}
+                </span>
+              )}
+            </div>
           </div>
         </div>
 

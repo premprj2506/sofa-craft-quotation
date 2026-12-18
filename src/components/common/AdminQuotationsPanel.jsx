@@ -6,16 +6,26 @@ import {
   ADMIN_FETCH_BATCH_SIZE,
   fetchAdminAllQuotations,
   filterAdminQuotationRows,
+  mergeAdminCloudAndLocalRows,
   paginateAdminQuotationRows,
 } from '../../services/cloudSyncService';
 import {
+  CloudIcon,
   CurtainIcon,
   RestoreIcon,
   SearchIcon,
   SofaIcon,
 } from './Icons';
 
-export default function AdminQuotationsPanel({ user, isAdmin, showToast }) {
+export default function AdminQuotationsPanel({
+  user,
+  isAdmin,
+  showToast,
+  localSofaQuotations = [],
+  localCurtainQuotations = [],
+  cloudSync = null,
+  onSyncNow = null,
+}) {
   const [rows, setRows] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
   const [loadedKey, setLoadedKey] = useState('');
@@ -36,6 +46,7 @@ export default function AdminQuotationsPanel({ user, isAdmin, showToast }) {
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedQuote, setSelectedQuote] = useState(null);
+  const [showFilters, setShowFilters] = useState(false);
 
   const activeQueryKey = `${user?.uid || ''}:${isAdmin}:${typeFilter}:${statusFilter}`;
   const loading =
@@ -145,9 +156,25 @@ export default function AdminQuotationsPanel({ user, isAdmin, showToast }) {
     }
   };
 
+  const mergedRows = useMemo(
+    () =>
+      mergeAdminCloudAndLocalRows({
+        cloudRows: rows,
+        localSofa: localSofaQuotations,
+        localCurtains: localCurtainQuotations,
+        currentUser: user,
+      }),
+    [rows, localSofaQuotations, localCurtainQuotations, user]
+  );
+
+  const hasPendingLocal = useMemo(
+    () => mergedRows.some((r) => Boolean(r._pendingSync)),
+    [mergedRows]
+  );
+
   const creatorOptions = useMemo(() => {
     const map = new Map();
-    rows.forEach((r) => {
+    mergedRows.forEach((r) => {
       if (r._creatorUid && !map.has(r._creatorUid)) {
         map.set(r._creatorUid, {
           uid: r._creatorUid,
@@ -158,17 +185,17 @@ export default function AdminQuotationsPanel({ user, isAdmin, showToast }) {
       }
     });
     return Array.from(map.values());
-  }, [rows]);
+  }, [mergedRows]);
 
   const filtered = useMemo(
     () =>
-      filterAdminQuotationRows(rows, {
+      filterAdminQuotationRows(mergedRows, {
         searchQuery,
         typeFilter,
         statusFilter,
         creatorUid,
       }),
-    [rows, searchQuery, typeFilter, statusFilter, creatorUid]
+    [mergedRows, searchQuery, typeFilter, statusFilter, creatorUid]
   );
 
   const summary = useMemo(
@@ -189,6 +216,11 @@ export default function AdminQuotationsPanel({ user, isAdmin, showToast }) {
     () => paginateAdminQuotationRows(filtered, currentPage, pageSize),
     [filtered, currentPage, pageSize]
   );
+
+  const activeFilterCount =
+    (statusFilter !== 'all' ? 1 : 0) +
+    (creatorUid !== 'all' ? 1 : 0) +
+    (pageSize !== 10 ? 1 : 0);
 
   if (!user || !isAdmin) {
     return null;
@@ -251,6 +283,7 @@ export default function AdminQuotationsPanel({ user, isAdmin, showToast }) {
             <SearchIcon size={16} className="search-icon-svg" />
             <input
               type="text"
+              className="search-field"
               value={searchQuery}
               placeholder="ગ્રાહક, ફોન, યુઝર ઈમેલ કે ID શોધો..."
               onChange={(e) => {
@@ -273,8 +306,8 @@ export default function AdminQuotationsPanel({ user, isAdmin, showToast }) {
             )}
           </div>
 
-          <div className="admin-filters-row">
-            <div className="tab-group" style={{ marginBottom: 0 }}>
+          <div className="admin-toolbar-primary">
+            <div className="tab-group" style={{ marginBottom: 0, flex: '1 1 auto' }}>
               {[
                 { id: 'all', label: 'બધા' },
                 { id: 'sofa', label: 'સોફા' },
@@ -295,6 +328,19 @@ export default function AdminQuotationsPanel({ user, isAdmin, showToast }) {
               ))}
             </div>
 
+            <button
+              type="button"
+              className={`btn btn-outline admin-filter-toggle ${showFilters || activeFilterCount > 0 ? 'is-active' : ''}`}
+              aria-expanded={showFilters}
+              onClick={() => setShowFilters((prev) => !prev)}
+            >
+              <span>ફિલ્ટર {activeFilterCount > 0 ? `(${activeFilterCount})` : ''}</span>
+              <span>{showFilters ? '▲' : '▼'}</span>
+            </button>
+          </div>
+
+          {showFilters && (
+          <div className="admin-filters-row">
             <select
               className="admin-filter-select"
               value={statusFilter}
@@ -343,7 +389,31 @@ export default function AdminQuotationsPanel({ user, isAdmin, showToast }) {
               <option value={50}>50 / પેજ</option>
             </select>
           </div>
+          )}
         </div>
+
+        {(hasPendingLocal || cloudSync?.hasPendingWrites) && onSyncNow && (
+          <div className="admin-pending-sync-bar">
+            <span>
+              સ્થાનિક કોટેશન હજી ક્લાઉડમાં અપલોડ થવાનું બાકી છે — અહીં અસ્થાયી રૂપે દેખાય છે.
+            </span>
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ padding: '5px 11px', minHeight: '32px', fontSize: '12px' }}
+              disabled={cloudSync?.status === 'syncing'}
+              onClick={async () => {
+                const ok = await onSyncNow();
+                if (ok) await handleManualRefresh();
+              }}
+            >
+              <CloudIcon size={14} />
+              <span>
+                {cloudSync?.status === 'syncing' ? 'સિંક ચાલુ...' : 'હમણાં સિંક કરો'}
+              </span>
+            </button>
+          </div>
+        )}
 
         {errorMsg && (
           <div className="info-box" style={{ color: '#b91c1c', background: '#fef2f2', borderColor: '#fecaca' }}>
@@ -352,7 +422,7 @@ export default function AdminQuotationsPanel({ user, isAdmin, showToast }) {
         )}
 
         {/* Responsive Table / Mobile Card-Table */}
-        {loading && rows.length === 0 ? (
+        {loading && mergedRows.length === 0 ? (
           <div className="lazy-loader" style={{ padding: '32px 12px' }}>
             <div className="lazy-spinner" aria-hidden="true" />
             <span>બધા યુઝર્સના કોટેશન લોડ થઈ રહ્યા છે...</span>
@@ -386,7 +456,15 @@ export default function AdminQuotationsPanel({ user, isAdmin, showToast }) {
                       <td data-label="ગ્રાહક">
                         <div className="aqt-cust">
                           <strong>{item._name}</strong>
-                          {item._phone && <span>{item._phone}</span>}
+                          {item._phone && (
+                            <a
+                              href={`tel:${String(item._phone).replace(/\s+/g, '')}`}
+                              className="aqt-phone-link"
+                              title="ગ્રાહકને કૉલ કરો"
+                            >
+                              📞 {item._phone}
+                            </a>
+                          )}
                         </div>
                       </td>
                       <td data-label="યુઝર">
@@ -413,9 +491,14 @@ export default function AdminQuotationsPanel({ user, isAdmin, showToast }) {
                         </div>
                       </td>
                       <td data-label="સ્ટેટસ">
-                        <span className={`status-pill status-${st.id}`}>
-                          {st.label}
-                        </span>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                          <span className={`status-pill status-${st.id}`}>
+                            {st.label}
+                          </span>
+                          {item._pendingSync && (
+                            <span className="aqt-pending-pill">સિંક બાકી</span>
+                          )}
+                        </div>
                       </td>
                       <td data-label="રકમ" className="num">
                         <div className="aqt-amt">
@@ -424,6 +507,16 @@ export default function AdminQuotationsPanel({ user, isAdmin, showToast }) {
                             <span className="aqt-due">બાકી: ₹{fmt(item._balance)}</span>
                           ) : (
                             <span className="aqt-paid">જમા ✓</span>
+                          )}
+                          {item._hasCost && (
+                            <span
+                              className={`quote-profit-pill ${
+                                item._profit >= 0 ? 'gain' : 'loss'
+                              }`}
+                            >
+                              નફો: {item._profit >= 0 ? '+' : '-'}₹
+                              {fmt(Math.abs(item._profit))}
+                            </span>
                           )}
                         </div>
                       </td>
@@ -619,6 +712,21 @@ export default function AdminQuotationsPanel({ user, isAdmin, showToast }) {
                 <span>બાકી રકમ:</span>
                 <strong>₹{fmt(selectedQuote._balance)}</strong>
               </div>
+              {selectedQuote._hasCost && (
+                <>
+                  <div>
+                    <span>પડતર ખર્ચ:</span>
+                    <strong>₹{fmt(selectedQuote._actualCost)}</strong>
+                  </div>
+                  <div className={selectedQuote._profit >= 0 ? 'profit' : 'loss'}>
+                    <span>ચોખ્ખો નફો ({selectedQuote._marginPct}%):</span>
+                    <strong>
+                      {selectedQuote._profit >= 0 ? '+' : '-'}₹
+                      {fmt(Math.abs(selectedQuote._profit))}
+                    </strong>
+                  </div>
+                </>
+              )}
             </div>
 
             <div style={{ marginTop: '14px', display: 'flex', justifyContent: 'flex-end' }}>

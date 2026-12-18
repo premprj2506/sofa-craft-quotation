@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { fmt, num } from '../../utils/formatters';
-import { ORDER_STATUSES, getStatusMeta } from '../../constants/orderStatus';
+import { getStatusMeta } from '../../constants/orderStatus';
 import { formatMattressWarrantyLabel } from '../../utils/settings';
 import { exportSofaPDF, shareSofaPDF, exportKarigarPDF, exportBedMaterialPDF } from '../../utils/pdfExport';
 import { calculateAllMaterials } from '../../utils/sofaMaterialCalculator';
 import TotalsSummaryRows from '../common/TotalsSummaryRows';
 import ConfirmModal from '../common/ConfirmModal';
+import QuickOrderBar from '../common/QuickOrderBar';
+import QuotationProfitCard from '../common/QuotationProfitCard';
 import {
   buildBedMaterialWhatsAppMessage,
   buildKarigarWhatsAppMessage,
@@ -144,12 +146,22 @@ export default function QuotationDetail({
         <h2 className="form-title">કોટેશન વિગત</h2>
       </div>
 
+      <QuickOrderBar
+        statusId={statusMeta.id}
+        grandTotal={t.grand}
+        advance={adv}
+        formatAmount={(val) => `₹ ${fmt(val)}`}
+        onUpdateMeta={
+          onUpdateQuoteMeta ? (patch) => onUpdateQuoteMeta(quote.id, patch) : null
+        }
+      />
+
       <div className="print-container">
         <div className="form-card">
           <div className="quote-view-header">
             <div className="logo-text">{settings?.shopName || 'Sofa Nirman'}</div>
             <div className="sub">
-              {settings?.shopTagline || 'સોફા અને પડદા કોટેશન સિસ્ટમ'} · #{quote.id}
+              {settings?.shopTagline || 'સોફા, બેડ અને પડદાનું વિશ્વસનીય ફર્નિશિંગ'} · #{quote.id}
             </div>
             {(settings?.shopPhone || settings?.shopAddress) && (
               <div className="sub" style={{ marginTop: '4px' }}>
@@ -189,14 +201,6 @@ export default function QuotationDetail({
                 {quote.serviceLabel || quote.serviceType}
               </div>
             </div>
-            <div className="meta-item">
-              <div className="label">સ્ટેટસ</div>
-              <div className="value">
-                <span className={`status-pill status-${statusMeta.id}`}>
-                  {statusMeta.label}
-                </span>
-              </div>
-            </div>
             {isMatt && (
               <>
                 {quote.mattressCompanyName && (
@@ -227,50 +231,52 @@ export default function QuotationDetail({
           </div>
 
           <div className="form-section-title">વિગતવાર ખર્ચ</div>
-          <table className="breakdown-table">
-            <thead>
-              <tr>
-                <th>વિગત</th>
-                <th>માપ / વિગત</th>
-                <th>રકમ</th>
-              </tr>
-            </thead>
-            <tbody>
-              {quote.breakdown && quote.breakdown.length > 0 ? (
-                quote.breakdown.map((item, idx) =>
-                  item.header ? (
-                    <tr key={idx} className="breakdown-group-row">
-                      <td colSpan="3">{item.label}</td>
-                    </tr>
-                  ) : (
-                    <tr
-                      key={idx}
-                      style={item.info ? { background: 'var(--surface2)' } : undefined}
-                    >
-                      <td style={item.info ? { color: 'var(--text3)' } : undefined}>
-                        {item.label}
-                      </td>
-                      <td style={{ color: 'var(--text2)', fontSize: '12px' }}>
-                        {item.value}
-                      </td>
-                      <td>{item.amount != null ? '₹ ' + fmt(item.amount) : ''}</td>
-                    </tr>
-                  )
-                )
-              ) : (
+          <div className="breakdown-table-wrap">
+            <table className="breakdown-table">
+              <thead>
                 <tr>
-                  <td
-                    colSpan="3"
-                    style={{ textAlign: 'center', color: 'var(--text3)', padding: '12px' }}
-                  >
-                    કોઈ વિગત દાખલ નથી
-                  </td>
+                  <th>વિગત</th>
+                  <th>માપ / વિગત</th>
+                  <th>રકમ</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {quote.breakdown && quote.breakdown.length > 0 ? (
+                  quote.breakdown.map((item, idx) =>
+                    item.header ? (
+                      <tr key={idx} className="breakdown-group-row">
+                        <td colSpan="3">{item.label}</td>
+                      </tr>
+                    ) : (
+                      <tr
+                        key={idx}
+                        style={item.info ? { background: 'var(--surface2)' } : undefined}
+                      >
+                        <td style={item.info ? { color: 'var(--text3)' } : undefined}>
+                          {item.label}
+                        </td>
+                        <td style={{ color: 'var(--text2)', fontSize: '12px' }}>
+                          {item.value}
+                        </td>
+                        <td>{item.amount != null ? '₹ ' + fmt(item.amount) : ''}</td>
+                      </tr>
+                    )
+                  )
+                ) : (
+                  <tr>
+                    <td
+                      colSpan="3"
+                      style={{ textAlign: 'center', color: 'var(--text3)', padding: '12px' }}
+                    >
+                      કોઈ વિગત દાખલ નથી
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
 
-          <div className="form-section-title" style={{ marginTop: '20px' }}>
+          <div className="form-section-title" style={{ marginTop: '18px' }}>
             કુલ હિસાબ
           </div>
           <TotalsSummaryRows
@@ -282,6 +288,7 @@ export default function QuotationDetail({
             gstAmt={t.gstAmt}
             grand={t.grand}
             advance={adv}
+            hideCommission
           />
 
           {settings?.quoteNote && (
@@ -290,13 +297,24 @@ export default function QuotationDetail({
         </div>
       </div>
 
+      <QuotationProfitCard
+        key={`profit-sofa-${quote.id}-${quote.actualCost ?? 'empty'}-${quote.costNote || ''}`}
+        subtotal={t.sub ?? t.grand}
+        discount={t.disc ?? quote.discount ?? 0}
+        actualCost={quote.actualCost}
+        costNote={quote.costNote}
+        onSaveCost={
+          onUpdateQuoteMeta ? (patch) => onUpdateQuoteMeta(quote.id, patch) : null
+        }
+      />
+
       {Array.isArray(quote.karigarSnapshots) && quote.karigarSnapshots.length > 0 && (
         <div className="form-card no-print">
           <div className="form-section-title">કારીગર કટિંગ શીટ (બિલમાં જોડેલ માપ)</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div className="karigar-snapshots-list">
             {quote.karigarSnapshots.map((snap, idx) => (
-              <div key={`ksnap-${idx}`} className="cart-item-pill" style={{ marginBottom: 0 }}>
-                <div style={{ minWidth: 0, flex: 1 }}>
+              <div key={`ksnap-${idx}`} className="cart-item-pill snapshot-row">
+                <div className="snapshot-info">
                   <div className="cart-item-title">{snap.label || `કટિંગ શીટ ${idx + 1}`}</div>
                   <div className="cart-item-amt">
                     {snap.kind === 'sofa'
@@ -304,11 +322,10 @@ export default function QuotationDetail({
                       : snap.payload?.roomName || 'બેડ / ટેકો માપ'}
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: '6px' }}>
+                <div className="snapshot-actions">
                   <button
                     type="button"
-                    className="btn btn-whatsapp"
-                    style={{ padding: '6px 10px', minHeight: '32px', fontSize: '12px' }}
+                    className="btn btn-whatsapp snapshot-btn"
                     onClick={() => exportQuoteKarigarSnapshot(snap, quote, settings, 'wa', showToast)}
                   >
                     <WhatsAppIcon size={14} />
@@ -316,8 +333,7 @@ export default function QuotationDetail({
                   </button>
                   <button
                     type="button"
-                    className="btn btn-outline"
-                    style={{ padding: '6px 10px', minHeight: '32px', fontSize: '12px' }}
+                    className="btn btn-outline snapshot-btn"
                     onClick={() => exportQuoteKarigarSnapshot(snap, quote, settings, 'pdf', showToast)}
                   >
                     <DownloadIcon size={14} />
@@ -332,51 +348,32 @@ export default function QuotationDetail({
 
       {onUpdateQuoteMeta && (
         <div className="form-card quick-status-card no-print">
-          <div className="form-section-title">
-            ઓર્ડર સ્ટેટસ અને બાનું અપડેટ
-          </div>
-          <div className="quick-status-grid">
-            <div>
-              <div className="input-label">સ્ટેટસ બદલો</div>
-              <div className="status-pills-row">
-                {ORDER_STATUSES.map((st) => (
-                  <button
-                    key={st.id}
-                    type="button"
-                    className={`status-choice-btn ${statusMeta.id === st.id ? `active status-${st.id}` : ''}`}
-                    onClick={() => onUpdateQuoteMeta(quote.id, { status: st.id })}
-                  >
-                    {st.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <label className="input-label" htmlFor="sofa-detail-advance">
-                એડવાન્સ / બાનું (₹)
-              </label>
-              <div className="quick-advance-row">
-                <input
-                  id="sofa-detail-advance"
-                  type="number"
-                  min="0"
-                  placeholder="0"
-                  value={draftAdvance}
-                  onChange={(e) => setDraftAdvance(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  style={{ padding: '9px 14px', fontSize: '13px', whiteSpace: 'nowrap' }}
-                  onClick={() =>
-                    onUpdateQuoteMeta(quote.id, {
-                      advance: Math.max(0, num(draftAdvance)),
-                    })
-                  }
-                >
-                  બાનું સેવ કરો
-                </button>
-              </div>
+          <div className="form-section-title">એડવાન્સ / બાનું અપડેટ</div>
+          <div>
+            <label className="input-label" htmlFor="sofa-detail-advance">
+              મળેલ એડવાન્સ / બાનું (₹)
+            </label>
+            <div className="quick-advance-row">
+              <input
+                id="sofa-detail-advance"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                placeholder="0"
+                value={draftAdvance}
+                onChange={(e) => setDraftAdvance(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn btn-primary quick-advance-btn"
+                onClick={() =>
+                  onUpdateQuoteMeta(quote.id, {
+                    advance: Math.max(0, num(draftAdvance)),
+                  })
+                }
+              >
+                બાનું સેવ કરો
+              </button>
             </div>
           </div>
         </div>

@@ -33,6 +33,7 @@ import LiveTotalsCard from './components/sofa/LiveTotalsCard';
 import { useQuotations } from './hooks/useQuotations';
 import { useQuoteBuilder } from './hooks/useQuoteBuilder';
 import { useCloudAuth } from './hooks/useCloudAuth';
+import { usePwaInstall } from './hooks/usePwaInstall';
 import {
   canAccessPage,
   formatAppHash,
@@ -45,15 +46,11 @@ import {
   MATERIAL_DRAFT_KEY,
   saveStorageDraft,
 } from './utils/storage';
-import {
-  buildBedMaterialDraftFromAi,
-  buildCurtainDraftFromAi,
-  buildSofaMaterialDraftFromAi,
-} from './services/geminiService';
 import { fmt } from './utils/formatters';
 
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const AiAssistantPage = lazy(() => import('./pages/AiAssistantPage'));
+const HelpPage = lazy(() => import('./pages/HelpPage'));
 const QuotationPreview = lazy(() => import('./components/quotations/QuotationPreview'));
 const QuotationsList = lazy(() => import('./pages/QuotationsPage'));
 const QuotationDetail = lazy(() => import('./components/quotations/QuotationDetail'));
@@ -97,6 +94,32 @@ export default function App() {
     };
   }, []);
 
+  // Auto-select numeric input value on focus so users can type new dimensions immediately
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const handleFocusIn = (e) => {
+      const target = e.target;
+      if (
+        target &&
+        target.tagName === 'INPUT' &&
+        target.type === 'number' &&
+        !target.readOnly &&
+        !target.disabled &&
+        target.value !== ''
+      ) {
+        setTimeout(() => {
+          try {
+            target.select?.();
+          } catch {
+            // Ignore browsers that disallow select() on number inputs
+          }
+        }, 0);
+      }
+    };
+    document.addEventListener('focusin', handleFocusIn);
+    return () => document.removeEventListener('focusin', handleFocusIn);
+  }, []);
+
   const showToast = useCallback((msg) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToastMessage(msg);
@@ -106,6 +129,7 @@ export default function App() {
   }, []);
 
   const cloudAuth = useCloudAuth({ showToast });
+  const pwaInstall = usePwaInstall({ showToast });
   const isAdmin = cloudAuth.isAdmin;
   const activePage = canAccessPage(page, { isAdmin }) ? page : 'home';
 
@@ -446,6 +470,8 @@ export default function App() {
         onSignIn={cloudAuth.isFirebaseReady ? cloudAuth.signInWithGoogle : null}
         onSignOut={handleSignOut}
         onSyncNow={quotes.syncNow}
+        canInstallPwa={pwaInstall.canInstall}
+        onInstallPwa={pwaInstall.promptInstall}
       />
 
       <main className={`main ${hasStickyMobileBar ? 'has-mobile-sticky-bar' : ''}`}>
@@ -515,6 +541,8 @@ export default function App() {
               user={cloudAuth.user}
               authBusy={cloudAuth.authBusy}
               onSignIn={cloudAuth.isFirebaseReady ? cloudAuth.signInWithGoogle : null}
+              canInstallPwa={pwaInstall.canInstall}
+              onInstallPwa={pwaInstall.promptInstall}
             />
           </>
         )}
@@ -605,9 +633,10 @@ export default function App() {
                 if (cust?.name) builder.handleCustomerChange('customerName', cust.name);
                 if (cust?.phone) builder.handleCustomerChange('customerPhone', cust.phone);
               }}
-              onApplySofaMaterial={(parsedSofa, cust) => {
+              onApplySofaMaterial={async (parsedSofa, cust) => {
                 if (cust?.name) builder.handleCustomerChange('customerName', cust.name);
                 if (cust?.phone) builder.handleCustomerChange('customerPhone', cust.phone);
+                const { buildSofaMaterialDraftFromAi } = await import('./services/geminiService');
                 const draftObj = buildSofaMaterialDraftFromAi(parsedSofa, quotes.settings);
                 if (draftObj) {
                   saveStorageDraft(MATERIAL_DRAFT_KEY, draftObj);
@@ -616,9 +645,10 @@ export default function App() {
                   handleNavigate('material');
                 }
               }}
-              onApplyBedMaterial={(parsedBed, cust) => {
+              onApplyBedMaterial={async (parsedBed, cust) => {
                 if (cust?.name) builder.handleCustomerChange('customerName', cust.name);
                 if (cust?.phone) builder.handleCustomerChange('customerPhone', cust.phone);
+                const { buildBedMaterialDraftFromAi } = await import('./services/geminiService');
                 const draftObj = buildBedMaterialDraftFromAi(parsedBed);
                 if (draftObj) {
                   saveStorageDraft(BED_MATERIAL_DRAFT_KEY, draftObj);
@@ -627,9 +657,10 @@ export default function App() {
                   handleNavigate('bedMaterial');
                 }
               }}
-              onApplyCurtains={(curtainsList, cust) => {
+              onApplyCurtains={async (curtainsList, cust) => {
                 if (cust?.name) builder.handleCustomerChange('customerName', cust.name);
                 if (cust?.phone) builder.handleCustomerChange('customerPhone', cust.phone);
+                const { buildCurtainDraftFromAi } = await import('./services/geminiService');
                 const draftObj = buildCurtainDraftFromAi(
                   curtainsList,
                   {
@@ -667,6 +698,17 @@ export default function App() {
               onSignOut={handleSignOut}
               onSyncNow={quotes.syncNow}
               totalQuotesCount={quotes.totalQuotesCount}
+              quotations={quotes.quotations}
+              curtainQuotations={quotes.curtainQuotations}
+            />
+          )}
+
+          {activePage === 'help' && (
+            <HelpPage
+              onBack={() => handleNavigate('home')}
+              onNavigate={handleNavigate}
+              isAdmin={isAdmin}
+              shopName={quotes.settings.shopName}
             />
           )}
 
@@ -720,6 +762,7 @@ export default function App() {
               onNewQuote={() => handleNavigate('home')}
               showToast={showToast}
               user={cloudAuth.user}
+              isAdmin={isAdmin}
             />
           )}
 
@@ -816,16 +859,6 @@ export default function App() {
                     />
                   )}
 
-                  <CustomerForm
-                    customerName={builder.customerName}
-                    customerPhone={builder.customerPhone}
-                    quotationDate={builder.quotationDate}
-                    deliveryDate={builder.deliveryDate}
-                    fabricCode={builder.fabricCode}
-                    savedCustomers={quotes.savedCustomers}
-                    onChange={builder.handleCustomerChange}
-                  />
-
                   {(builder.selectedService === 'sofa' ||
                     builder.selectedService === 'structure' ||
                     builder.selectedService === 'upholstery') && (
@@ -876,6 +909,16 @@ export default function App() {
                     advance={builder.advance}
                     status={builder.status}
                     onChangeAdjustment={builder.handleChangeAdjustment}
+                  />
+
+                  <CustomerForm
+                    customerName={builder.customerName}
+                    customerPhone={builder.customerPhone}
+                    quotationDate={builder.quotationDate}
+                    deliveryDate={builder.deliveryDate}
+                    fabricCode={builder.fabricCode}
+                    savedCustomers={quotes.savedCustomers}
+                    onChange={builder.handleCustomerChange}
                   />
                 </div>
 
@@ -936,12 +979,20 @@ export default function App() {
                       <button
                         type="button"
                         className="btn btn-primary btn-full"
-                        onClick={() => goToPage('summary')}
+                        onClick={builder.handleSaveQuotation}
                       >
-                        <span>કોટેશન પ્રિવ્યૂ</span>
-                        <ArrowRightIcon size={17} />
+                        <CheckIcon size={17} />
+                        <span>{builder.editingQuoteId ? 'કોટેશન અપડેટ કરો' : 'કોટેશન સેવ કરો'}</span>
                       </button>
                       <div className="calc-util-row" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                        <button
+                          type="button"
+                          className="btn btn-outline"
+                          onClick={() => goToPage('summary')}
+                        >
+                          <span>પ્રિવ્યૂ જુઓ</span>
+                          <ArrowRightIcon size={15} />
+                        </button>
                         <button
                           type="button"
                           className="btn btn-whatsapp"
@@ -949,14 +1000,6 @@ export default function App() {
                         >
                           <WhatsAppIcon size={15} />
                           <span>WhatsApp</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-outline"
-                          onClick={builder.handleSaveQuotation}
-                        >
-                          <CheckIcon size={15} />
-                          <span>{builder.editingQuoteId ? 'અપડેટ કરો' : 'સીધું સેવ કરો'}</span>
                         </button>
                       </div>
                       <div className="calc-util-row" style={{ gridTemplateColumns: '1fr auto' }}>
@@ -966,7 +1009,7 @@ export default function App() {
                           onClick={builder.handleAddAnotherService}
                         >
                           <CartPlusIcon size={16} />
-                          <span>બીજી સેવા ઉમેરો</span>
+                          <span>+ બીજી સેવા ઉમેરો</span>
                         </button>
                         <button
                           type="button"

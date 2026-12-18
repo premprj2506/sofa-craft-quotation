@@ -13,9 +13,14 @@ import { shareOnWhatsApp } from '../../utils/whatsappShare';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
+  BedIcon,
   CameraIcon,
   CheckIcon,
+  CurtainIcon,
+  FileTextIcon,
   MicIcon,
+  PaletteIcon,
+  SofaIcon,
   SparklesIcon,
   WhatsAppIcon,
 } from '../common/Icons';
@@ -352,7 +357,9 @@ export default function AiAssistantPage({
           className={`ai-mode-card ${activeTab === 'project' ? 'active' : ''}`}
           onClick={() => setActiveTab('project')}
         >
-          <span className="ai-mode-icon">📓</span>
+          <span className="ai-mode-icon">
+            <FileTextIcon size={20} />
+          </span>
           <span className="ai-mode-copy">
             <strong>ચિઠ્ઠી / વોઇસ સ્કેનર</strong>
             <span>ફોટો, અવાજ કે નોટમાંથી સોફા-બેડ-પડદા માપ છૂટા પાડો</span>
@@ -366,7 +373,9 @@ export default function AiAssistantPage({
           className={`ai-mode-card ${activeTab === 'room' ? 'active' : ''}`}
           onClick={() => setActiveTab('room')}
         >
-          <span className="ai-mode-icon">🎨</span>
+          <span className="ai-mode-icon">
+            <PaletteIcon size={20} />
+          </span>
           <span className="ai-mode-copy">
             <strong>રૂમ ફોટો કલર સલાહ</strong>
             <span>દિવાલ અને ફ્લોર જોઈને ૩ બેસ્ટ સોફા-પડદા કોમ્બો</span>
@@ -487,7 +496,8 @@ export default function AiAssistantPage({
                       className="ai-chip-link"
                       onClick={handleRunDemoSlip}
                     >
-                      ✨ સેમ્પલ ચિઠ્ઠી ભરો
+                      <SparklesIcon size={13} />
+                      <span>સેમ્પલ ચિઠ્ઠી ભરો</span>
                     </button>
                     {noteText && (
                       <button
@@ -604,7 +614,10 @@ export default function AiAssistantPage({
                   {projectResult.sofa && (
                     <div className="ai-result-card">
                       <div className="ai-result-head">
-                        <strong>🛋️ સોફા મટિરિયલ</strong>
+                        <strong style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                          <SofaIcon size={16} />
+                          <span>સોફા મટિરિયલ</span>
+                        </strong>
                         <span className="calc-meta-pill">
                           {round2(
                             calculateTotalSofaInches(
@@ -640,7 +653,10 @@ export default function AiAssistantPage({
                   {projectResult.bedMaterial && (
                     <div className="ai-result-card">
                       <div className="ai-result-head">
-                        <strong>🛏️ બેડ / હેડબોર્ડ મટિરિયલ</strong>
+                        <strong style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                          <BedIcon size={16} />
+                          <span>બેડ / હેડબોર્ડ મટિરિયલ</span>
+                        </strong>
                         <span className="calc-meta-pill">
                           {projectResult.bedMaterial.workType === 'combine'
                             ? 'બેડ + બેડ-બેક'
@@ -671,7 +687,10 @@ export default function AiAssistantPage({
                   {projectResult.curtains.length > 0 && (
                     <div className="ai-result-card">
                       <div className="ai-result-head">
-                        <strong>🪟 પડદા ({projectResult.curtains.length} બારી)</strong>
+                        <strong style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                          <CurtainIcon size={16} />
+                          <span>પડદા ({projectResult.curtains.length} બારી)</span>
+                        </strong>
                       </div>
                       <div className="ai-result-sub">
                         {projectResult.curtains
@@ -810,7 +829,9 @@ export default function AiAssistantPage({
 
               {!roomAdvice ? (
                 <div className="ai-empty-guide">
-                  <div className="ai-empty-icon">🎨</div>
+                  <div className="ai-empty-icon">
+                    <PaletteIcon size={24} />
+                  </div>
                   <strong>તમારા રૂમ મુજબ પર્સનલ સલાહ</strong>
                   <ul>
                     <li>• દિવાલ અને ફ્લોર ટાઇલ્સના રંગની ઓળખ</li>

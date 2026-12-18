@@ -672,13 +672,13 @@ export function useQuoteBuilder({
     setQuotationDate(
       isEditMode ? quote.date : getLocalDateStr()
     );
-    setDeliveryDate(quote.deliveryDate || '');
+    setDeliveryDate(isEditMode ? quote.deliveryDate || '' : '');
     setFabricCode(quote.fabricCode || '');
     setCommission(quote.commission || 0);
     setGst(quote.gst || 0);
     setDiscount(quote.discount || 0);
-    setAdvance(quote.advance || 0);
-    setStatus(quote.status || 'pending');
+    setAdvance(isEditMode ? quote.advance || 0 : 0);
+    setStatus(isEditMode ? quote.status || 'pending' : 'pending');
     setEditingQuoteId(isEditMode ? quote.id : null);
 
     let nextPage = 'form';

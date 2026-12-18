@@ -1,9 +1,11 @@
 import { Fragment, useState } from 'react';
 import { fmtCurtain, num } from '../../utils/formatters';
-import { ORDER_STATUSES, getStatusMeta } from '../../constants/orderStatus';
+import { getStatusMeta } from '../../constants/orderStatus';
 import { exportCurtainPDF, shareCurtainPDF } from '../../utils/pdfExport';
 import TotalsSummaryRows from '../common/TotalsSummaryRows';
 import ConfirmModal from '../common/ConfirmModal';
+import QuickOrderBar from '../common/QuickOrderBar';
+import QuotationProfitCard from '../common/QuotationProfitCard';
 import {
   buildCurtainWhatsAppMessage,
   shareOnWhatsApp,
@@ -74,6 +76,16 @@ export default function CurtainDetail({
         <h2 className="form-title">પડદા કોટેશન વિગત</h2>
       </div>
 
+      <QuickOrderBar
+        statusId={statusMeta.id}
+        grandTotal={quote.grandTotal}
+        advance={adv}
+        formatAmount={(val) => fmtCurtain(val)}
+        onUpdateMeta={
+          onUpdateQuoteMeta ? (patch) => onUpdateQuoteMeta(quote.id, patch) : null
+        }
+      />
+
       <div className="print-container">
         <div className="form-card">
           <div className="quote-view-header">
@@ -119,14 +131,6 @@ export default function CurtainDetail({
               <div className="label">પડદાનો પ્રકાર</div>
               <div className="value">{quote.typeName}</div>
             </div>
-            <div className="meta-item">
-              <div className="label">સ્ટેટસ</div>
-              <div className="value">
-                <span className={`status-pill status-${statusMeta.id}`}>
-                  {statusMeta.label}
-                </span>
-              </div>
-            </div>
             {!isMulti && quote.measurements && (
               <>
                 <div className="meta-item">
@@ -146,47 +150,49 @@ export default function CurtainDetail({
           </div>
 
           <div className="form-section-title">વિગતવાર ખર્ચ</div>
-          <table className="breakdown-table">
-            <thead>
-              <tr>
-                <th>વિગત</th>
-                <th>માપ</th>
-                <th>રકમ</th>
-              </tr>
-            </thead>
-            <tbody>
-              {isMulti ? (
-                quote.windows.map((win, wIdx) => (
-                  <Fragment key={win.id || wIdx}>
-                    <tr className="breakdown-group-row">
-                      <td colSpan="3">
-                        {wIdx + 1}. {win.roomName || `બારી ${wIdx + 1}`} — {win.typeName} (
-                        {win.measurements?.height || 0}" × {win.measurements?.width || 0}") ·{' '}
-                        {fmtCurtain(win.subtotal)}
-                      </td>
-                    </tr>
-                    {(win.items || []).map((item, iIdx) => (
-                      <tr key={`row-${wIdx}-${iIdx}`}>
-                        <td>{item.label}</td>
-                        <td style={{ color: 'var(--text2)', fontSize: '12px' }}>—</td>
-                        <td>{fmtCurtain(item.value)}</td>
+          <div className="breakdown-table-wrap">
+            <table className="breakdown-table">
+              <thead>
+                <tr>
+                  <th>વિગત</th>
+                  <th>માપ</th>
+                  <th>રકમ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {isMulti ? (
+                  quote.windows.map((win, wIdx) => (
+                    <Fragment key={win.id || wIdx}>
+                      <tr className="breakdown-group-row">
+                        <td colSpan="3">
+                          {wIdx + 1}. {win.roomName || `બારી ${wIdx + 1}`} — {win.typeName} (
+                          {win.measurements?.height || 0}" × {win.measurements?.width || 0}") ·{' '}
+                          {fmtCurtain(win.subtotal)}
+                        </td>
                       </tr>
-                    ))}
-                  </Fragment>
-                ))
-              ) : (
-                (quote.items || []).map((item, idx) => (
-                  <tr key={idx}>
-                    <td>{item.label}</td>
-                    <td style={{ color: 'var(--text2)', fontSize: '12px' }}>—</td>
-                    <td>{fmtCurtain(item.value)}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                      {(win.items || []).map((item, iIdx) => (
+                        <tr key={`row-${wIdx}-${iIdx}`}>
+                          <td>{item.label}</td>
+                          <td style={{ color: 'var(--text2)', fontSize: '12px' }}>—</td>
+                          <td>{fmtCurtain(item.value)}</td>
+                        </tr>
+                      ))}
+                    </Fragment>
+                  ))
+                ) : (
+                  (quote.items || []).map((item, idx) => (
+                    <tr key={idx}>
+                      <td>{item.label}</td>
+                      <td style={{ color: 'var(--text2)', fontSize: '12px' }}>—</td>
+                      <td>{fmtCurtain(item.value)}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
 
-          <div className="form-section-title" style={{ marginTop: '20px' }}>
+          <div className="form-section-title" style={{ marginTop: '18px' }}>
             કુલ રકમ
           </div>
           <TotalsSummaryRows
@@ -199,6 +205,7 @@ export default function CurtainDetail({
             grand={quote.grandTotal}
             advance={adv}
             showPctLabels={quote.adjustments?.commission != null || quote.adjustments?.gst != null}
+            hideCommission
             grandClassName="curtain"
             formatter={fmtCurtain}
           />
@@ -209,53 +216,45 @@ export default function CurtainDetail({
         </div>
       </div>
 
+      <QuotationProfitCard
+        key={`profit-curtain-${quote.id}-${quote.actualCost ?? 'empty'}-${quote.costNote || ''}`}
+        subtotal={quote.subtotal ?? quote.grandTotal}
+        discount={quote.discount ?? 0}
+        actualCost={quote.actualCost}
+        costNote={quote.costNote}
+        onSaveCost={
+          onUpdateQuoteMeta ? (patch) => onUpdateQuoteMeta(quote.id, patch) : null
+        }
+      />
+
       {onUpdateQuoteMeta && (
         <div className="form-card quick-status-card no-print">
-          <div className="form-section-title">
-            ઓર્ડર સ્ટેટસ અને બાનું અપડેટ
-          </div>
-          <div className="quick-status-grid">
-            <div>
-              <div className="input-label">સ્ટેટસ બદલો</div>
-              <div className="status-pills-row">
-                {ORDER_STATUSES.map((st) => (
-                  <button
-                    key={st.id}
-                    type="button"
-                    className={`status-choice-btn ${statusMeta.id === st.id ? `active status-${st.id}` : ''}`}
-                    onClick={() => onUpdateQuoteMeta(quote.id, { status: st.id })}
-                  >
-                    {st.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <label className="input-label" htmlFor="curtain-detail-advance">
-                એડવાન્સ / બાનું (₹)
-              </label>
-              <div className="quick-advance-row">
-                <input
-                  id="curtain-detail-advance"
-                  type="number"
-                  min="0"
-                  placeholder="0"
-                  value={draftAdvance}
-                  onChange={(e) => setDraftAdvance(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="btn btn-maroon"
-                  style={{ padding: '9px 14px', fontSize: '13px', whiteSpace: 'nowrap' }}
-                  onClick={() =>
-                    onUpdateQuoteMeta(quote.id, {
-                      advance: Math.max(0, num(draftAdvance)),
-                    })
-                  }
-                >
-                  બાનું સેવ કરો
-                </button>
-              </div>
+          <div className="form-section-title">એડવાન્સ / બાનું અપડેટ</div>
+          <div>
+            <label className="input-label" htmlFor="curtain-detail-advance">
+              મળેલ એડવાન્સ / બાનું (₹)
+            </label>
+            <div className="quick-advance-row">
+              <input
+                id="curtain-detail-advance"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                placeholder="0"
+                value={draftAdvance}
+                onChange={(e) => setDraftAdvance(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn btn-maroon quick-advance-btn"
+                onClick={() =>
+                  onUpdateQuoteMeta(quote.id, {
+                    advance: Math.max(0, num(draftAdvance)),
+                  })
+                }
+              >
+                બાનું સેવ કરો
+              </button>
             </div>
           </div>
         </div>

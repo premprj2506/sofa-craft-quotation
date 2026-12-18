@@ -65,6 +65,42 @@ describe('whatsappShare builders & deep-link formatting', () => {
     expect(msg).toContain('બાકી રકમ (Balance): ₹100');
   });
 
+  it('never leaks commission line in customer Sofa or Curtain WhatsApp messages', () => {
+    const sofaMsg = buildSofaWhatsAppMessage(
+      {
+        date: '2026-12-18',
+        customerName: 'Mahesh',
+        serviceLabel: 'નવા સોફા',
+        commission: 10,
+        discount: 500,
+        gst: 0,
+        breakdown: [{ label: 'Sofa', value: '10 ft', amount: 10000 }],
+        totals: { sub: 10000, commission: 1000, disc: 500, gstAmt: 0, grand: 10500 },
+      },
+      { shopName: 'Sofa Nirman' }
+    );
+    expect(sofaMsg).not.toContain('કમિશન');
+    expect(sofaMsg).toContain('પેટા-કુલ (Subtotal): ₹11,000.00');
+    expect(sofaMsg).toContain('*કુલ રકમ (Grand Total): ₹10,500.00*');
+
+    const curtainMsg = buildCurtainWhatsAppMessage(
+      {
+        customer: { name: 'Mahesh', date: '2026-12-18' },
+        typeName: 'આઇલેટ પડદા',
+        items: [{ label: 'કાપડ', value: 2000 }],
+        subtotal: 2000,
+        commissionAmt: 200,
+        gstAmt: 0,
+        discount: 0,
+        grandTotal: 2200,
+      },
+      { shopName: 'Sofa Nirman' }
+    );
+    expect(curtainMsg).not.toContain('કમિશન');
+    expect(curtainMsg).toContain('પેટા-કુલ (Subtotal): ₹2,200');
+    expect(curtainMsg).toContain('*કુલ રકમ (Grand Total): ₹2,200*');
+  });
+
   it('builds bed material WhatsApp message cleanly', () => {
     const msg = buildBedMaterialWhatsAppMessage(
       {

@@ -30,6 +30,7 @@ import {
   CopyIcon,
   CurtainIcon,
   DownloadIcon,
+  FileTextIcon,
   HomeIcon,
   MattressIcon,
   PlusIcon,
@@ -183,6 +184,8 @@ export default function SettingsPage({
   onSignOut,
   onSyncNow,
   totalQuotesCount = 0,
+  quotations = [],
+  curtainQuotations = [],
 }) {
   const [draft, setDraft] = useState(() => prepareDraft(settings));
   const [activeTab, setActiveTab] = useState('shop'); // 'shop' | 'sofa' | 'bed' | 'mattress' | 'curtains'
@@ -539,7 +542,8 @@ export default function SettingsPage({
         )}
       </div>
 
-      {/* Collapsible Excel Download, Print & Upload Bar */}
+      {/* Collapsible Excel Download, Print & Upload Bar (only relevant on shop/rate tabs) */}
+      {activeTab !== 'allQuotes' && (
       <div className="settings-excel-bar no-print">
         <button
           type="button"
@@ -548,7 +552,10 @@ export default function SettingsPage({
           onClick={() => setShowExcelTools((prev) => !prev)}
         >
           <div className="settings-excel-title">
-            <strong>📊 Excel / A4 પ્રિન્ટ દ્વારા બધા દરો અપડેટ કરો</strong>
+            <strong style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <FileTextIcon size={15} />
+              <span>Excel / A4 પ્રિન્ટ દ્વારા બધા દરો અપડેટ કરો</span>
+            </strong>
             <span>
               હાલનો કે બધા ૫ ટેબ Excel માં ડાઉનલોડ, પ્રિન્ટ અથવા અપલોડ કરો
             </span>
@@ -613,6 +620,7 @@ export default function SettingsPage({
           </div>
         </div>
       </div>
+      )}
 
       {/* Category Navigation Segmented Bar */}
       <div className="settings-nav-wrap no-print" role="tablist" aria-label="સેટિંગ્સ વિભાગો">
@@ -696,7 +704,15 @@ export default function SettingsPage({
       {/* Interactive Settings Body (Hidden on A4 Rate Sheet Print) */}
       <div className="no-print">
       {activeTab === 'allQuotes' && user && isAdmin && (
-        <AdminQuotationsPanel user={user} isAdmin={isAdmin} showToast={showToast} />
+        <AdminQuotationsPanel
+          user={user}
+          isAdmin={isAdmin}
+          showToast={showToast}
+          localSofaQuotations={quotations}
+          localCurtainQuotations={curtainQuotations}
+          cloudSync={cloudSync}
+          onSyncNow={onSyncNow}
+        />
       )}
 
       {/* Tab 1: Shop Details + AI Integration + Live Header Preview */}
@@ -728,7 +744,7 @@ export default function SettingsPage({
                     type="text"
                     value={draft.shopTagline || ''}
                     onChange={(e) => updateShop('shopTagline', e.target.value)}
-                    placeholder="દા.ત. સોફા અને પડદા કોટેશન સિસ્ટમ"
+                    placeholder="દા.ત. સોફા, બેડ અને પડદાનું વિશ્વસનીય ફર્નિશિંગ"
                   />
                 </div>
               </div>
@@ -771,7 +787,7 @@ export default function SettingsPage({
               <div className="settings-receipt-preview">
                 <div className="logo-text">{draft.shopName || 'Sofa Nirman'}</div>
                 <div className="sub">
-                  {draft.shopTagline || 'સોફા અને પડદા કોટેશન સિસ્ટમ'}
+                  {draft.shopTagline || 'સોફા, બેડ અને પડદાનું વિશ્વસનીય ફર્નિશિંગ'}
                 </div>
                 {(draft.shopPhone || draft.shopAddress) && (
                   <div className="sub meta">

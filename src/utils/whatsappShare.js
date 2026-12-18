@@ -56,11 +56,9 @@ export function buildSofaWhatsAppMessage(quote, settings) {
     lines.push(`• ${item.label}: ${item.value}${amt}`);
   });
 
+  const displaySub = Math.round((num(t.sub) + num(t.commission)) * 100) / 100;
   lines.push('');
-  lines.push(`પેટા-કુલ (Subtotal): ₹${fmt(t.sub)}`);
-  if (Number(quote.commission) > 0) {
-    lines.push(`કમિશન (${quote.commission}%): ₹${fmt(t.commission)}`);
-  }
+  lines.push(`પેટા-કુલ (Subtotal): ₹${fmt(displaySub)}`);
   if (Number(t.disc || quote.discount) > 0) {
     lines.push(`ડિસ્કાઉન્ટ: -₹${fmt(t.disc || quote.discount)}`);
   }
@@ -129,11 +127,9 @@ export function buildCurtainWhatsAppMessage(quote, settings) {
     });
   }
 
+  const displaySub = Math.round((num(quote.subtotal) + num(quote.commissionAmt)) * 100) / 100;
   lines.push('');
-  lines.push(`પેટા-કુલ (Subtotal): ${fmtCurtain(quote.subtotal)}`);
-  if (Number(quote.commissionAmt) > 0) {
-    lines.push(`+ કમિશન: ${fmtCurtain(quote.commissionAmt)}`);
-  }
+  lines.push(`પેટા-કુલ (Subtotal): ${fmtCurtain(displaySub)}`);
   if (Number(quote.gstAmt) > 0) {
     lines.push(`+ જીએસટી (GST): ${fmtCurtain(quote.gstAmt)}`);
   }

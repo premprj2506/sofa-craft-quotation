@@ -18,6 +18,8 @@ export default function CustomerForm({
   );
   const [userExpandedOptional, setUserExpandedOptional] = useState(false);
   const showOptionalFields = hasOptionalValue || userExpandedOptional;
+  const phoneDigits = String(customerPhone || '').replace(/\D/g, '');
+  const showPhoneHint = phoneDigits.length > 0 && phoneDigits.length !== 10;
 
   return (
     <div className="form-card customer-compact-card">
@@ -45,6 +47,11 @@ export default function CustomerForm({
             placeholder={phonePlaceholder}
             onChange={(e) => onChange('customerPhone', e.target.value)}
           />
+          {showPhoneHint && (
+            <div className="field-hint-warn">
+              ૧૦ અંકનો મોબાઇલ નંબર નાખો ({phoneDigits.length}/10)
+            </div>
+          )}
         </div>
         <div className="form-group">
           <label htmlFor="customer-date-input">તારીખ</label>

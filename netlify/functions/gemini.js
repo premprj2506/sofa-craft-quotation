@@ -85,6 +85,19 @@ function jsonResponse(statusCode, body) {
   };
 }
 
+async function fetchWithTimeout(url, init, timeoutMs) {
+  if (typeof AbortController === 'undefined') {
+    return fetch(url, init);
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function verifyFirebaseIdTokenIfConfigured(authHeader) {
   const firebaseWebKey = String(
     process.env.FIREBASE_WEB_API_KEY || process.env.VITE_FIREBASE_API_KEY || ''
@@ -100,13 +113,14 @@ async function verifyFirebaseIdTokenIfConfigured(authHeader) {
   }
 
   try {
-    const verifyRes = await fetch(
+    const verifyRes = await fetchWithTimeout(
       `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(firebaseWebKey)}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ idToken: token }),
-      }
+      },
+      4500
     );
     if (!verifyRes.ok) {
       return { ok: false, status: 401, message: 'અમાન્ય અથવા એક્સપાયર્ડ લોગિન સેશન.' };
@@ -180,20 +194,24 @@ export async function handler(event) {
   serverQuotaState.count += 1;
 
   try {
-    const upstreamRes = await fetch(upstreamUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': serverApiKey,
-      },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.2,
+    const upstreamRes = await fetchWithTimeout(
+      upstreamUrl,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': serverApiKey,
         },
-      }),
-    });
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0.2,
+          },
+        }),
+      },
+      9000
+    );
 
     const data = await upstreamRes.json().catch(() => null);
     const upstreamMsg = String(data?.error?.message || '');

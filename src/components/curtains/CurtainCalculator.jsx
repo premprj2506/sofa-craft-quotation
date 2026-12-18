@@ -566,31 +566,6 @@ export default function CurtainCalculator({
       <div className="workspace-grid">
         {/* Left Column: Inputs */}
         <div className="workspace-main">
-          <CustomerForm
-            title="ગ્રાહકની વિગતો"
-            customerName={customer.name}
-            customerPhone={customer.phone}
-            quotationDate={customer.date}
-            deliveryDate={deliveryDate}
-            fabricCode={fabricCode}
-            savedCustomers={savedCustomers}
-            namePlaceholder="દા.ત. નરેશભાઈ"
-            phonePlaceholder="દા.ત. 7984083528"
-            onChange={(field, val) => {
-              if (field === 'customerName') {
-                setCustomer((prev) => ({ ...prev, name: val }));
-              } else if (field === 'customerPhone') {
-                setCustomer((prev) => ({ ...prev, phone: val }));
-              } else if (field === 'quotationDate') {
-                setCustomer((prev) => ({ ...prev, date: val }));
-              } else if (field === 'deliveryDate') {
-                setDeliveryDate(val);
-              } else if (field === 'fabricCode') {
-                setFabricCode(val);
-              }
-            }}
-          />
-
           <div className="form-card no-print">
             <div className="form-section-title">પડદાનો પ્રકાર અને રૂમ/બારી</div>
             <div className="tab-group curtain-type-tabs" style={{ marginBottom: '14px' }}>
@@ -686,8 +661,12 @@ export default function CurtainCalculator({
             </div>
           </div>
 
-          <div className="form-card">
-            <div className="form-section-title">દરો અને ખર્ચ ({cfg.name})</div>
+          <CollapsibleCard
+            title={`દરો અને ખર્ચ (${cfg.name})`}
+            summary="સેટિંગ્સ મુજબ ઓટો-સેટ (બદલવા ટૅપ કરો)"
+            defaultOpen={false}
+            className="no-print"
+          >
             <div className="form-row" style={{ marginBottom: 0 }}>
               {cfg.fields.map((f) => {
                 const isLabourField = CURTAIN_LABOUR_FIELD_KEYS.has(f.key);
@@ -715,7 +694,7 @@ export default function CurtainCalculator({
                 );
               })}
             </div>
-          </div>
+          </CollapsibleCard>
 
           <CollapsibleCard
             title="કમિશન · જીએસટી · બાનું · સ્ટેટસ"
@@ -803,6 +782,31 @@ export default function CurtainCalculator({
               </div>
             </div>
           </CollapsibleCard>
+
+          <CustomerForm
+            title="ગ્રાહકની વિગતો"
+            customerName={customer.name}
+            customerPhone={customer.phone}
+            quotationDate={customer.date}
+            deliveryDate={deliveryDate}
+            fabricCode={fabricCode}
+            savedCustomers={savedCustomers}
+            namePlaceholder="દા.ત. નરેશભાઈ"
+            phonePlaceholder="દા.ત. 7984083528"
+            onChange={(field, val) => {
+              if (field === 'customerName') {
+                setCustomer((prev) => ({ ...prev, name: val }));
+              } else if (field === 'customerPhone') {
+                setCustomer((prev) => ({ ...prev, phone: val }));
+              } else if (field === 'quotationDate') {
+                setCustomer((prev) => ({ ...prev, date: val }));
+              } else if (field === 'deliveryDate') {
+                setDeliveryDate(val);
+              } else if (field === 'fabricCode') {
+                setFabricCode(val);
+              }
+            }}
+          />
         </div>
 
         {/* Right Column: Sticky Live Summary + Multi-Window List */}
@@ -890,28 +894,6 @@ export default function CurtainCalculator({
               <div className="side-actions no-print">
                 <button
                   type="button"
-                  className="btn btn-outline btn-full"
-                  onClick={handleAddWindow}
-                >
-                  <PlusIcon size={17} />
-                  <span>બીજો પડદો / બારી ઉમેરો</span>
-                </button>
-                {onAddToMainQuote && !isEditing && (
-                  <button
-                    type="button"
-                    className={`btn ${editingCartItemId ? 'btn-primary' : 'btn-outline'} btn-full`}
-                    onClick={handleTransferToCombinedQuote}
-                  >
-                    <CartPlusIcon size={17} />
-                    <span>
-                      {editingCartItemId
-                        ? 'મુખ્ય કોટેશનમાં પડદા અપડેટ કરો'
-                        : 'મુખ્ય કોટેશનમાં ઉમેરો (સોફા + પડદા)'}
-                    </span>
-                  </button>
-                )}
-                <button
-                  type="button"
                   className="btn btn-maroon btn-full"
                   onClick={handleSaveQuotation}
                 >
@@ -936,6 +918,28 @@ export default function CurtainCalculator({
                     <span>PDF ડાઉનલોડ</span>
                   </button>
                 </div>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-full"
+                  onClick={handleAddWindow}
+                >
+                  <PlusIcon size={17} />
+                  <span>બીજો પડદો / બારી ઉમેરો</span>
+                </button>
+                {onAddToMainQuote && !isEditing && (
+                  <button
+                    type="button"
+                    className={`btn ${editingCartItemId ? 'btn-primary' : 'btn-outline'} btn-full`}
+                    onClick={handleTransferToCombinedQuote}
+                  >
+                    <CartPlusIcon size={17} />
+                    <span>
+                      {editingCartItemId
+                        ? 'મુખ્ય કોટેશનમાં પડદા અપડેટ કરો'
+                        : 'મુખ્ય કોટેશનમાં ઉમેરો (સોફા + પડદા)'}
+                    </span>
+                  </button>
+                )}
               </div>
             </div>
           </div>

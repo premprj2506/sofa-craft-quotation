@@ -7,6 +7,8 @@ import {
   SettingsIcon,
   GoogleIcon,
   CloudIcon,
+  SmartphoneIcon,
+  HelpCircleIcon,
 } from './Icons';
 import BrandLogoMark from './BrandLogoMark';
 
@@ -34,6 +36,8 @@ export default function Header({
   onSignIn,
   onSignOut,
   onSyncNow,
+  canInstallPwa = false,
+  onInstallPwa,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuWrapRef = useRef(null);
@@ -83,7 +87,7 @@ export default function Header({
           </div>
           <div className="header-title-box">
             <h1>{renderBrandTitle(shopName)}</h1>
-            <span className="header-subtitle">SOFA · BED · CURTAIN</span>
+            <span className="header-subtitle">SOFA · BED · MATTRESS · CURTAIN</span>
           </div>
         </button>
 
@@ -137,6 +141,16 @@ export default function Header({
             {totalQuotesCount > 0 && (
               <span className="nav-count-badge">{totalQuotesCount}</span>
             )}
+          </button>
+
+          <button
+            type="button"
+            className={`nav-btn nav-btn-icon ${activeTab === 'help' ? 'active' : ''}`}
+            onClick={() => onNavigate('help')}
+            title="મદદ અને ગાઈડ"
+            aria-label="મદદ અને ગાઈડ"
+          >
+            <HelpCircleIcon size={17} />
           </button>
 
           {isAdmin && (
@@ -217,6 +231,18 @@ export default function Header({
                   </button>
                 )}
 
+                <button
+                  type="button"
+                  className="header-user-menu-item"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onNavigate('help');
+                  }}
+                >
+                  <HelpCircleIcon size={15} />
+                  <span>એપ મદદ અને ગાઈડ</span>
+                </button>
+
                 {isAdmin && (
                   <button
                     type="button"
@@ -228,6 +254,20 @@ export default function Header({
                   >
                     <SettingsIcon size={15} />
                     <span>સેટિંગ્સ અને રોલ મેનેજમેન્ટ</span>
+                  </button>
+                )}
+
+                {canInstallPwa && onInstallPwa && (
+                  <button
+                    type="button"
+                    className="header-user-menu-item"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onInstallPwa();
+                    }}
+                  >
+                    <SmartphoneIcon size={15} />
+                    <span>ફોનમાં એપ ઇન્સ્ટોલ કરો</span>
                   </button>
                 )}
 

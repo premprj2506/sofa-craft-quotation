@@ -24,6 +24,8 @@ import QuotationPreview from '../src/components/quotations/QuotationPreview';
 import MobileStickyBar from '../src/components/common/MobileStickyBar';
 import LoginPage from '../src/components/common/LoginPage';
 import CustomerForm from '../src/components/common/CustomerForm';
+import HelpPage from '../src/components/common/HelpPage';
+import { canAccessPage, parseAppHash } from '../src/utils/appRouting';
 import { DEFAULT_SETTINGS } from '../src/utils/settings';
 import { calculateBedbackMaterial } from '../src/utils/bedMaterialCalculator';
 
@@ -34,6 +36,7 @@ const SAMPLE_SOFA_QUOTE = {
   customerName: 'નરેશભાઈ',
   customerPhone: '7984083528',
   date: '2026-12-07',
+  deliveryDate: '2026-12-25',
   serviceType: 'sofa',
   serviceLabel: 'સ્ટ્રક્ચર સાથે મઢવા માટે (Kurlon)',
   breakdown: [{ label: 'સ્ટ્રક્ચર સાથે · Kurlon', value: '10 ft × ₹1950/ft', amount: 19500 }],
@@ -42,6 +45,8 @@ const SAMPLE_SOFA_QUOTE = {
   gst: 0,
   discount: 500,
   advance: 5000,
+  actualCost: 13500,
+  costNote: 'કાપડ + ફોમ + મજૂરી',
   status: 'confirmed',
 };
 
@@ -58,6 +63,7 @@ const SAMPLE_CURTAIN_QUOTE = {
   gstAmt: 0,
   discount: 0,
   advance: 0,
+  actualCost: 1600,
   status: 'pending',
   grandTotal: 2400,
 };
@@ -74,10 +80,14 @@ describe('Full component render & edge-case smoke suite', () => {
         curtainQuotations: [SAMPLE_CURTAIN_QUOTE],
         onViewQuote: noop,
         onViewCurtainQuote: noop,
+        canInstallPwa: true,
+        onInstallPwa: noop,
       })
     );
     expect(homeHtml).toContain('નવું કોટેશન અને ગણતરી');
     expect(homeHtml).toContain('નરેશભાઈ');
+    expect(homeHtml).toContain('નામ કે ફોનથી જૂનું બિલ તરત શોધો');
+    expect(homeHtml).toContain('એપ ઇન્સ્ટોલ કરો');
 
     const listHtml = renderToStaticMarkup(
       createElement(QuotationsList, {
@@ -96,7 +106,31 @@ describe('Full component render & edge-case smoke suite', () => {
     );
     expect(listHtml).toContain('ગ્રાહક મુજબ સંયુક્ત');
     expect(listHtml).toContain('બેકઅપ / રિસ્ટોર');
+    expect(listHtml).toContain('ફક્ત બાકી પેમેન્ટ');
+    expect(listHtml).toContain('2026-12-25');
     expect(listHtml).toContain('નકલ');
+    expect(listHtml).toContain('નોંધાયેલ નફો');
+    expect(listHtml).toContain('નફો:');
+
+    const endUserCloudListHtml = renderToStaticMarkup(
+      createElement(QuotationsList, {
+        quotations: [SAMPLE_SOFA_QUOTE],
+        curtainQuotations: [SAMPLE_CURTAIN_QUOTE],
+        settings: DEFAULT_SETTINGS,
+        onViewQuote: noop,
+        onViewCurtainQuote: noop,
+        onDuplicateQuote: noop,
+        onDuplicateCurtainQuote: noop,
+        onDeleteCurtainQuote: noop,
+        onImportBackup: noop,
+        onNewQuote: noop,
+        showToast: vi.fn(),
+        user: { uid: 'user-1', email: 'staff@example.com' },
+        isAdmin: false,
+      })
+    );
+    expect(endUserCloudListHtml).not.toContain('બેકઅપ / રિસ્ટોર');
+    expect(endUserCloudListHtml).toContain('નોંધાયેલ નફો');
 
     const sofaDetailHtml = renderToStaticMarkup(
       createElement(QuotationDetail, {
@@ -112,6 +146,11 @@ describe('Full component render & edge-case smoke suite', () => {
     );
     expect(sofaDetailHtml).toContain('PDF શેર');
     expect(sofaDetailHtml).toContain('નરેશભાઈ');
+    expect(sofaDetailHtml).toContain('જમા કરો');
+    expect(sofaDetailHtml).toContain('નફો અને પડતર ખર્ચ હિસાબ (ફક્ત તમારા માટે)');
+    expect(sofaDetailHtml).toContain('ચોખ્ખો નફો');
+    expect(sofaDetailHtml).toContain('+₹ 5,500.00');
+    expect(sofaDetailHtml).not.toContain('<div class="label">સ્ટેટસ</div>');
 
     const curtainDetailHtml = renderToStaticMarkup(
       createElement(CurtainDetail, {
@@ -127,6 +166,11 @@ describe('Full component render & edge-case smoke suite', () => {
     );
     expect(curtainDetailHtml).toContain('PDF શેર');
     expect(curtainDetailHtml).toContain('આઇલેટ પડદા');
+    expect(curtainDetailHtml).toContain('જમા કરો');
+    expect(curtainDetailHtml).toContain('નફો અને પડતર ખર્ચ હિસાબ (ફક્ત તમારા માટે)');
+    expect(curtainDetailHtml).toContain('ચોખ્ખો નફો');
+    expect(curtainDetailHtml).not.toContain('<div class="label">સ્ટેટસ</div>');
+    expect(curtainDetailHtml).toContain('+₹ 800.00');
   });
 
   it('renders MaterialCalculator, BedMaterialCalculator, CurtainCalculator, and SettingsPage cleanly', () => {
@@ -427,7 +471,7 @@ describe('Full component render & edge-case smoke suite', () => {
         })
       );
       expect(loginHtml).toContain('Google થી લોગિન કરો');
-      expect(loginHtml).toContain('SOFA · BED · CURTAIN');
+      expect(loginHtml).toContain('SOFA · BED · MATTRESS · CURTAIN');
       expect(loginHtml).toContain('એકાઉન્ટમાં લોગિન કરો');
 
       const loginBusyHtml = renderToStaticMarkup(
@@ -453,10 +497,15 @@ describe('Full component render & edge-case smoke suite', () => {
           customerName: 'નરેશભાઈ',
           customerPhone: '7984083528',
           quotationDate: '2026-12-11',
+          savedCustomers: [
+            { key: '1', name: 'રમેશભાઈ', phone: '9876543210' },
+          ],
           onChange: noop,
         })
       );
       expect(custCollapsedHtml).toContain('ડિલિવરી તારીખ / કાપડ કોડ ઉમેરો');
+      expect(custCollapsedHtml).toContain('નરેશભાઈ');
+      expect(custCollapsedHtml).not.toContain('ઝડપી ભરો');
 
       const custExpandedHtml = renderToStaticMarkup(
         createElement(CustomerForm, {
@@ -470,6 +519,33 @@ describe('Full component render & edge-case smoke suite', () => {
       );
       expect(custExpandedHtml).toContain('Velvet #12');
       expect(custExpandedHtml).toContain('2026-12-22');
+
+      expect(parseAppHash('#help')).toEqual({ page: 'help', itemId: null });
+      expect(canAccessPage('help', { isAdmin: false })).toBe(true);
+
+      const helpStaffHtml = renderToStaticMarkup(
+        createElement(HelpPage, {
+          onBack: noop,
+          onNavigate: noop,
+          isAdmin: false,
+          shopName: 'Sofa Nirman',
+        })
+      );
+      expect(helpStaffHtml).toContain('એપ કેવી રીતે વાપરવી?');
+      expect(helpStaffHtml).toContain('સોફા મટિરિયલ ખોલો');
+      expect(helpStaffHtml).toContain('ક્લાઉડ સિંક અને ઓફલાઇન સપોર્ટ');
+      expect(helpStaffHtml).not.toContain('Admin');
+      expect(helpStaffHtml).not.toContain('સેટિંગ્સ ખોલો (Admin)');
+
+      const helpAdminHtml = renderToStaticMarkup(
+        createElement(HelpPage, {
+          onBack: noop,
+          onNavigate: noop,
+          isAdmin: true,
+          shopName: 'Sofa Nirman',
+        })
+      );
+      expect(helpAdminHtml).toContain('સેટિંગ્સ ખોલો (Admin)');
     } finally {
       errSpy.mockRestore();
       warnSpy.mockRestore();
